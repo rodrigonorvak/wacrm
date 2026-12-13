@@ -75,7 +75,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
       </div>
 
-      <main className="px-4 py-6 sm:px-8">
+      <main className="crm-motion px-4 py-6 sm:px-8">
         <header className="mb-5 flex items-center gap-2 text-[#1d2327]">
           <Building2 className="size-5 text-[#e10073]" />
           <div>
