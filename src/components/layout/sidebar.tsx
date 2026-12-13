@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { warmRouteData } from "@/lib/route-warm";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -146,6 +147,26 @@ export function Sidebar({
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   const [collapsed, setCollapsed] = useState(false);
+  const router = useRouter();
+  const { accountId } = useAuth();
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warmedHrefs = useRef(new Set<string>());
+
+  // Resting the pointer on a menu item loads that page ahead of the click:
+  // its code, and the first data for pages that keep a client cache.
+  const warmFromEvent = (event: React.SyntheticEvent) => {
+    const link = (event.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+    const href = link?.getAttribute("href");
+    if (!href || !href.startsWith("/") || href === pathname) return;
+    if (warmTimer.current) clearTimeout(warmTimer.current);
+    warmTimer.current = setTimeout(() => {
+      if (!warmedHrefs.current.has(href)) {
+        warmedHrefs.current.add(href);
+        router.prefetch(href);
+      }
+      warmRouteData(href, accountId);
+    }, 80);
+  };
   const [campaignsOpen, setCampaignsOpen] = useState(false);
   // Optimistic highlight while the next route compiles / middleware runs.
   // Without this the sidebar feels frozen until the destination paints.
@@ -225,6 +246,8 @@ export function Sidebar({
       />
 
       <nav
+        onPointerOver={warmFromEvent}
+        onTouchStart={warmFromEvent}
         aria-label="Primary mobile"
         className={cn(
           "crm-sidebar fixed inset-x-0 bottom-0 z-50 flex h-16 items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-4px_20px_rgb(0_0_0_/_20%)] lg:hidden",
@@ -294,6 +317,8 @@ export function Sidebar({
       </nav>
 
       <aside
+        onPointerOver={warmFromEvent}
+        onFocus={warmFromEvent}
         className={cn(
           // Mobile: fixed drawer that slides in from the left.
           "crm-sidebar fixed inset-y-0 left-0 z-40 flex h-full flex-col text-white",

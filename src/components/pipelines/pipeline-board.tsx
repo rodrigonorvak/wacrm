@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState, ViewTransition } from "react";
+import { useMemo, useRef, useState, ViewTransition } from "react";
+import { useRouter } from "next/navigation";
+import { prefetchLead } from "@/lib/pipelines/lead-prefetch";
+import { useAuth } from "@/hooks/use-auth";
 import {
   DndContext,
   DragOverlay,
@@ -534,6 +537,22 @@ function DraggableDealCard({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: deal.id,
   });
+  const router = useRouter();
+  const { accountId } = useAuth();
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Resting the pointer on a card loads the lead page ahead of the click,
+  // so opening it is one smooth movement with the page already complete.
+  const warmLead = () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      router.prefetch(`/pipelines/${deal.id}`);
+      if (accountId) prefetchLead(accountId, deal.id, deal.contact_id);
+    }, 120);
+  };
+  const coolLead = () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+  };
 
   return (
     <div
@@ -544,7 +563,7 @@ function DraggableDealCard({
     >
       {/* Same name as the lead page: the card grows into it and shrinks back. */}
       <ViewTransition name={`deal-${deal.id}`} share="deal-morph" default="none">
-        <div>
+        <div onPointerEnter={warmLead} onPointerLeave={coolLead} onFocus={warmLead}>
           <DealCard
             deal={deal}
             visibleFields={visibleCardFields}

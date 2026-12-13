@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { getCachedDeal } from "@/lib/pipelines/board-cache";
+import { fetchLeadContactBundle, fetchLeadDeal, getPrefetchedBundle, getPrefetchedDeal } from "@/lib/pipelines/lead-prefetch";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
-import type { ContactTag, Deal, DealLabel, MessageTemplate, PipelineStage } from "@/types";
+import type { ContactTag, Deal, MessageTemplate, PipelineStage } from "@/types";
 import { AdSourceBadge } from "@/components/inbox/ad-source-badge";
 import { DealLabelsDialog } from "@/components/pipelines/deal-labels-dialog";
 import { DealScheduleDialog } from "@/components/pipelines/deal-schedule-dialog";
@@ -155,14 +156,24 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const { accountId, user } = useAuth();
   const userId = user?.id;
   const canManageLead = useCan("send-messages");
-  const [deal, setDeal] = useState<Deal | null>(null);
+  // Hovering the card in the funnel already fetched this lead: start from
+  // it so the page opens finished, with nothing loading in afterwards.
+  const [prefetched] = useState(() => {
+    const prefetchedDeal = getPrefetchedDeal(dealId);
+    return { deal: prefetchedDeal, bundle: getPrefetchedBundle(prefetchedDeal?.contact_id) };
+  });
+  const [deal, setDeal] = useState<Deal | null>(prefetched.deal);
   const [dealReloadToken, setDealReloadToken] = useState(0);
   const [loadError, setLoadError] = useState(false);
-  const [loadedDealKey, setLoadedDealKey] = useState("");
+  const [loadedDealKey, setLoadedDealKey] = useState(
+    prefetched.deal && accountId ? `${accountId}:${dealId}:0` : "",
+  );
   const [tab, setTab] = useState<Tab>("whatsapp");
-  const [notes, setNotes] = useState<ContactNote[]>([]);
-  const [customValues, setCustomValues] = useState<ContactCustomValue[]>([]);
-  const [contactTags, setContactTags] = useState<ContactTag[]>([]);
+  const [notes, setNotes] = useState<ContactNote[]>((prefetched.bundle?.notes ?? []) as ContactNote[]);
+  const [customValues, setCustomValues] = useState<ContactCustomValue[]>(
+    (prefetched.bundle?.customValues ?? []) as ContactCustomValue[],
+  );
+  const [contactTags, setContactTags] = useState<ContactTag[]>((prefetched.bundle?.tags ?? []) as ContactTag[]);
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [stagesLoadedFor, setStagesLoadedFor] = useState("");
   const [stageHistory, setStageHistory] = useState<DealStageHistoryEntry[]>([]);
@@ -171,9 +182,15 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [historyLoadedKey, setHistoryLoadedKey] = useState("");
   const [historyError, setHistoryError] = useState(false);
   const [historyRetry, setHistoryRetry] = useState(0);
-  const [loadedContactId, setLoadedContactId] = useState<string | null>(null);
-  const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [loadedContactId, setLoadedContactId] = useState<string | null>(
+    prefetched.bundle ? prefetched.deal?.contact_id ?? null : null,
+  );
+  const [conversation, setConversation] = useState<Conversation | null>(
+    (prefetched.bundle?.conversation ?? null) as Conversation | null,
+  );
+  const [messages, setMessages] = useState<ConversationMessage[]>(
+    (prefetched.bundle?.messages ?? []) as ConversationMessage[],
+  );
   const [newNote, setNewNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
@@ -202,6 +219,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [visibleCardFields, setVisibleCardFields] = useState<PipelineCardField[]>(DEFAULT_PIPELINE_CARD_FIELDS);
   const [deletingLead, setDeletingLead] = useState(false);
   const firstLoadDoneRef = useRef(false);
+  const skipBundleOnceRef = useRef(Boolean(prefetched.bundle));
   const dealRequestKey = accountId ? `${accountId}:${dealId}:${dealReloadToken}` : "";
   const loading = !dealRequestKey || loadedDealKey !== dealRequestKey;
   const contentLoading = Boolean(deal?.contact_id && loadedContactId !== deal.contact_id);
@@ -215,42 +233,14 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     const startedAt = performance.now();
     const firstLoad = !firstLoadDoneRef.current;
     void (async () => {
-      const base = "*, contact:contacts(*), stage:pipeline_stages(*), pipeline:pipelines(pipeline_type), assignee:profiles!deals_assigned_to_fkey(*), first_responder:profiles!deals_first_response_by_fkey(full_name)";
-      // Custom values do not depend on the deal row, so fetch them concurrently.
-      const customValuesPromise = supabase
-        .from("deal_custom_field_values")
-        .select("field_id, value, field:pipeline_custom_fields(field_name, show_on_card)")
-        .eq("deal_id", dealId);
-      let result = await supabase
-        .from("deals")
-        .select(`${base}, deal_label_links(label:deal_labels(*))`)
-        .eq("id", dealId)
-        .eq("account_id", accountId)
-        .maybeSingle();
-      // Labels tables may not exist yet (migration 059 pending).
-      if (result.error) {
-        result = await supabase
-          .from("deals")
-          .select(base)
-          .eq("id", dealId)
-          .eq("account_id", accountId)
-          .maybeSingle();
-      }
+      const { deal: loadedDeal, error } = await fetchLeadDeal(supabase, accountId as string, dealId);
       if (cancelled) return;
-      const { data, error } = result;
-      if (error || !data) {
-        if (error) console.error("Failed to load pipeline lead:", error.message);
+      if (!loadedDeal) {
+        if (error) console.error("Failed to load pipeline lead:", error);
         setLoadError(true);
         setDeal(null);
       } else {
-        const { deal_label_links: links, ...rest } = data as unknown as Record<string, unknown> & {
-          deal_label_links?: { label: DealLabel | null }[];
-        };
         setLoadError(false);
-        const { data: customValueRows, error: customValuesError } = await customValuesPromise;
-        if (customValuesError) {
-          console.error("Failed to load pipeline custom values:", customValuesError.message);
-        }
         // Let the card finish opening before the page re-renders with the
         // full lead: committing mid-animation is what made it stutter.
         if (firstLoad) {
@@ -258,23 +248,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
           if (cancelled) return;
         }
-        setDeal({
-          ...rest,
-          first_responder: Array.isArray(rest.first_responder)
-            ? rest.first_responder[0] ?? null
-            : rest.first_responder,
-          labels: (links ?? []).flatMap((link) => (link.label ? [link.label] : [])),
-          custom_values: (customValueRows ?? []).map((row) => {
-            const field = Array.isArray(row.field) ? row.field[0] : row.field;
-            return {
-              field_id: row.field_id,
-              value: row.value,
-              field: field
-                ? { field_name: field.field_name, show_on_card: field.show_on_card }
-                : undefined,
-            };
-          }),
-        } as unknown as Deal);
+        setDeal(loadedDeal);
       }
       firstLoadDoneRef.current = true;
       setLoadedDealKey(dealRequestKey);
@@ -326,50 +300,22 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
   useEffect(() => {
     if (!deal?.contact_id) return;
+    // Fresh from the hover prefetch: no need to refetch while the card opens.
+    if (skipBundleOnceRef.current) {
+      skipBundleOnceRef.current = false;
+      return;
+    }
     let cancelled = false;
-    void Promise.all([
-      supabase
-        .from("contact_notes")
-        .select("id, note_text, created_at")
-        .eq("contact_id", deal.contact_id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("contact_custom_values")
-        .select("value, custom_field:custom_fields(field_name)")
-        .eq("contact_id", deal.contact_id),
-      supabase
-        .from("contact_tags")
-        .select("id, contact_id, tag_id")
-        .eq("contact_id", deal.contact_id),
-      supabase
-        .from("conversations")
-        .select("id")
-        .eq("contact_id", deal.contact_id)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle(),
-    ]).then(async ([notesResult, customValuesResult, tagsResult, conversationResult]) => {
+    const contactId = deal.contact_id;
+    void fetchLeadContactBundle(supabase, contactId).then((bundle) => {
       if (cancelled) return;
-      setNotes((notesResult.data as unknown as ContactNote[] | null) ?? []);
-      setCustomValues((customValuesResult.data as unknown as ContactCustomValue[] | null) ?? []);
-      setContactTags((tagsResult.data as unknown as ContactTag[] | null) ?? []);
-      const conversationRow = conversationResult.data as unknown as Conversation | null;
-      setConversation(conversationRow);
-      if (conversationRow) {
-        const { data: messageRows } = await supabase
-          .from("messages")
-          .select("id, content_text, sender_type, created_at")
-          .eq("conversation_id", conversationRow.id)
-          .order("created_at", { ascending: false })
-          .limit(50);
-        if (!cancelled) {
-          setMessages((messageRows as unknown as ConversationMessage[] | null ?? []).reverse());
-        }
-      } else {
-        setMessages([]);
-      }
+      setNotes(bundle.notes as ContactNote[]);
+      setCustomValues(bundle.customValues as ContactCustomValue[]);
+      setContactTags(bundle.tags as ContactTag[]);
+      setConversation(bundle.conversation as Conversation | null);
+      setMessages(bundle.messages as ConversationMessage[]);
     }).finally(() => {
-      if (!cancelled) setLoadedContactId(deal.contact_id);
+      if (!cancelled) setLoadedContactId(contactId);
     });
     return () => {
       cancelled = true;
