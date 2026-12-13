@@ -61,14 +61,14 @@ export function MetricCard({
   const t = TONES[tone]
   return (
     <div
-      className="dash-panel dash-metric px-5 py-4 pl-6"
+      className="group/metric dash-panel dash-metric px-5 py-4 pl-6"
       style={{ '--metric-tone': t.color } as CSSProperties}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
         <span
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            'flex size-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/metric:scale-110 group-hover/metric:-rotate-6',
             t.icon,
           )}
         >

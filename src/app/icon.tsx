@@ -3,10 +3,11 @@ import { ImageResponse } from "next/og";
 // Next.js renders this at build time and auto-injects <link rel="icon">
 // into <head>.
 //
-// The mark is rendered as SVG so it stays sharp at favicon size.
+// Malybo mark: magenta disc, white rounded "M" (lighter first stroke)
+// and the yellow dot at its foot. Drawn as SVG so it stays sharp.
 
 export const runtime = "edge";
-export const size = { width: 32, height: 32 };
+export const size = { width: 64, height: 64 };
 export const contentType = "image/png";
 
 export default function Icon() {
@@ -19,21 +20,25 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#e10c8c",
+          background: "#e10073",
           borderRadius: "50%",
         }}
       >
-        <svg
-          width="25"
-          height="25"
-          viewBox="0 0 32 32"
-          fill="none"
-        >
-          <circle cx="16" cy="16" r="13" fill="#ffffff" />
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
           <path
-            d="M8 22V10h3.2l4.8 6.2 4.8-6.2H24v12h-3.1v-7.1L16 21l-4.9-6.1V22H8Z"
-            fill="#e10c8c"
+            d="M8 34V12"
+            stroke="#ffd1e6"
+            strokeWidth="7"
+            strokeLinecap="round"
           />
+          <path
+            d="M8 12L22 26L35 12V34"
+            stroke="#ffffff"
+            strokeWidth="7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="21.5" cy="35.5" r="4.2" fill="#f7b928" />
         </svg>
       </div>
     ),

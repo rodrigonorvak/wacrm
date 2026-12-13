@@ -64,9 +64,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   if (loading || (user && supportSessionLoading)) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+        <div className="flex flex-col items-center gap-4">
+          <div className="crm-loader" aria-hidden="true" />
+          <p className="animate-pulse text-sm text-muted-foreground">Carregando...</p>
         </div>
       </div>
     );
@@ -109,7 +109,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           ) : (
             <>
               <AccountAccessAlert />
-              <PlatformFeatureRouteGuard>{children}</PlatformFeatureRouteGuard>
+              {/* Keyed by route so every page change replays the entrance. */}
+              <div
+                key={pathname}
+                className={cn("crm-page-enter", mobileConversationOpen ? "h-full" : "min-h-full")}
+              >
+                <PlatformFeatureRouteGuard>{children}</PlatformFeatureRouteGuard>
+              </div>
             </>
           )}
         </main>
@@ -125,7 +131,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <Suspense
           fallback={
             <div className="flex h-screen items-center justify-center bg-background">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <div className="crm-loader" aria-hidden="true" />
             </div>
           }
         >

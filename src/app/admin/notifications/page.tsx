@@ -133,7 +133,7 @@ export default function AdminNotificationsPage() {
           type="button"
           disabled={sending || !title.trim() || !message.trim() || (!everyone && selected.length === 0)}
           onClick={() => void send()}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#e10c8c] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#e10073] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
           Enviar

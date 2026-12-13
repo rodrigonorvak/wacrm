@@ -143,7 +143,7 @@ export default function DashboardPage() {
         <p className="shrink-0 text-sm text-muted-foreground capitalize">{today}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+      <div className="crm-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {metricsLoading || !metrics ? (
           Array.from({ length: 6 }).map((_, i) => (
             <SkeletonCard key={i} className="h-[7.5rem]" />
@@ -243,7 +243,7 @@ export default function DashboardPage() {
           stretched height so their rounded borders line up. Without
           this, the pipeline card rendered at its natural (shorter)
           height while the line chart drove the row height. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div className="crm-stagger grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="h-full lg:col-span-3">
           <ConversationsChart
             series={series}

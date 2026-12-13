@@ -69,7 +69,7 @@ export const THEMES: ReadonlyArray<ThemeMeta> = [
     id: "rose",
     name: "Rose",
     tagline: "Malybo brand — magenta signature.",
-    swatch: "#e10c8c",
+    swatch: "#e10073",
   },
 ];
 

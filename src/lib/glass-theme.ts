@@ -23,6 +23,13 @@ export interface GlassWallpaperPreset {
 
 export const GLASS_WALLPAPER_PRESETS: ReadonlyArray<GlassWallpaperPreset> = [
   {
+    // Brand dark mode: magenta from the top, violet from the bottom-left
+    // fading into near-black — the Malybo dark identity.
+    id: "malybo",
+    name: "Malybo",
+    css: "radial-gradient(ellipse 75% 60% at 75% -5%, #a1006f 0%, transparent 62%), radial-gradient(ellipse 60% 55% at -5% 105%, #55179a 0%, transparent 62%), linear-gradient(165deg, #1c0619 0%, #0d0610 50%, #040205 100%)",
+  },
+  {
     id: "sunset",
     name: "Pôr do sol",
     css: "radial-gradient(ellipse 70% 55% at 80% 15%, #ffb48a 0%, transparent 60%), radial-gradient(ellipse 60% 50% at 15% 85%, #e0527a 0%, transparent 65%), linear-gradient(160deg, #2b2d52 0%, #6b4a7a 45%, #e98a8a 100%)",
@@ -59,7 +66,7 @@ export interface GlassThemeState {
 }
 
 export const DEFAULT_GLASS_STATE: GlassThemeState = {
-  installed: false,
+  installed: true,
   active: false,
   wallpaperId: GLASS_WALLPAPER_PRESETS[0].id,
   wallpaperCss: GLASS_WALLPAPER_PRESETS[0].css,
@@ -71,7 +78,7 @@ export function readGlassState(accountId: string | null): GlassThemeState {
     const raw = localStorage.getItem(glassStorageKey(accountId));
     if (!raw) return DEFAULT_GLASS_STATE;
     const parsed = JSON.parse(raw) as Partial<GlassThemeState>;
-    const installed = parsed.installed === true;
+    const installed = parsed.installed !== false;
     return {
       installed,
       active: installed && parsed.active === true,

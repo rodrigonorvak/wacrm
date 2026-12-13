@@ -233,7 +233,7 @@ export function Sidebar({
           const itemClassName = cn(
             "relative flex h-11 w-14 items-center justify-center rounded-2xl transition-colors",
             active
-              ? "crm-mobile-tab-active bg-white text-[#e10c8c] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
+              ? "crm-mobile-tab-active bg-white text-[#e10073] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
               : "text-white/75 active:bg-white/10",
             supportLocked && "text-white/40",
           );
@@ -242,7 +242,7 @@ export function Sidebar({
               <item.icon className="h-5 w-5" />
               {supportLocked && <LockKeyhole className="absolute -right-0.5 bottom-0.5 size-3.5 rounded-full bg-[#1c2340] p-0.5" />}
               {badge && !supportLocked && (
-                <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-white ring-2 ring-[#e10c8c]" />
+                <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-white ring-2 ring-[#e10073]" />
               )}
             </>
           );
@@ -279,7 +279,7 @@ export function Sidebar({
             className={cn(
               "flex h-11 w-14 items-center justify-center rounded-2xl transition-colors",
               settingsActive
-                ? "crm-mobile-tab-active bg-white text-[#e10c8c] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
+                ? "crm-mobile-tab-active bg-white text-[#e10073] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
                 : "text-white/75 active:bg-white/10",
             )}
           >

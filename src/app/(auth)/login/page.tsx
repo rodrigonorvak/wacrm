@@ -4,8 +4,8 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { AuthCard, AuthScene } from "@/components/auth/auth-scene";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,132 +93,102 @@ function LoginPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#eef3f8] p-3 sm:p-6">
-      <div className="grid min-h-[640px] w-full max-w-6xl overflow-hidden rounded-[1.75rem] bg-white shadow-[0_16px_50px_rgb(15_23_42_/_8%)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-[linear-gradient(160deg,#e10c8c_0%,#b5087a_55%,#7a044f_100%)] p-10 text-white lg:flex">
-          <Image
-            unoptimized
-            width={2560}
-            height={816}
-            priority
-            src="https://agencia.malybo.com.br/wp-content/uploads/2026/09/0C1026.png"
-            alt="CRMIntegrado"
-            className="h-9 w-auto object-contain brightness-0 invert"
-          />
-          <div>
-            <h2 className="max-w-sm text-4xl font-semibold leading-tight">
-              O lugar do seu trabalho.
-            </h2>
-            <p className="mt-3 text-lg text-white/85">Planeje. Crie. Controle.</p>
-          </div>
-          <div aria-hidden className="relative mx-auto h-52 w-full max-w-sm">
-            <div className="absolute inset-x-6 bottom-0 top-6 rounded-2xl bg-white/15 p-4 backdrop-blur-sm">
-              <div className="grid grid-cols-3 gap-3">
-                {["Novo", "Em conversa", "Ganho"].map((column) => (
-                  <div key={column} className="space-y-2">
-                    <p className="text-[11px] font-medium text-white/80">{column}</p>
-                    <div className="h-10 rounded-lg bg-white/80" />
-                    <div className="h-14 rounded-lg bg-[#ffe08a]" />
-                    <div className="h-8 rounded-lg bg-white/50" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <main className="flex items-center justify-center px-6 py-12 sm:px-12">
-          <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <Image
-                unoptimized
-                width={2560}
-                height={816}
-                priority
-                src="https://agencia.malybo.com.br/wp-content/uploads/2026/09/0C1026.png"
-                alt="CRMIntegrado"
-                className="h-8 w-auto object-contain"
-              />
-            </div>
-            <h1 className="text-center text-2xl font-semibold text-[#1c2430]">
-              {t(inviteToken ? "titleAccept" : "titleWelcome")}
-            </h1>
-            <p className="mt-2 text-center text-sm text-[#6b7686]">
-              {t(inviteToken ? "descAccept" : "descWelcome")}
-            </p>
-
-            <form onSubmit={handleLogin} className="mt-8 flex flex-col gap-4">
+    <AuthScene>
+      <AuthCard
+        title={inviteToken ? t("titleAccept") : "Entrar"}
+        description={inviteToken ? t("descAccept") : "Acesse o seu painel comercial."}
+      >
+            <form onSubmit={handleLogin} className="flex flex-col gap-4">
               {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div className="auth-shake rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
                   {error}
                 </div>
               )}
 
               <div>
-                <Label htmlFor="email" className="mb-1.5 text-sm text-[#1c2430]">
+                <Label htmlFor="email" className="mb-1.5 text-sm text-white/85">
                   {t("emailLabel")}
                 </Label>
                 <div className="relative">
-                  <UserRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8b95a3]" />
+                  <UserRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/40" />
                   <Input
                     id="email"
                     type="email"
+                    autoComplete="email"
                     placeholder={t("emailPlaceholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="h-11 rounded-xl border-[#e6ebf2] bg-white pl-10 text-sm"
+                    className="auth-input h-12 pl-10"
                   />
                 </div>
               </div>
 
               <div>
-                <Label htmlFor="password" className="mb-1.5 text-sm text-[#1c2430]">
+                <Label htmlFor="password" className="mb-1.5 text-sm text-white/85">
                   {t("passwordLabel")}
                 </Label>
                 <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8b95a3]" />
+                  <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/40" />
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     placeholder={t("passwordPlaceholder")}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="h-11 rounded-xl border-[#e6ebf2] bg-white pr-10 pl-10 text-sm"
+                    className="auth-input h-12 pr-11 pl-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[#8b95a3] hover:text-[#1c2430]"
+                    className="absolute top-1/2 right-3.5 -translate-y-1/2 text-white/40 transition-colors hover:text-white"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
               </div>
 
-              <div className="flex justify-end">
-                <Link href="/forgot-password" className="text-sm text-[#6b7686] hover:text-primary">
-                  {t("forgotPassword")}
-                </Link>
-              </div>
-
               <Button
                 type="submit"
                 disabled={loading}
-                className="h-11 w-full bg-primary text-sm font-semibold text-white hover:bg-primary-hover"
+                className="auth-cta mt-2 h-12 w-full rounded-xl text-sm font-semibold text-white"
               >
-                {loading ? t("signingIn") : <>{t("signIn")} <ArrowRight className="size-4" aria-hidden="true" /></>}
+                {loading ? (
+                  <>
+                    <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+                    {t("signingIn")}
+                  </>
+                ) : (
+                  <>
+                    {t("signIn")}
+                    <ArrowRight className="size-4 transition-transform group-hover/button:translate-x-1" aria-hidden="true" />
+                  </>
+                )}
               </Button>
+
+              <Link
+                href="/forgot-password"
+                className="mx-auto text-sm text-white/70 transition-colors hover:text-white"
+              >
+                Esqueci minha senha
+              </Link>
             </form>
+
+            <div className="my-5 flex items-center gap-3 text-xs text-white/35">
+              <span className="h-px flex-1 bg-white/10" />
+              ou
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
 
             <Button
               type="button"
               variant="outline"
               disabled={loading}
               onClick={() => void handleGoogleLogin()}
-              className="mt-3 h-11 w-full border-[#e6ebf2] bg-white text-sm text-[#1c2430] hover:bg-[#f7f9fc]"
+              className="h-12 w-full rounded-xl border-white/15 bg-white/5 text-sm text-white hover:bg-white/10 hover:text-white"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
                 <path fill="#4285F4" d="M21.805 10.045h-9.78v4.01h5.625c-.243 1.29-.974 2.385-2.073 3.12v2.59h3.35c1.96-1.805 3.093-4.462 3.093-7.62 0-.72-.065-1.415-.215-2.1Z" />
@@ -229,18 +199,16 @@ function LoginPageInner() {
               Continuar com Google
             </Button>
 
-            <p className="mt-6 text-center text-sm text-[#6b7686]">
+            <p className="mt-6 text-center text-sm text-white/55">
               {t("noAccount")}{" "}
               <Link
                 href={inviteToken ? `/signup?invite=${encodeURIComponent(inviteToken)}` : "/signup"}
-                className="font-medium text-primary hover:text-primary/80"
+                className="font-medium text-[#ff5ca8] transition-colors hover:text-white"
               >
                 {t("createAccount")}
               </Link>
             </p>
-          </div>
-        </main>
-      </div>
-    </div>
+      </AuthCard>
+    </AuthScene>
   );
 }

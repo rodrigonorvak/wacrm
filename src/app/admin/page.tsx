@@ -146,7 +146,7 @@ export default function PlatformOverviewPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <UserAvatar name={account.owner?.full_name || account.name} src={account.owner?.photo_url ?? null} size={48} />
                   <div className="min-w-0">
-                    <Link href={`/admin/accounts/${account.id}`} className="block truncate text-base font-semibold text-[#1d2327] hover:text-[#e10c8c]">
+                    <Link href={`/admin/accounts/${account.id}`} className="block truncate text-base font-semibold text-[#1d2327] hover:text-[#e10073]">
                       {account.name}
                     </Link>
                     <p className="truncate text-sm text-[#646970]">
