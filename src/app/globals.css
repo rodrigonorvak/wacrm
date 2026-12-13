@@ -1103,3 +1103,20 @@ html.crm-theme-switching * {
     border-color 0.35s ease,
     color 0.35s ease !important;
 }
+
+/* ===== MONITOR DE IA ===== */
+.monitor-floor {
+  background-color: color-mix(in oklab, var(--muted) 45%, transparent);
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--border) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--border) 70%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+.monitor-desk { box-shadow: 0 1px 0 rgb(15 23 42 / 4%), 0 8px 18px -14px var(--desk, #e10073); }
+.monitor-breathe { animation: monitor-breathe 2.8s ease-in-out infinite; }
+@keyframes monitor-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--desk, #e10073) 45%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--desk, #e10073) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .monitor-breathe { animation: none; } }

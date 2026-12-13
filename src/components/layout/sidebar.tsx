@@ -10,6 +10,7 @@ import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
+  Activity,
   Bot,
   CalendarDays,
   ChevronDown,
@@ -95,6 +96,8 @@ interface NavItem {
   beta?: boolean;
   /** Section heading shown above the first item of each group. */
   section?: string;
+  /** Shows a pulsing "Ao vivo" chip after the label. */
+  live?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -103,6 +106,7 @@ const navItems: NavItem[] = [
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare, section: "Atendimento" },
   { href: "/contacts", labelKey: "contacts", icon: Users, section: "Atendimento" },
+  { href: "/monitor", labelKey: "aiMonitor", icon: Activity, section: "Atendimento", live: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot, feature: "agents", section: "Atendimento" },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, section: "Vendas" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, feature: "broadcasts", section: "Marketing" },
@@ -393,6 +397,11 @@ export function Sidebar({
                       className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300"
                     >
                       {t("beta")}
+                    </span>
+                  ) : item.live && !collapsed ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-700 uppercase">
+                      <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                      Ao vivo
                     </span>
                   ) : null}
                   {showUnreadDot && !collapsed && (

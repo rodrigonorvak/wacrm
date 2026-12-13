@@ -787,7 +787,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "aiMonitor": "Monitor de IA"
   },
   "Header": {
     "dashboard": "Painel",
