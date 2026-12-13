@@ -145,7 +145,7 @@ function toDateTimeInputValue(date: Date): string {
 }
 
 /** Length of the card -> lead morph (see .deal-morph in globals.css). */
-const OPEN_ANIMATION_MS = 480;
+const OPEN_ANIMATION_MS = 460;
 
 export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const tScheduleDialog = useTranslations("Pipelines.scheduleDialog");

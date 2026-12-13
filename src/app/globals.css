@@ -1134,7 +1134,7 @@ html.crm-theme-switching * {
    enquanto o funil fica fosco e some no cinza. Depois o bloco da direita
    (conversa, notas, histórico) sai do desfoque até ficar nítido. */
 ::view-transition-group(.deal-morph) {
-  animation-duration: 440ms;
+  animation-duration: 460ms;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   border-radius: 16px;
   overflow: clip;
@@ -1163,24 +1163,24 @@ html.crm-theme-switching * {
 /* Funil <-> lead: o fundo antigo fica fosco e some. */
 :root:has([data-lead-page])::view-transition-old(root),
 :root:has([data-pipeline-board])::view-transition-old(root) {
-  animation: 360ms cubic-bezier(0.4, 0, 0.2, 1) both vt-frost-out;
+  animation: 300ms cubic-bezier(0.4, 0, 0.2, 1) both vt-frost-out;
 }
 :root:has([data-lead-page])::view-transition-new(root) {
-  animation: 260ms ease-out 60ms both vt-fade-in;
+  animation: 300ms ease-out both vt-fade-in;
 }
 @keyframes vt-frost-out {
   to { opacity: 0; transform: scale(0.985); filter: blur(4px); }
 }
 /* Bloco da direita e cabeçalho do lead: entram depois, do fosco ao nítido. */
 .lead-reveal {
-  animation: lead-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
+  animation: lead-reveal 420ms cubic-bezier(0.32, 0.72, 0, 1) 60ms backwards;
   will-change: opacity, transform, filter;
 }
 .lead-reveal-soft {
-  animation: lead-reveal-soft 380ms ease-out 260ms backwards;
+  animation: lead-reveal-soft 360ms ease-out 40ms backwards;
 }
 @keyframes lead-reveal {
-  from { opacity: 0; filter: blur(8px); transform: translate3d(16px, 0, 0); }
+  from { opacity: 0; filter: blur(6px); transform: translate3d(-24px, 0, 0) scale(0.98); }
 }
 @keyframes lead-reveal-soft {
   from { opacity: 0; filter: blur(6px); }
@@ -1189,7 +1189,7 @@ html.crm-theme-switching * {
 .lead-field-enter {
   interpolate-size: allow-keywords;
   overflow: hidden;
-  animation: lead-field-enter 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: lead-field-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .lead-field-enter:nth-child(n + 2) { animation-delay: 40ms; }
 .lead-field-enter:nth-child(n + 4) { animation-delay: 80ms; }
