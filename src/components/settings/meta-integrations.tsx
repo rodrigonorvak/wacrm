@@ -107,7 +107,7 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
 
   async function handleSave() {
     if (!pipelineId || !datasetId || (!selectedIntegration && !accessToken) || (sourceType === "meta_instant_form" && (!pageId || (!selectedIntegration && !pageAccessToken)))) {
-      toast.error("Selecione a pipeline e informe as credenciais.");
+      toast.error("Selecione o funil e informe as credenciais.");
       return;
     }
     setSaving(true);
@@ -196,19 +196,19 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
               disabled={loading || !canEditSettings}
               className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground"
             >
-              <option value="elementor">Elementor</option>
+              <option value="elementor">Site (Elementor ou webhook)</option>
               <option value="meta_instant_form">Meta Instant Forms</option>
             </select>
           </div>
 
           {pipelines.length === 0 ? (
             <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
-              Crie uma pipeline antes de configurar a integração Meta.
+              Crie um funil antes de configurar a integração com a Meta.
             </p>
           ) : (
             <>
               <div className="grid gap-2 sm:max-w-lg">
-                <Label>Pipeline</Label>
+                <Label>Funil</Label>
                 <select value={pipelineId} onChange={(event) => setPipelineId(event.target.value)} disabled={!canEditSettings} className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground">
                   {pipelines.map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
                 </select>
@@ -216,7 +216,7 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
               <div className="rounded-lg border border-border bg-muted/50 p-3">
                 <p className="text-sm font-medium text-foreground">Eventos associados às colunas</p>
                 <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-                  {(["lead", "schedule", "purchase"] as const).map((stageType) => {
+                  {(["lead", "schedule", "purchase", "disqualified"] as const).map((stageType) => {
                     const eventName = getMetaEventForStageType(stageType);
                     const names = pipelineStages
                       .filter((stage) => stage.stage_type === stageType)
@@ -237,7 +237,7 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
                   <div className="grid gap-2"><Label>Page Access Token</Label><Input type="password" value={pageAccessToken} onChange={(event) => setPageAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Token da página Meta"} /></div>
                 </div>
               ) : null}
-              <p className="text-xs text-muted-foreground">O nome da coluna pode ser personalizado; o evento é definido pelo tipo selecionado nos três pontos da coluna ou nas configurações da pipeline.</p>
+              <p className="text-xs text-muted-foreground">O nome da coluna pode ser personalizado; o evento é definido pelo tipo selecionado nos três pontos da coluna ou nas configurações do funil.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2"><Label>Dataset ID</Label><Input value={datasetId} onChange={(event) => setDatasetId(event.target.value)} disabled={!canEditSettings} autoComplete="off" placeholder="ID do conjunto de dados" /></div>
                   <div className="grid gap-2"><Label>Access Token</Label><Input type="password" autoComplete="new-password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Cole o token da Meta"} /></div>

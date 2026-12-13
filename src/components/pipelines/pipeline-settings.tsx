@@ -259,7 +259,7 @@ export function PipelineSettings({
       pipeline.pipeline_type === "integrated" &&
       localStages.some((stage) => stage.id === stageId && stage.name === "Novo Lead")
     ) {
-      toast.error("O estágio Novo Lead é obrigatório nesta pipeline integrada.");
+      toast.error("O estágio Novo Lead é obrigatório neste funil integrado.");
       return;
     }
     if (
@@ -292,7 +292,7 @@ export function PipelineSettings({
 
   async function handleDeletePipeline() {
     if (leadIntegration?.is_active || metaIntegration?.is_active) {
-      toast.error("Desfaça a integração antes de excluir esta pipeline.");
+      toast.error("Desfaça a integração antes de excluir este funil.");
       return;
     }
     setDeleting(true);

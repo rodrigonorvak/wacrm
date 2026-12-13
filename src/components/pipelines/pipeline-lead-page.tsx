@@ -795,7 +795,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       <div className="mx-auto flex min-h-80 max-w-3xl flex-col items-center justify-center gap-4 text-center">
         <p className="text-sm text-muted-foreground">Lead não encontrado ou sem acesso.</p>
         <Link href={returnTo} className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted">
-          Voltar para a pipeline
+          Voltar para o funil
         </Link>
       </div>
     );

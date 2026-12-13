@@ -4,10 +4,11 @@ export const PIPELINE_STAGE_TYPES = [
   "follow_up",
   "schedule",
   "purchase",
+  "disqualified",
 ] as const;
 
 export type PipelineStageType = (typeof PIPELINE_STAGE_TYPES)[number];
-export type MetaStageEventName = "Lead" | "Schedule" | "Purchase";
+export type MetaStageEventName = "Lead" | "Schedule" | "Purchase" | "LeadDisqualified";
 
 const META_EVENT_BY_STAGE_TYPE: Record<PipelineStageType, MetaStageEventName | null> = {
   other: null,
@@ -15,10 +16,11 @@ const META_EVENT_BY_STAGE_TYPE: Record<PipelineStageType, MetaStageEventName | n
   follow_up: null,
   schedule: "Schedule",
   purchase: "Purchase",
+  disqualified: "LeadDisqualified",
 };
 
 export function getMetaEventForStageType(
   stageType: PipelineStageType | null | undefined,
 ): MetaStageEventName | null {
-  return stageType ? META_EVENT_BY_STAGE_TYPE[stageType] : null;
+  return stageType ? META_EVENT_BY_STAGE_TYPE[stageType] ?? null : null;
 }

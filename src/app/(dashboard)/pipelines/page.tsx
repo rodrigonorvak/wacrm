@@ -49,6 +49,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Check,
   GitBranch,
   Plus,
   ChevronDown,
@@ -93,8 +94,8 @@ const SPEC_DEFAULT_STAGES = [
   { nameKey: 'defaultStages.qualified', color: '#eab308', position: 2 },
   { nameKey: 'defaultStages.proposalSent', color: '#fb923c', position: 3 },
   { nameKey: 'defaultStages.negotiation', color: '#8b5cf6', position: 4 },
-  { nameKey: 'defaultStages.appointment', color: '#06b6d4', position: 5 },
-  { nameKey: 'defaultStages.won', color: '#22c55e', position: 6 },
+  { nameKey: 'defaultStages.appointment', color: '#06b6d4', position: 5, stage_type: 'schedule' },
+  { nameKey: 'defaultStages.won', color: '#22c55e', position: 6, stage_type: 'purchase' },
 ] as const;
 
 const INTEGRATED_DEFAULT_STAGES = [
@@ -104,6 +105,7 @@ const INTEGRATED_DEFAULT_STAGES = [
   { name: 'Reunião', color: '#fb923c', position: 3, stage_type: 'schedule' },
   { name: 'Contrato a ser assinado', color: '#8b5cf6', position: 4 },
   { name: 'Contrato pago', color: '#22c55e', position: 5, stage_type: 'purchase' },
+  { name: 'Sem interesse', color: '#94a3b8', position: 6, stage_type: 'disqualified' },
 ];
 
 const DEFAULT_ELEMENTOR_MAPPINGS = [
@@ -837,7 +839,12 @@ export default function PipelinesPage() {
       pipeline_id: pipeline.id,
       name: 'nameKey' in s ? t(s.nameKey) : s.name,
       color: s.color,
-      stage_type: s.position === 0 ? 'lead' : 'other',
+      stage_type:
+        'stage_type' in s && s.stage_type
+          ? s.stage_type
+          : s.position === 0
+            ? 'lead'
+            : 'other',
       position: s.position,
     }));
     const { error: stagesError } = await supabase
@@ -1070,34 +1077,48 @@ export default function PipelinesPage() {
                   setCustomEndDate(nextEnd);
                 }}
               />
-              <label className="border-border bg-background text-foreground relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm sm:w-auto sm:justify-start sm:gap-2 sm:px-2.5">
-                <Filter
-                  className="text-muted-foreground size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="sr-only">Estágio</span>
-                <select
-                  aria-label="Filtrar por estágio"
-                  title={
-                    stageFilter === 'all'
-                      ? 'Todos os estágios'
-                      : stages.find((stage) => stage.id === stageFilter)?.name
-                  }
-                  value={stageFilter}
-                  onChange={(event) => setStageFilter(event.target.value)}
-                  className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 sm:static sm:h-auto sm:w-auto sm:max-w-40 sm:appearance-auto sm:bg-transparent sm:opacity-100 sm:outline-none"
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="Filtrar por etapa"
+                  className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 items-center gap-2 rounded-lg border px-3 text-sm transition-colors"
                 >
-                  <option value="all">Todos os estágios</option>
+                  <Filter className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden truncate sm:inline">
+                    {stageFilter === 'all'
+                      ? 'Todas as etapas'
+                      : stages.find((stage) => stage.id === stageFilter)?.name}
+                  </span>
+                  <ChevronDown className="text-muted-foreground hidden size-4 shrink-0 sm:block" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-60 p-1.5">
+                  <DropdownMenuItem
+                    onClick={() => setStageFilter('all')}
+                    className="cursor-pointer gap-2 rounded-md"
+                  >
+                    <span className="bg-muted-foreground/40 size-2 rounded-full" />
+                    <span className="flex-1">Todas as etapas</span>
+                    {stageFilter === 'all' && <Check className="text-primary size-4" />}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="bg-border" />
                   {stages
                     .slice()
                     .sort((a, b) => a.position - b.position)
                     .map((stage) => (
-                      <option key={stage.id} value={stage.id}>
-                        {stage.name}
-                      </option>
+                      <DropdownMenuItem
+                        key={stage.id}
+                        onClick={() => setStageFilter(stage.id)}
+                        className="cursor-pointer gap-2 rounded-md"
+                      >
+                        <span
+                          className="size-2 shrink-0 rounded-full border border-black/10"
+                          style={{ backgroundColor: stage.color || 'transparent' }}
+                        />
+                        <span className="min-w-0 flex-1 truncate">{stage.name}</span>
+                        {stageFilter === stage.id && <Check className="text-primary size-4" />}
+                      </DropdownMenuItem>
                     ))}
-                </select>
-              </label>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {(dateFilter !== 'max' || stageFilter !== 'all') && (
                 <Button
                   type="button"
@@ -1168,7 +1189,7 @@ export default function PipelinesPage() {
             className="border-primary/40 bg-card text-primary hover:bg-primary/10 hidden sm:inline-flex"
           >
             <Plus className="mr-1 h-4 w-4" />
-            Pipeline integrada
+            Funil integrado
           </GatedButton>
           <GatedButton
             canAct={canCreateDeals}
@@ -1416,7 +1437,7 @@ export default function PipelinesPage() {
                 }
                 onClick={() => setNewPipelineType('integrated')}
               >
-                Pipeline integrada
+                Funil integrado
               </Button>
             </div>
             <Label className="text-muted-foreground">{t('pipelineName')}</Label>
@@ -1571,7 +1592,7 @@ export default function PipelinesPage() {
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">
               {createdWebhookProvider === 'elementor'
-                ? 'Pipeline integrada criada'
+                ? 'Funil integrado criado'
                 : 'Webhook Universal criado'}
             </DialogTitle>
           </DialogHeader>

@@ -15,26 +15,34 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { Deal, PipelineStage } from "@/types";
-import { PIPELINE_STAGE_TYPES, type PipelineStageType } from "@/lib/pipelines/stage-type";
+import {
+  getMetaEventForStageType,
+  type PipelineStageType,
+} from "@/lib/pipelines/stage-type";
 import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { PIPELINE_STAGE_COLOR_OPTIONS, PIPELINE_STAGE_NO_COLOR } from "@/lib/pipelines/stage-colors";
 import { DealCard } from "./deal-card";
 import { Button } from "@/components/ui/button";
 import {
+  BadgeDollarSign,
+  BellRing,
+  CalendarCheck,
   Check,
   CircleSlash2,
+  Layers,
   MoreHorizontal,
   Plus,
+  UserPlus,
+  UserX,
+  type LucideIcon,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
@@ -42,6 +50,15 @@ import { useTranslations } from "next-intl";
 import { useScheduledContacts } from "@/hooks/use-scheduled-contacts";
 import { isFollowUpDueToday, isScheduledDateToday } from "@/lib/pipelines/follow-up";
 import { compareBoardDeals } from "@/lib/pipelines/date-filter";
+
+const STAGE_ROLE_OPTIONS: { type: PipelineStageType; icon: LucideIcon; tone: string }[] = [
+  { type: "other", icon: Layers, tone: "bg-slate-500/10 text-slate-500" },
+  { type: "lead", icon: UserPlus, tone: "bg-blue-500/10 text-blue-500" },
+  { type: "follow_up", icon: BellRing, tone: "bg-amber-500/10 text-amber-600" },
+  { type: "schedule", icon: CalendarCheck, tone: "bg-violet-500/10 text-violet-500" },
+  { type: "purchase", icon: BadgeDollarSign, tone: "bg-emerald-500/10 text-emerald-600" },
+  { type: "disqualified", icon: UserX, tone: "bg-rose-500/10 text-rose-500" },
+];
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
@@ -269,11 +286,15 @@ function StageColumn({
 }) {
   const t = useTranslations("Pipelines.board");
   const tStageType = useTranslations("Pipelines.stageTypes");
+  const tStageHint = useTranslations("Pipelines.stageTypeHints");
+  const currentType: PipelineStageType = stage.stage_type ?? "other";
+  const currentRole = STAGE_ROLE_OPTIONS.find((option) => option.type === currentType);
+  const currentMetaEvent = getMetaEventForStageType(currentType);
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_DEALS);
   const visibleDeals = deals.slice(0, visibleCount);
   const hiddenCount = deals.length - visibleDeals.length;
-  const isLeadColumn = (stage.stage_type ?? "other") === "lead";
+  const isLeadColumn = currentType === "lead";
 
   return (
     <section className="flex w-[84vw] min-w-[250px] max-w-[320px] shrink-0 snap-start flex-col rounded-2xl bg-white/70 p-3 sm:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
@@ -290,6 +311,18 @@ function StageColumn({
           <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">
             {stage.name}
           </h3>
+          {currentRole && currentType !== "other" && (
+            <span
+              title={
+                currentMetaEvent
+                  ? `${tStageType(currentType)} · ${t("metaEvent", { event: currentMetaEvent })}`
+                  : tStageType(currentType)
+              }
+              className={`flex size-5 shrink-0 items-center justify-center rounded-md ${currentRole.tone}`}
+            >
+              <currentRole.icon className="size-3" />
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -303,57 +336,77 @@ function StageColumn({
               >
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="cursor-pointer">
-                    {t("columnType")}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56">
-                    {PIPELINE_STAGE_TYPES.map((type) => (
+              <DropdownMenuContent align="end" className="w-72 p-1.5">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide uppercase">
+                    {t("columnRole")}
+                  </DropdownMenuLabel>
+                  {STAGE_ROLE_OPTIONS.map(({ type, icon: Icon, tone }) => {
+                    const selected = type === currentType;
+                    const metaEvent = getMetaEventForStageType(type);
+                    return (
                       <DropdownMenuItem
                         key={type}
                         onClick={() => onStageTypeChange(stage.id, type)}
-                        className="cursor-pointer"
+                        className={`cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${selected ? "bg-primary/[0.07]" : ""}`}
                       >
-                        {tStageType(type)}
-                        {type === (stage.stage_type ?? "other") && (
-                          <Check className="ml-auto size-4 text-primary" />
+                        <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                          <Icon className="size-4" />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-[13px] leading-tight font-medium text-foreground">
+                            {tStageType(type)}
+                          </span>
+                          <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                            {tStageHint(type)}
+                          </span>
+                        </span>
+                        {metaEvent && (
+                          <span
+                            title={t("metaEvent", { event: metaEvent })}
+                            className="shrink-0 rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                          >
+                            {metaEvent}
+                          </span>
                         )}
+                        <Check className={`size-4 shrink-0 text-primary ${selected ? "opacity-100" : "opacity-0"}`} />
                       </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="cursor-pointer">
+                    );
+                  })}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator className="my-1.5" />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide uppercase">
                     {t("columnColor")}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-44">
-                    <div className="grid grid-cols-5 gap-1 p-1">
-                      {PIPELINE_STAGE_COLOR_OPTIONS.map(({ name, value }) => (
+                  </DropdownMenuLabel>
+                  <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
+                    {PIPELINE_STAGE_COLOR_OPTIONS.map(({ name, value }) => {
+                      const selected = stage.color?.toLowerCase() === value.toLowerCase();
+                      return (
                         <DropdownMenuItem
                           key={value}
                           aria-label={t("selectColumnColor", { color: t(`colors.${name}`) })}
                           title={t(`colors.${name}`)}
                           onClick={() => onStageColorChange(stage.id, value)}
-                          className="flex size-7 cursor-pointer items-center justify-center p-0 focus:bg-muted"
+                          className="flex size-7 cursor-pointer items-center justify-center rounded-full p-0 focus:bg-muted"
                         >
                           <span
-                            className="size-4 rounded-full border border-black/10"
+                            className={`size-[18px] rounded-full border border-black/10 transition-transform ${selected ? "ring-2 ring-primary ring-offset-2 ring-offset-popover" : "hover:scale-110"}`}
                             style={{ backgroundColor: value }}
                           />
                         </DropdownMenuItem>
-                      ))}
-                    </div>
-                    <DropdownMenuSeparator />
+                      );
+                    })}
                     <DropdownMenuItem
+                      aria-label={t("noColumnColor")}
+                      title={t("noColumnColor")}
                       onClick={() => onStageColorChange(stage.id, PIPELINE_STAGE_NO_COLOR)}
-                      className="cursor-pointer"
+                      className="flex size-7 cursor-pointer items-center justify-center rounded-full p-0 text-muted-foreground focus:bg-muted"
                     >
-                      <CircleSlash2 className="size-4" />
-                      {t("noColumnColor")}
+                      <CircleSlash2 className="size-[18px]" />
                     </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                  </div>
+                </DropdownMenuGroup>
                 {isLeadColumn && onPaidLeadsOnlyChange && (
                   <>
                     <DropdownMenuSeparator />

@@ -20,7 +20,7 @@ type ContactRow = {
   email: string | null;
 };
 
-export type MetaEventName = 'Lead' | 'Schedule' | 'Purchase';
+export type MetaEventName = 'Lead' | 'Schedule' | 'Purchase' | 'LeadDisqualified';
 
 export interface MetaEventInput {
   accountId: string;
@@ -58,14 +58,34 @@ function hashPhone(phone: string | null): string | undefined {
   return normalized ? sha256(normalized) : undefined;
 }
 
+/** Browser signals captured by the site form; they raise Meta's match quality. */
+export interface MetaBrowserSignals {
+  fbc?: string | null;
+  fbp?: string | null;
+  clientIp?: string | null;
+  userAgent?: string | null;
+}
+
+export const META_SIGNAL_FIELDS = {
+  fbc: 'meta_fbc',
+  fbp: 'meta_fbp',
+  clientIp: 'meta_client_ip',
+  userAgent: 'meta_user_agent',
+} as const;
+
 export function buildMetaEventPayload(
   integration: Pick<MetaIntegrationRow, 'source_type'>,
   input: Pick<MetaEventInput, 'dealId' | 'eventName' | 'value' | 'currency'>,
   contact: ContactRow,
   leadId?: string | null,
   eventTime = Math.floor(Date.now() / 1000),
+  signals: MetaBrowserSignals = {},
 ): MetaEventPayload {
   const userData: Record<string, unknown> = {};
+  if (signals.fbc) userData.fbc = signals.fbc;
+  if (signals.fbp) userData.fbp = signals.fbp;
+  if (signals.clientIp) userData.client_ip_address = signals.clientIp;
+  if (signals.userAgent) userData.client_user_agent = signals.userAgent;
   const email = hashEmail(contact.email);
   const phone = hashPhone(contact.phone);
   if (email) userData.em = [email];
@@ -122,6 +142,38 @@ async function loadLeadId(
   return typeof value?.value === 'string' ? value.value : null;
 }
 
+async function loadBrowserSignals(
+  db: ReturnType<typeof supabaseAdmin>,
+  accountId: string,
+  contactId: string,
+): Promise<MetaBrowserSignals> {
+  const names = Object.values(META_SIGNAL_FIELDS);
+  const { data: fields } = await db
+    .from('custom_fields')
+    .select('id, field_name')
+    .eq('account_id', accountId)
+    .in('field_name', names);
+  if (!fields?.length) return {};
+  const { data: values } = await db
+    .from('contact_custom_values')
+    .select('custom_field_id, value')
+    .eq('contact_id', contactId)
+    .in('custom_field_id', fields.map((field) => field.id));
+  const byName = new Map<string, string>();
+  for (const row of values ?? []) {
+    const field = fields.find((item) => item.id === row.custom_field_id);
+    if (field && typeof row.value === 'string' && row.value.trim()) {
+      byName.set(field.field_name as string, row.value.trim());
+    }
+  }
+  return {
+    fbc: byName.get(META_SIGNAL_FIELDS.fbc) ?? null,
+    fbp: byName.get(META_SIGNAL_FIELDS.fbp) ?? null,
+    clientIp: byName.get(META_SIGNAL_FIELDS.clientIp) ?? null,
+    userAgent: byName.get(META_SIGNAL_FIELDS.userAgent) ?? null,
+  };
+}
+
 export async function sendMetaEvent(
   input: MetaEventInput,
   integrationId?: string,
@@ -135,7 +187,7 @@ export async function sendMetaEvent(
     .eq('is_active', true);
   if (integrationId) integrationsQuery = integrationsQuery.eq('id', integrationId);
 
-  const [{ data: integrations }, { data: contact }, leadId] = await Promise.all([
+  const [{ data: integrations }, { data: contact }, leadId, signals] = await Promise.all([
     integrationsQuery,
     db
       .from('contacts')
@@ -144,12 +196,20 @@ export async function sendMetaEvent(
       .eq('account_id', input.accountId)
       .maybeSingle(),
     loadLeadId(db, input.accountId, input.contactId),
+    loadBrowserSignals(db, input.accountId, input.contactId),
   ]);
 
   if (!integrations?.length || !contact) return;
 
   for (const integration of integrations as MetaIntegrationRow[]) {
-    const payload = buildMetaEventPayload(integration, input, contact, leadId);
+    const payload = buildMetaEventPayload(
+      integration,
+      input,
+      contact,
+      leadId,
+      undefined,
+      signals,
+    );
     const eventId = payload.event_id;
 
     if (integration.source_type === 'meta_instant_form' && !payload.user_data.lead_id) {

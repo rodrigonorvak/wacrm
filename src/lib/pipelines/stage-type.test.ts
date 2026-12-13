@@ -8,6 +8,7 @@ describe("getMetaEventForStageType", () => {
     ["lead", "Lead"],
     ["schedule", "Schedule"],
     ["purchase", "Purchase"],
+    ["disqualified", "LeadDisqualified"],
   ] as const)("maps %s to its Meta event", (stageType, eventName) => {
     expect(getMetaEventForStageType(stageType)).toBe(eventName);
   });

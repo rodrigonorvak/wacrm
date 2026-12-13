@@ -742,12 +742,13 @@
   },
   "Pipelines": {
     "stageTypes": {
-      "label": "Column type",
-      "other": "Custom — no Meta event",
-      "lead": "New lead — Lead",
-      "follow_up": "Follow Up",
-      "schedule": "Appointment/meeting — Schedule",
-      "purchase": "Sale — Purchase"
+      "label": "Column role",
+      "other": "Regular stage",
+      "lead": "Lead intake",
+      "follow_up": "Follow-up",
+      "schedule": "Meeting booked",
+      "purchase": "Closed sale",
+      "disqualified": "Not interested"
     },
     "scheduleDialog": {
       "title": "Add date",
@@ -822,7 +823,7 @@
       "showLess": "Show less",
       "changeStageColor": "Change color for {stage}",
       "columnSettings": "Settings for {stage}",
-      "columnColor": "Column color",
+      "columnColor": "Color",
       "columnType": "Column type",
       "paidLeadsOnly": "Paid leads only",
       "noColumnColor": "No color",
@@ -841,7 +842,9 @@
         "green": "Green",
         "teal": "Teal",
         "cyan": "Cyan"
-      }
+      },
+      "columnRole": "Column role",
+      "metaEvent": "Sends {event} to Meta"
     },
     "card": {
       "noContact": "No contact",
@@ -943,6 +946,14 @@
       "lostThisMonth": "Lost This Month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "howCalculated": "How {label} is calculated"
+    },
+    "stageTypeHints": {
+      "other": "Only organizes the pipeline",
+      "lead": "Where new leads arrive",
+      "follow_up": "Reminds you on the follow-up day",
+      "schedule": "The lead booked a meeting",
+      "purchase": "The customer paid",
+      "disqualified": "Lead discarded"
     }
   },
   "Broadcasts": {
@@ -1238,7 +1249,7 @@
     "title": "Email campaigns",
     "description": "Build the content, choose a sender and audience, then send now or schedule it.",
     "searchCampaigns": "Search by campaign, subject, or sender...",
-    "filterByStatus": "Filter campaigns by status",
+    "filterByStatus": "Status",
     "filterAll": "All",
     "noCampaignMatches": "No campaigns match your search and filters.",
     "clearFilters": "Clear filters",
@@ -1336,7 +1347,6 @@
     "openRate": "Open rate",
     "recipientHistory": "Recipient history",
     "reportPageCount": "Page {page} of {pages} · {count} recipients",
-    "filterByStatus": "Status",
     "allStatuses": "All",
     "noReportDeliveries": "No recipients found for this filter.",
     "reportEmail": "Email",
@@ -2143,13 +2153,11 @@
       "deleteLocallyAria": "Delete template locally",
       "deleteMetaLocallyTitle": "Delete from Meta and locally",
       "deleteLocallyTitle": "Delete locally",
-
       "dialogEditTitle": "Edit Message Template",
       "dialogNewTitle": "New Message Template",
       "dialogEditDesc": "Save your changes to re-submit to Meta. Status will flip back to PENDING during review.",
       "dialogNewDesc": "Build a template and submit it to Meta for approval. Once approved, you can use it in broadcasts and the inbox.",
       "authWarning": "AUTHENTICATION templates have a fixed body + OTP button shape that needs a different builder. Create them in Meta WhatsApp Manager for now and use <bold>Sync from Meta</bold> to bring them in.",
-
       "templateName": "Template Name",
       "namePlaceholder": "e.g. order_confirmation",
       "nameFixed": "Name is fixed once a template exists on Meta — create a new template to change it.",
@@ -2173,7 +2181,6 @@
       "language": "Language",
       "langFixed": "Language is fixed once a template exists on Meta.",
       "langHint": "Must match the exact code on Meta — <code>en_US</code> and <code>en</code> are distinct.",
-
       "header": "Header",
       "headerNone": "None",
       "headerText": "Text",
@@ -2183,7 +2190,6 @@
       "headerTextPlaceholder": "Header text (max 60 chars, optional {{1}})",
       "headerSampleAria": "Sample value for header variable",
       "headerSamplePlaceholder": "Sample value for {{1}} (required for Meta review)",
-
       "uploadImage": "Upload image",
       "uploadHint": "JPEG or PNG, ≤5 MB",
       "qualityScore": "Meta quality score",
@@ -2192,17 +2198,14 @@
       "mediaHint": "Must be a publicly accessible HTTPS link. Meta fetches it once during review, so it needs to stay live for ~24 hrs.",
       "videoHint": " Recommended: MP4 / 3GPP, ≤16 MB, ≤60 seconds.",
       "documentHint": " Recommended: PDF, ≤100 MB.",
-
       "bodyText": "Body Text",
       "bodyPlaceholder": "Hello {{1}}, your order {{2}} is confirmed.",
       "bodyHint": "Use {{1}}, {{2}} for variables (must be contiguous starting at {{1}}).",
       "sampleValues": "Sample values (Meta uses these to review your template)",
       "sampleAria": "Sample value for body variable {var}",
       "samplePlaceholder": "Sample for {var}",
-
       "footer": "Footer (optional)",
       "footerPlaceholder": "Optional footer text (max 60 chars)",
-
       "buttons": "Buttons (optional)",
       "addButton": "Add Button",
       "buttonsLimit": "Up to {max} buttons. QUICK_REPLY buttons must come before URL / phone / copy-code buttons.",
@@ -2215,19 +2218,16 @@
       "urlSamplePlaceholder": "Example value for {{1}} (required when URL has a variable)",
       "phonePlaceholder": "+15551234567",
       "codePlaceholder": "Example code (e.g. SUMMER20)",
-
       "cancel": "Cancel",
       "saving": "Saving…",
       "submitting": "Submitting…",
       "saveResubmit": "Save & Resubmit",
       "submitApproval": "Submit for Approval",
-
       "deleteDialogTitle": "Delete template?",
       "deleteMetaDesc": "\"{name}\" will be deleted from Meta and from wacrm. Active broadcasts using this template will start failing on their next send. This can't be undone.",
       "deleteLocalDesc": "\"{name}\" will be deleted from wacrm. It was never submitted to Meta, so no remote cleanup is needed.",
       "deleting": "Deleting…",
       "delete": "Delete",
-
       "toastLoadFailed": "Failed to load templates",
       "toastSubmitFailed": "Failed to submit",
       "invalidMetaParameter": "Meta rejected a template parameter. The exact reason was not provided or is in the details below.",
@@ -2400,7 +2400,6 @@
       "profileSaved": "Profile saved",
       "emailChangeFailed": "Email change failed: {message}",
       "profileSavedEmailCheck": "Profile saved — check your email to confirm the address change",
-
       "passwordTitle": "Password",
       "passwordDesc": "Use at least {min} characters. You will stay signed in on this device after changing it.",
       "currentPassword": "Current password",
@@ -2414,7 +2413,6 @@
       "currentPasswordIncorrect": "Current password is incorrect",
       "passwordUpdateFailed": "Password update failed: {message}",
       "passwordUpdated": "Password updated",
-
       "sessionsTitle": "Active sessions",
       "sessionsDesc": "Sign out of every device where you're logged in — including this one. Useful if you lost a laptop or shared your password.",
       "signOutAll": "Sign out of all devices",

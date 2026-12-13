@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -93,19 +93,21 @@ interface NavItem {
    * Purely informational — doesn't affect routing or access.
    */
   beta?: boolean;
+  /** Section heading shown above the first item of each group. */
+  section?: string;
 }
 
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
-  { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
-  { href: "/notifications", labelKey: "notifications", icon: Bell },
-  { href: "/contacts", labelKey: "contacts", icon: Users },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
   { href: "/calendar", labelKey: "calendar", icon: CalendarDays },
-  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, feature: "broadcasts" },
-  { href: "/automations", labelKey: "automations", icon: Zap, feature: "automations" },
-  { href: "/flows", labelKey: "flows", icon: Workflow, feature: "flows", beta: true },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot, feature: "agents" },
+  { href: "/notifications", labelKey: "notifications", icon: Bell },
+  { href: "/inbox", labelKey: "inbox", icon: MessageSquare, section: "Atendimento" },
+  { href: "/contacts", labelKey: "contacts", icon: Users, section: "Atendimento" },
+  { href: "/agents", labelKey: "aiAgents", icon: Bot, feature: "agents", section: "Atendimento" },
+  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, section: "Vendas" },
+  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, feature: "broadcasts", section: "Marketing" },
+  { href: "/automations", labelKey: "automations", icon: Zap, feature: "automations", section: "Marketing" },
+  { href: "/flows", labelKey: "flows", icon: Workflow, feature: "flows", beta: true, section: "Marketing" },
 ];
 
 const bottomNavItems = [
@@ -335,7 +337,22 @@ export function Sidebar({
         {/* Main navigation */}
         <nav className={cn("flex-1 overflow-y-auto py-4", collapsed ? "lg:px-0" : "lg:px-0")}>
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {navItems.map((item, index) => {
+              const sectionStart =
+                item.section && item.section !== navItems[index - 1]?.section
+                  ? item.section
+                  : null;
+              const sectionHeading = sectionStart ? (
+                <li
+                  aria-hidden="true"
+                  className={cn(
+                    "crm-sidebar-section mt-3 px-6 pb-0.5 text-[10px] font-bold tracking-[0.14em] uppercase text-white/55",
+                    collapsed && "lg:mx-auto lg:mt-2 lg:h-px lg:w-8 lg:overflow-hidden lg:bg-white/20 lg:p-0 lg:text-transparent",
+                  )}
+                >
+                  {sectionStart}
+                </li>
+              ) : null;
               const isActive = pendingHref
                 ? pendingHref === item.href
                 : pathname === item.href ||
@@ -402,7 +419,9 @@ export function Sidebar({
                   { key: "whatsapp", label: t("campaignsWhatsapp"), href: "/broadcasts" },
                 ];
                 return (
-                  <li key={item.href}>
+                <Fragment key={item.href}>
+                {sectionHeading}
+                  <li>
                     <button
                       type="button"
                       aria-expanded={campaignsOpen}
@@ -455,11 +474,14 @@ export function Sidebar({
                       </ul>
                     )}
                   </li>
+                </Fragment>
                 );
               }
 
               return (
-                <li key={item.href}>
+                <Fragment key={item.href}>
+                {sectionHeading}
+                <li>
                   {isNavLocked ? (
                     <button
                       type="button"
@@ -484,6 +506,7 @@ export function Sidebar({
                     </Link>
                   )}
                 </li>
+                </Fragment>
               );
             })}
           </ul>

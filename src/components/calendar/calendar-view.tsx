@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/use-auth";
 import { toDateKey } from "@/lib/schedule-date";
@@ -18,6 +25,12 @@ import {
   type CalendarView,
 } from "@/lib/calendar/calendar";
 import { cn } from "@/lib/utils";
+
+// "dezembro de 2026" -> "Dezembro de 2026" (CSS capitalize would also give "De").
+function monthLabel(date: Date, locale: string) {
+  const label = date.toLocaleDateString(locale, { month: "long", year: "numeric" });
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+}
 
 function MiniCalendar({ date, selected, onSelect, locale, t }: {
   date: Date;
@@ -38,8 +51,8 @@ function MiniCalendar({ date, selected, onSelect, locale, t }: {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold capitalize">
-          {month.toLocaleDateString(locale, { month: "long", year: "numeric" })}
+        <span className="text-sm font-semibold">
+          {monthLabel(month, locale)}
         </span>
         <div className="flex">
           <button type="button" aria-label={t("previousMonth")} className="rounded-full p-1 hover:bg-muted" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft className="size-4" /></button>
@@ -168,11 +181,24 @@ export function CalendarScreen({ initialDate }: { initialDate: Date }) {
         <button type="button" onClick={() => setDate(new Date())} className="rounded-full bg-[#f4f7fb] px-4 py-1.5 text-sm hover:bg-[#e8eef6]">{t("today")}</button>
         <button type="button" aria-label={t("previous")} onClick={() => setDate(shiftCalendar(date, view, -1))} className="rounded-full p-2 hover:bg-[#f4f7fb]"><ChevronLeft className="size-4" /></button>
         <button type="button" aria-label={t("next")} onClick={() => setDate(shiftCalendar(date, view, 1))} className="rounded-full p-2 hover:bg-[#f4f7fb]"><ChevronRight className="size-4" /></button>
-        <span className="min-w-36 flex-1 text-lg capitalize">{date.toLocaleDateString(locale, { month: "long", year: "numeric" })}</span>
-        <label className="sr-only" htmlFor="calendar-view">{t("view")}</label>
-        <select id="calendar-view" value={view} onChange={(event) => setView(event.target.value as CalendarView)} className="rounded-full border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2 text-sm">
-          {(["day", "four", "week", "month"] as const).map((value) => <option key={value} value={value}>{t(value)}</option>)}
-        </select>
+        <span className="min-w-36 flex-1 text-lg">{monthLabel(date, locale)}</span>
+        <div role="radiogroup" aria-label={t("view")} className="inline-flex items-center rounded-full border border-border bg-muted/60 p-0.5">
+          {(["day", "four", "week", "month"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={view === value}
+              onClick={() => setView(value as CalendarView)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(value)}
+            </button>
+          ))}
+        </div>
         <button type="button" onClick={reload} aria-label={t("retry")} className="rounded-full p-2 hover:bg-muted"><RefreshCw className="size-4" /></button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -185,12 +211,30 @@ export function CalendarScreen({ initialDate }: { initialDate: Date }) {
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} className="w-full rounded-full border border-[#e6ebf2] bg-white py-2 pl-8 pr-2 text-sm" />
             </label>
-            <label className="block text-xs text-muted-foreground">{t("pipeline")}
-              <select value={pipeline} onChange={(event) => setPipeline(event.target.value)} className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm text-foreground">
-                <option value="all">{t("allPipelines")}</option>
-                {pipelines.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
+            <div className="space-y-1">
+              <span className="block text-xs text-muted-foreground">{t("pipeline")}</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger className="flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted data-[popup-open]:bg-muted">
+                  <span className="min-w-0 flex-1 truncate">
+                    {pipeline === "all" ? t("allPipelines") : pipelines.find((item) => item.id === pipeline)?.name ?? t("allPipelines")}
+                  </span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64 p-1.5">
+                  <DropdownMenuItem onClick={() => setPipeline("all")} className="cursor-pointer gap-2">
+                    <span className="flex-1">{t("allPipelines")}</span>
+                    {pipeline === "all" && <Check className="size-4 text-primary" />}
+                  </DropdownMenuItem>
+                  {pipelines.length > 0 && <DropdownMenuSeparator />}
+                  {pipelines.map((item) => (
+                    <DropdownMenuItem key={item.id} onClick={() => setPipeline(item.id)} className="cursor-pointer gap-2">
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      {pipeline === item.id && <Check className="size-4 text-primary" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showDeals} onChange={(event) => setShowDeals(event.target.checked)} className="accent-primary" />{t("appointments")}</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showMessages} onChange={(event) => setShowMessages(event.target.checked)} className="accent-violet-600" />{t("scheduledMessages")}</label>
             <p className="text-xs text-muted-foreground">{t("noTime")}</p>

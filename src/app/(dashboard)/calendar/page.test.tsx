@@ -15,7 +15,7 @@ describe("calendar page defaults", () => {
         <CalendarScreen initialDate={new Date()} />
       </NextIntlClientProvider>,
     );
-    expect(html).toContain('value="four" selected=""');
+    expect(html).toContain('aria-checked="true" class="rounded-full px-3 py-1.5 text-xs font-medium transition-colors bg-card text-foreground shadow-sm">4 dias');
     expect(html).toContain("Mensagens programadas");
     expect(html).toContain("Agendamentos sem horário não são exibidos.");
     expect(html).toContain(new Date().toLocaleDateString("pt-BR", { dateStyle: "full" }));
