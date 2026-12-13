@@ -16,6 +16,8 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 type Provider = 'gmail_smtp' | 'custom_smtp';
 
@@ -151,7 +153,7 @@ export default function EmailSenderSettingsPage() {
   }
 
   async function handleDelete(sender: EmailSender) {
-    if (!window.confirm(t('deleteConfirm', { name: sender.name }))) return;
+    if (!await confirmAction(t('deleteConfirm', { name: sender.name }))) return;
     setDeletingId(sender.id);
     try {
       const response = await fetch(`/api/email/senders/${sender.id}`, {
@@ -256,17 +258,15 @@ export default function EmailSenderSettingsPage() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="sender-provider">{t('provider')}</Label>
-              <select
+              <AppSelect
                 id="sender-provider"
                 value={form.provider}
-                onChange={(event) =>
-                  changeProvider(event.target.value as Provider)
-                }
+                onChange={(next) => changeProvider(next as Provider)}
                 className="border-border bg-background text-foreground h-9 rounded-lg border px-3 text-sm"
               >
                 <option value="gmail_smtp">{t('gmail')}</option>
                 <option value="custom_smtp">{t('customSmtp')}</option>
-              </select>
+              </AppSelect>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="sender-from-email">{t('fromEmail')}</Label>
@@ -327,21 +327,19 @@ export default function EmailSenderSettingsPage() {
             {form.provider === 'gmail_smtp' ? (
               <div className="grid gap-2">
                 <Label htmlFor="sender-gmail-port">{t('smtpPort')}</Label>
-                <select
+                <AppSelect
                   id="sender-gmail-port"
                   value={form.smtpPort}
-                  onChange={(event) =>
-                    setForm({
+                  onChange={(next) => setForm({
                       ...form,
-                      smtpPort: event.target.value,
-                      smtpSecure: event.target.value === '465',
-                    })
-                  }
+                      smtpPort: next,
+                      smtpSecure: next === '465',
+                    })}
                   className="border-border bg-background text-foreground h-9 rounded-lg border px-3 text-sm"
                 >
                   <option value="465">{t('sslPort')}</option>
                   <option value="587">{t('startTlsPort')}</option>
-                </select>
+                </AppSelect>
                 <span className="text-muted-foreground text-xs">
                   {t('gmailAppPasswordHint')}
                 </span>

@@ -53,6 +53,7 @@ import { useTranslations } from "next-intl";
 import { unlinkNodeReferences } from "@/lib/flows/edges";
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
 import { NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 // ============================================================
 // State shape
@@ -402,7 +403,7 @@ export function FlowEditorProvider({
 
   // ---- Delete ----
   const deleteFlow = useCallback(async () => {
-    const yes = window.confirm(
+    const yes = await confirmAction(
       `Delete "${state.name}"? Any active runs end immediately. This can't be undone.`,
     );
     if (!yes) return;

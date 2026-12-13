@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { SettingsPanelHead } from "./settings-panel-head";
 import { getMetaEventForStageType } from "@/lib/pipelines/stage-type";
 import type { PipelineStageType } from "@/lib/pipelines/stage-type";
+import { AppSelect } from "@/components/ui/app-select";
 
 type SourceType = "elementor" | "meta_instant_form";
 type Pipeline = { id: string; name: string };
@@ -190,15 +191,15 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
         <CardContent className="space-y-5">
           <div className="grid gap-2 sm:max-w-sm">
             <Label>Origem</Label>
-            <select
+            <AppSelect
               value={sourceType}
-              onChange={(event) => handleSourceTypeChange(event.target.value as SourceType)}
+              onChange={(next) => handleSourceTypeChange(next as SourceType)}
               disabled={loading || !canEditSettings}
               className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground"
             >
               <option value="elementor">Site (Elementor ou webhook)</option>
               <option value="meta_instant_form">Meta Instant Forms</option>
-            </select>
+            </AppSelect>
           </div>
 
           {pipelines.length === 0 ? (
@@ -209,9 +210,9 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
             <>
               <div className="grid gap-2 sm:max-w-lg">
                 <Label>Funil</Label>
-                <select value={pipelineId} onChange={(event) => setPipelineId(event.target.value)} disabled={!canEditSettings} className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground">
+                <AppSelect value={pipelineId} onChange={(next) => setPipelineId(next)} disabled={!canEditSettings} className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground">
                   {pipelines.map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
-                </select>
+                </AppSelect>
               </div>
               <div className="rounded-lg border border-border bg-muted/50 p-3">
                 <p className="text-sm font-medium text-foreground">Eventos associados às colunas</p>

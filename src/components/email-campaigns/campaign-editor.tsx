@@ -97,6 +97,8 @@ import {
   EmailCanvas,
   type EmailCanvasLabels,
 } from '@/components/email-campaigns/email-canvas';
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface SenderOption {
   id: string;
@@ -1148,7 +1150,7 @@ export function EmailCampaignEditor({
     const confirmation = scheduledAt
       ? t('scheduleCampaignConfirm')
       : t('sendCampaignConfirm');
-    if (!window.confirm(confirmation)) return;
+    if (!await confirmAction(confirmation)) return;
 
     setDispatchingCampaign(true);
     try {
@@ -1757,21 +1759,19 @@ export function EmailCampaignEditor({
                 </h2>
                 <div className="grid gap-2">
                   <Label htmlFor="design-font">{t('fontFamily')}</Label>
-                  <select
+                  <AppSelect
                     id="design-font"
                     value={design.fontFamily}
-                    onChange={(event) =>
+                    onChange={(next) =>
                       updateDesign({
-                        fontFamily: event.target
-                          .value as EmailDesignSettings['fontFamily'],
+                        fontFamily: next as EmailDesignSettings['fontFamily'],
                       })
                     }
-                    className="border-border bg-background h-9 rounded-lg border px-3 text-sm"
                   >
                     {(['Arial', 'Georgia', 'Verdana'] as const).map((font) => (
-                      <option key={font}>{font}</option>
+                      <option key={font} value={font}>{font}</option>
                     ))}
-                  </select>
+                  </AppSelect>
                 </div>
                 {(
                   [
@@ -1854,14 +1854,14 @@ export function EmailCampaignEditor({
             <h1 className="text-foreground truncate text-base font-bold">
               {t('section')}
             </h1>
-            <select
+            <AppSelect
               id="campaign-sender"
               value={senderId}
-              onChange={(event) => {
+              onChange={(next) => {
                 markDraftChanged();
-                setSenderId(event.target.value);
+                setSenderId(next);
               }}
-              required
+             
               aria-label={t('sender')}
               className="mt-0.5 max-w-[min(50vw,360px)] truncate border-0 bg-transparent p-0 text-xs text-slate-500 outline-none"
             >
@@ -1871,7 +1871,7 @@ export function EmailCampaignEditor({
                   {sender.name} · {sender.from_email}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -2330,11 +2330,11 @@ export function EmailCampaignEditor({
                   <div className="border-border grid gap-3 border-t pt-3">
                     <div className="grid gap-2">
                       <Label htmlFor="audience-pipeline">{t('pipeline')}</Label>
-                      <select
+                      <AppSelect
                         id="audience-pipeline"
                         value={pipelineId}
-                        onChange={(event) => {
-                          const nextPipelineId = event.target.value;
+                        onChange={(next) => {
+                          const nextPipelineId = next;
                           markDraftChanged();
                           setPipelineId(nextPipelineId);
                           setStageId(
@@ -2351,16 +2351,16 @@ export function EmailCampaignEditor({
                             {pipeline.name}
                           </option>
                         ))}
-                      </select>
+                      </AppSelect>
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="audience-stage">{t('stage')}</Label>
-                      <select
+                      <AppSelect
                         id="audience-stage"
                         value={stageId}
-                        onChange={(event) => {
+                        onChange={(next) => {
                           markDraftChanged();
-                          setStageId(event.target.value);
+                          setStageId(next);
                         }}
                         disabled={!pipelineId}
                         className="border-border bg-background text-foreground h-9 rounded-lg border px-3 text-sm disabled:opacity-50"
@@ -2371,7 +2371,7 @@ export function EmailCampaignEditor({
                             {stage.name}
                           </option>
                         ))}
-                      </select>
+                      </AppSelect>
                     </div>
                     <p className="text-muted-foreground text-xs">
                       {t('pipelineAudienceHint')}

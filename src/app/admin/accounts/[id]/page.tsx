@@ -14,6 +14,8 @@ import {
   type PlatformFeatureAccess,
   type PlatformFeatureKey,
 } from "@/lib/platform-features";
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface AccountDetail {
   account: {
@@ -171,7 +173,7 @@ export default function PlatformAccountPage() {
     if (!detail) return;
     const action = detail.account.access_status === "suspended" ? "reactivate" : "suspend";
     const label = action === "suspend" ? "Desativar" : "Reativar";
-    if (!window.confirm(`${label} a conta "${detail.account.name}"?`)) return;
+    if (!await confirmAction(`${label} a conta "${detail.account.name}"?`)) return;
     try {
       const response = await fetch(`/api/platform-admin/accounts/${encodeURIComponent(accountId)}`, {
         method: "PATCH",
@@ -358,11 +360,11 @@ export default function PlatformAccountPage() {
                 <input value={memberName} onChange={(event) => setMemberName(event.target.value)} placeholder="Nome" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
                 <input value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} type="email" required placeholder="E-mail" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
                 <input value={memberPassword} onChange={(event) => setMemberPassword(event.target.value)} type="text" required minLength={12} placeholder="Senha temporária (mínimo 12)" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
-                <select value={memberRole} onChange={(event) => setMemberRole(event.target.value)} className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Papel">
+                <AppSelect value={memberRole} onChange={(next) => setMemberRole(next)} className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Papel">
                   <option value="admin">Administrador</option>
                   <option value="agent">Atendente</option>
                   <option value="viewer">Visualizador</option>
-                </select>
+                </AppSelect>
                 <div className="sm:col-span-2">
                   <Button type="submit" disabled={creatingMember}>{creatingMember ? "Criando..." : "Criar subusuário"}</Button>
                 </div>

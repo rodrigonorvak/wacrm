@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScheduleDateTimeFields } from "@/components/ui/schedule-date-time-fields";
 import { toDateKey } from "@/lib/schedule-date";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface Schedule {
   id: string;
@@ -39,11 +40,11 @@ function VariableField({ label, value, onChange }: {
   return (
     <div className="space-y-1">
       <Label>{label}</Label>
-      <select className="w-full rounded-md border bg-background p-2 text-sm" value={value.source}
-        onChange={(event) => onChange(event.target.value === "contact_name" ? defaultVariable() : { source: "text", value: "" })}>
+      <AppSelect className="w-full rounded-md border bg-background p-2 text-sm" value={value.source}
+        onChange={(next) => onChange(next === "contact_name" ? defaultVariable() : { source: "text", value: "" })}>
         <option value="contact_name">{t("contactName")}</option>
         <option value="text">{t("customText")}</option>
-      </select>
+      </AppSelect>
       {value.source === "text" && (
         <Input aria-label={label} value={value.value} onChange={(event) => onChange({ source: "text", value: event.target.value })} />
       )}
@@ -239,10 +240,10 @@ export function ScheduledMessageDialog({
                 {canCreateTemplate && <Button variant="outline" size="sm" onClick={() => { setOpen(false); setCreating(true); }}>{t("createTemplate")}</Button>}
               </div>
               <Label htmlFor="scheduled-template">{t("chooseTemplate")}</Label>
-              <select id="scheduled-template" className="w-full rounded-md border bg-background p-2 text-sm" value={templateId} onChange={(event) => chooseTemplate(event.target.value)}>
+              <AppSelect id="scheduled-template" className="w-full rounded-md border bg-background p-2 text-sm" value={templateId} onChange={(next) => chooseTemplate(next)}>
                 <option value="">{t("select")}</option>
                 {templates.map((template) => <option key={template.id} value={template.id}>{template.name} ({template.language})</option>)}
-              </select>
+              </AppSelect>
               {selectedTemplate && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedTemplate.body_text}</p>}
               {variables.body.map((variable, index) => <VariableField key={`body-${index}`} label={`${t("body")} {{${index + 1}}}`} value={variable} onChange={(next) => setVariables((prev) => ({ ...prev, body: prev.body.map((v, i) => i === index ? next : v) }))} />)}
               {variables.headerText && <VariableField label={`${t("header")} {{1}}`} value={variables.headerText} onChange={(next) => setVariables((prev) => ({ ...prev, headerText: next }))} />}

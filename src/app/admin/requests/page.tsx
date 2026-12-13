@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 interface AccountRequest {
   id: string;
@@ -57,7 +58,7 @@ export default function AccountRequestsPage() {
     const confirmation = action === "approve"
       ? "Aprovar este pedido e liberar o acesso ao CRM?"
       : "Negar este pedido de criação de conta?";
-    if (!window.confirm(confirmation)) return;
+    if (!await confirmAction(confirmation)) return;
     setBusyId(requestId);
     try {
       const response = await fetch("/api/platform-admin/account-requests", {

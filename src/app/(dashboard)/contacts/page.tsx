@@ -60,6 +60,7 @@ import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
+import { AppSelect } from "@/components/ui/app-select";
 
 const PAGE_SIZE = 25;
 
@@ -675,7 +676,7 @@ export default function ContactsPage() {
                   indeterminate={!allOnPageSelected && someOnPageSelected}
                   onCheckedChange={toggleSelectAll}
                   disabled={contacts.length === 0}
-                  aria-label="Select all contacts on this page"
+                  aria-label="Selecionar todos os contatos desta página"
                 />
               </TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
@@ -1000,10 +1001,10 @@ export default function ContactsPage() {
             <div className="grid gap-4">
               <label className="grid gap-2 text-sm">
                 Funil
-                <select
+                <AppSelect
                   value={targetPipelineId}
-                  onChange={(event) => {
-                    setTargetPipelineId(event.target.value);
+                  onChange={(next) => {
+                    setTargetPipelineId(next);
                     setTargetStageId('');
                     setManualStages([]);
                   }}
@@ -1012,20 +1013,20 @@ export default function ContactsPage() {
                   {manualPipelines.map((pipeline) => (
                     <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
                   ))}
-                </select>
+                </AppSelect>
               </label>
               <label className="grid gap-2 text-sm">
                 Etapa inicial
-                <select
+                <AppSelect
                   value={targetStageId}
-                  onChange={(event) => setTargetStageId(event.target.value)}
+                  onChange={(next) => setTargetStageId(next)}
                   disabled={manualStages.length === 0}
                   className="h-10 rounded-md border border-border bg-background px-3 text-foreground disabled:opacity-50"
                 >
                   {manualStages.map((stage) => (
                     <option key={stage.id} value={stage.id}>{stage.name}</option>
                   ))}
-                </select>
+                </AppSelect>
               </label>
             </div>
           )}

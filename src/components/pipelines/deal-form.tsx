@@ -42,6 +42,8 @@ import {
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { findExistingContact } from '@/lib/contacts/dedupe';
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface DealFormProps {
   open: boolean;
@@ -520,7 +522,7 @@ export function DealForm({
 
   async function deleteCustomField(field: PipelineCustomField) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `Excluir o campo "${field.field_name}" deste funil e os valores associados?`
       )
     )
@@ -817,10 +819,10 @@ export function DealForm({
 
                 <div className="grid gap-2">
                   <Label className="text-muted-foreground">{t('stage')}</Label>
-                  <select
+                  <AppSelect
                     value={stageId}
-                    onChange={(e) => {
-                      const nextStageId = e.target.value;
+                    onChange={(next) => {
+                      const nextStageId = next;
                       const nextStage = stages.find(
                         (stage) => stage.id === nextStageId
                       );
@@ -843,7 +845,7 @@ export function DealForm({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </AppSelect>
                 </div>
                 {selectedStage?.stage_type === 'schedule' && (
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -880,9 +882,9 @@ export function DealForm({
                   <Label className="text-muted-foreground">
                     {t('assignedTo')}
                   </Label>
-                  <select
+                  <AppSelect
                     value={assignedTo}
-                    onChange={(e) => setAssignedTo(e.target.value)}
+                    onChange={(next) => setAssignedTo(next)}
                     className="border-border bg-muted text-foreground focus:border-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none"
                   >
                     <option value="">{t('unassigned')}</option>
@@ -891,7 +893,7 @@ export function DealForm({
                         {p.full_name || p.email}
                       </option>
                     ))}
-                  </select>
+                  </AppSelect>
                 </div>
 
                 <div className="grid gap-2">

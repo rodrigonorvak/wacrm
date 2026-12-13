@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale } from 'next-intl';
+import { AppSelect } from "@/components/ui/app-select";
 
 interface SchedulePickerProps {
   value: Date | null;
@@ -93,42 +94,38 @@ export function SchedulePicker({
         >
           <ChevronLeft className="size-4" />
         </button>
-        <select
+        <AppSelect
           aria-label="Mês"
           className={`${selectClass} flex-1`}
           value={view.month}
           disabled={disabled}
-          onChange={(event) =>
-            setView((current) => ({
+          onChange={(next) => setView((current) => ({
               ...current,
-              month: Number(event.target.value),
-            }))
-          }
+              month: Number(next),
+            }))}
         >
           {monthNames.map((label, month) => (
             <option key={label + month} value={month}>
               {label}
             </option>
           ))}
-        </select>
-        <select
+        </AppSelect>
+        <AppSelect
           aria-label="Ano"
           className={selectClass}
           value={view.year}
           disabled={disabled}
-          onChange={(event) =>
-            setView((current) => ({
+          onChange={(next) => setView((current) => ({
               ...current,
-              year: Number(event.target.value),
-            }))
-          }
+              year: Number(next),
+            }))}
         >
           {years.map((year) => (
             <option key={year} value={year}>
               {year}
             </option>
           ))}
-        </select>
+        </AppSelect>
         <button
           type="button"
           aria-label="Próximo mês"
@@ -172,55 +169,51 @@ export function SchedulePicker({
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-2 border-t border-slate-100 pt-3">
-        <select
+        <AppSelect
           aria-label="Hora"
           className={selectClass}
           value={hour}
           disabled={disabled || !value}
-          onChange={(event) =>
-            value &&
+          onChange={(next) => value &&
             emit(
               new Date(
                 value.getFullYear(),
                 value.getMonth(),
                 value.getDate(),
-                Number(event.target.value),
+                Number(next),
                 minute
               )
-            )
-          }
+            )}
         >
           {Array.from({ length: 24 }, (_, h) => (
             <option key={h} value={h}>
               {String(h).padStart(2, '0')}
             </option>
           ))}
-        </select>
+        </AppSelect>
         <span className="text-slate-500">:</span>
-        <select
+        <AppSelect
           aria-label="Minuto"
           className={selectClass}
           value={minute}
           disabled={disabled || !value}
-          onChange={(event) =>
-            value &&
+          onChange={(next) => value &&
             emit(
               new Date(
                 value.getFullYear(),
                 value.getMonth(),
                 value.getDate(),
                 hour,
-                Number(event.target.value)
+                Number(next)
               )
-            )
-          }
+            )}
         >
           {Array.from({ length: 60 }, (_, m) => (
             <option key={m} value={m}>
               {String(m).padStart(2, '0')}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </div>
     </div>
   );

@@ -44,6 +44,7 @@ import {
 } from "@/lib/integrations/lead-token";
 import { flattenWebhookPayload } from "@/lib/integrations/universal-webhook";
 import type { LeadIntegrationMappingTarget } from "@/types";
+import { AppSelect } from "@/components/ui/app-select";
 
 type UniversalMappingDraft = {
   source_field_id: string;
@@ -625,10 +626,10 @@ export function PipelineSettings({
                               placeholder="Nome exibido do campo"
                               className="h-8 border-border bg-muted text-xs"
                             />
-                            <select
+                            <AppSelect
                               value={`${mapping.target_type}:${mapping.target_type === "contact_custom_field" ? "custom" : mapping.target_key}`}
-                              onChange={(event) => {
-                                const [targetType, targetKey] = event.target.value.split(":");
+                              onChange={(next) => {
+                                const [targetType, targetKey] = next.split(":");
                                 setUniversalMappings((current) =>
                                   current.map((item, itemIndex) =>
                                     itemIndex === index
@@ -650,7 +651,7 @@ export function PipelineSettings({
                               <option value="deal:notes">Observações do lead</option>
                               <option value="deal:title">Título do lead</option>
                               <option value="contact_custom_field:custom">Campo personalizado do contato</option>
-                            </select>
+                            </AppSelect>
                             {mapping.target_type === "contact_custom_field" && (
                               <Input
                                 value={mapping.target_key}
@@ -848,16 +849,16 @@ export function PipelineSettings({
                       if (e.key === "Enter") handleAddStage();
                     }}
                   />
-                  <select
+                  <AppSelect
                     value={newStageType}
-                    onChange={(event) => setNewStageType(event.target.value as PipelineStageType)}
+                    onChange={(next) => setNewStageType(next as PipelineStageType)}
                     aria-label={tStageType("label")}
                     className="h-9 max-w-44 rounded-md border border-border bg-muted px-2 text-xs text-foreground"
                   >
                     {PIPELINE_STAGE_TYPES.map((type) => (
                       <option key={type} value={type}>{tStageType(type)}</option>
                     ))}
-                  </select>
+                  </AppSelect>
                   <Button
                     variant="outline"
                     size="sm"
@@ -992,9 +993,9 @@ function SortableStageRow({
         disabled={locked}
         className="h-7 flex-1 border-transparent bg-transparent text-sm text-foreground focus:border-border"
       />
-      <select
+      <AppSelect
         value={stage.stage_type ?? "other"}
-        onChange={(event) => onTypeChange(event.target.value as PipelineStageType)}
+        onChange={(next) => onTypeChange(next as PipelineStageType)}
         disabled={locked}
         aria-label={tStageType("label")}
         className="h-7 max-w-32 rounded-md border border-border bg-background px-1 text-[11px] text-foreground"
@@ -1002,7 +1003,7 @@ function SortableStageRow({
         {PIPELINE_STAGE_TYPES.map((type) => (
           <option key={type} value={type}>{tStageType(type)}</option>
         ))}
-      </select>
+      </AppSelect>
       <Button
         variant="ghost"
         size="icon-xs"

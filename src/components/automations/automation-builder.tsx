@@ -75,6 +75,7 @@ import {
 import { attentionCaption, DEFAULT_ATTENTION_LABEL } from "@/lib/automations/lead-silence"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/hooks/use-auth"
+import { AppSelect } from "@/components/ui/app-select";
 
 // ------------------------------------------------------------
 // Types (builder-local — mirror the flattened rows we POST)
@@ -386,9 +387,9 @@ function TagSelect({
         style={{ backgroundColor: selected?.color ?? "transparent" }}
         aria-hidden
       />
-      <select
+      <AppSelect
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(next) => onChange(next)}
         className={SELECT_CLASS}
       >
         <option value="">{t("tags.select")}</option>
@@ -402,7 +403,7 @@ function TagSelect({
         {value && !selected && (
           <option value={value}>{t("tags.unknown", { id: value })}</option>
         )}
-      </select>
+      </AppSelect>
     </div>
   )
 }
@@ -425,9 +426,9 @@ function ContactFieldSelect({
   const knownCustom =
     customValue && customFields.some((f) => `custom:${f.id}` === customValue)
   return (
-    <select
+    <AppSelect
       value={value || "name"}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(next) => onChange(next)}
       className={SELECT_CLASS}
     >
       <option value="name">{t("fields.name")}</option>
@@ -445,7 +446,7 @@ function ContactFieldSelect({
       {customValue && !knownCustom && (
         <option value={customValue}>{t("fields.unknown", { id: customValue })}</option>
       )}
-    </select>
+    </AppSelect>
   )
 }
 
@@ -473,9 +474,9 @@ function AgentSelect({
   }
   const selected = members.find((m) => m.user_id === value)
   return (
-    <select
+    <AppSelect
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(next) => onChange(next)}
       className={SELECT_CLASS}
     >
       <option value="">{t("agents.select")}</option>
@@ -487,7 +488,7 @@ function AgentSelect({
       {value && !selected && (
         <option value={value}>{t("agents.unknown", { id: value })}</option>
       )}
-    </select>
+    </AppSelect>
   )
 }
 
@@ -538,10 +539,10 @@ function DealPipelineFields({
   return (
     <>
       <FieldBlock label={t("pipelines.pipelineLabel")}>
-        <select
+        <AppSelect
           value={pipelineId}
-          onChange={(e) => {
-            const nextPipelineId = e.target.value
+          onChange={(next) => {
+            const nextPipelineId = next
             const firstStage = stages.find(
               (s) => s.pipeline_id === nextPipelineId
             )
@@ -561,14 +562,12 @@ function DealPipelineFields({
           {pipelineId && !selectedPipeline && (
             <option value={pipelineId}>{t("pipelines.unknownPipeline", { id: pipelineId })}</option>
           )}
-        </select>
+        </AppSelect>
       </FieldBlock>
       <FieldBlock label={t("pipelines.stageLabel")}>
-        <select
+        <AppSelect
           value={stageId}
-          onChange={(e) =>
-            onChange({ pipeline_id: pipelineId, stage_id: e.target.value })
-          }
+          onChange={(next) => onChange({ pipeline_id: pipelineId, stage_id: next })}
           className={SELECT_CLASS}
           disabled={!pipelineId || stageOptions.length === 0}
         >
@@ -583,7 +582,7 @@ function DealPipelineFields({
           {stageId && pipelineId && !selectedStage && (
             <option value={stageId}>{t("pipelines.unknownStage", { id: stageId })}</option>
           )}
-        </select>
+        </AppSelect>
       </FieldBlock>
     </>
   )
@@ -606,21 +605,21 @@ function ReplyStageFields({
   return (
     <>
       <FieldBlock label={t("pipelines.pipelineLabel")}>
-        <select
+        <AppSelect
           value={pipelineId}
-          onChange={(event) => onChange({ pipeline_id: event.target.value, stage_id: "" })}
+          onChange={(next) => onChange({ pipeline_id: next, stage_id: "" })}
           className={SELECT_CLASS}
         >
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((pipeline) => (
             <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
           ))}
-        </select>
+        </AppSelect>
       </FieldBlock>
       <FieldBlock label={t("pipelines.stageLabel")}>
-        <select
+        <AppSelect
           value={stageId}
-          onChange={(event) => onChange({ pipeline_id: pipelineId, stage_id: event.target.value })}
+          onChange={(next) => onChange({ pipeline_id: pipelineId, stage_id: next })}
           className={SELECT_CLASS}
           disabled={!pipelineId || stageOptions.length === 0}
         >
@@ -628,7 +627,7 @@ function ReplyStageFields({
           {stageOptions.map((stage) => (
             <option key={stage.id} value={stage.id}>{stage.name}</option>
           ))}
-        </select>
+        </AppSelect>
       </FieldBlock>
     </>
   )
@@ -685,10 +684,10 @@ function SendTemplateFields({
 
   return (
     <FieldBlock label={t("templates.templateLabel")}>
-      <select
+      <AppSelect
         value={current}
-        onChange={(e) => {
-          const [name, lang] = e.target.value.split("::")
+        onChange={(next) => {
+          const [name, lang] = next.split("::")
           onChange({ template_name: name ?? "", language: lang ?? "" })
         }}
         className={SELECT_CLASS}
@@ -707,7 +706,7 @@ function SendTemplateFields({
             {t("templates.unknown", { name: templateName, lang: language || t("templates.unknownLang") })}
           </option>
         )}
-      </select>
+      </AppSelect>
     </FieldBlock>
   )
 }
@@ -925,9 +924,9 @@ function TriggerCard({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("triggerType")}
               </label>
-              <select
+              <AppSelect
                 value={type}
-                onChange={(e) => onTypeChange(e.target.value as AutomationTriggerType)}
+                onChange={(next) => onTypeChange(next as AutomationTriggerType)}
                 className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
               >
                 {TRIGGER_OPTIONS.map((o) => (
@@ -935,7 +934,7 @@ function TriggerCard({
                     {t(`triggers.${o.value}.label`)}
                   </option>
                 ))}
-              </select>
+              </AppSelect>
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {t(`triggers.${type}.hint`)}
               </p>
@@ -1029,36 +1028,36 @@ function SilenceConfig({
   return (
     <div className="space-y-2">
       <FieldBlock label={t("silence.pipeline")}>
-        <select value={pipelineId} onChange={(e) => setPipeline(e.target.value)} className={SELECT_CLASS}>
+        <AppSelect value={pipelineId} onChange={(next) => setPipeline(next)} className={SELECT_CLASS}>
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((pipeline) => (
             <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
           ))}
-        </select>
+        </AppSelect>
       </FieldBlock>
       <FieldBlock label={t("silence.source")}>
-        <select
+        <AppSelect
           value={sourceId}
-          onChange={(e) => onChange({ ...config, source_stage_id: e.target.value })}
+          onChange={(next) => onChange({ ...config, source_stage_id: next })}
           className={SELECT_CLASS}
         >
           <option value="">{t("silence.selectStage")}</option>
           {stageOptions.map((stage) => (
             <option key={stage.id} value={stage.id}>{stage.name}</option>
           ))}
-        </select>
+        </AppSelect>
       </FieldBlock>
       <FieldBlock label={t("silence.destination")}>
-        <select
+        <AppSelect
           value={destinationId}
-          onChange={(e) => onChange({ ...config, destination_stage_id: e.target.value })}
+          onChange={(next) => onChange({ ...config, destination_stage_id: next })}
           className={SELECT_CLASS}
         >
           <option value="">{t("silence.selectStage")}</option>
           {stageOptions.map((stage) => (
             <option key={stage.id} value={stage.id}>{stage.name}</option>
           ))}
-        </select>
+        </AppSelect>
       </FieldBlock>
       <FieldBlock label={t("silence.wait")}>
         <Input
@@ -1149,20 +1148,20 @@ function KeywordMatchConfig({
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
           {t("config.matchType")}
         </label>
-        <select
+        <AppSelect
           value={config?.match_type ?? "contains"}
-          onChange={(e) =>
+          onChange={(next) =>
             onChange({
               ...config,
-              match_type: e.target.value as "exact" | "contains" | "word",
+              match_type: next as "exact" | "contains" | "word",
             })
           }
-          className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:outline-none"
+          className="w-full"
         >
           <option value="contains">{t("config.matchContains")}</option>
           <option value="word">{t("config.matchWord")}</option>
           <option value="exact">{t("config.matchExact")}</option>
-        </select>
+        </AppSelect>
         {/* Only worth explaining for `word` — "contains" and "exact" read
             for themselves, and this is the one that changes which messages
             fire an automation in a way that isn't obvious. */}
@@ -1534,9 +1533,9 @@ function StepEditor({
     case "send_email":
       return (
         <FieldBlock label={t("config.emailTemplateLabel")}>
-          <select
+          <AppSelect
             value={(cfg.email_template_id as string) ?? ""}
-            onChange={(e) => set({ email_template_id: e.target.value })}
+            onChange={(next) => set({ email_template_id: next })}
             className={SELECT_CLASS}
           >
             <option value="">{t("config.emailTemplatePlaceholder")}</option>
@@ -1552,7 +1551,7 @@ function StepEditor({
                   {t("config.emailTemplateUnavailable")}
                 </option>
               )}
-          </select>
+          </AppSelect>
           {emailTemplates.length === 0 && (
             <p className="mt-1 text-[11px] text-muted-foreground">
               {t("config.emailTemplateEmpty")}
@@ -1578,14 +1577,14 @@ function StepEditor({
       return (
         <>
           <FieldBlock label={t("config.modeLabel")}>
-            <select
+            <AppSelect
               value={(cfg.mode as string) ?? "round_robin"}
-              onChange={(e) => set({ mode: e.target.value })}
+              onChange={(next) => set({ mode: next })}
               className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
             >
               <option value="round_robin">{t("config.modes.round_robin")}</option>
               <option value="specific">{t("config.modes.specific")}</option>
-            </select>
+            </AppSelect>
           </FieldBlock>
           {cfg.mode === "specific" && (
             <FieldBlock label={t("config.agentLabel")}>
@@ -1681,15 +1680,15 @@ function StepEditor({
             />
           </FieldBlock>
           <FieldBlock label={t("config.unitLabel")}>
-            <select
+            <AppSelect
               value={(cfg.unit as string) ?? "hours"}
-              onChange={(e) => set({ unit: e.target.value })}
+              onChange={(next) => set({ unit: next })}
               className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
             >
               <option value="minutes">{t("config.units.minutes")}</option>
               <option value="hours">{t("config.units.hours")}</option>
               <option value="days">{t("config.units.days")}</option>
-            </select>
+            </AppSelect>
           </FieldBlock>
         </div>
       )
@@ -1697,16 +1696,16 @@ function StepEditor({
       return (
         <>
           <FieldBlock label={t("config.subjectLabel")}>
-            <select
+            <AppSelect
               value={(cfg.subject as string) ?? "tag_presence"}
-              onChange={(e) => set({ subject: e.target.value })}
+              onChange={(next) => set({ subject: next })}
               className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
             >
               <option value="tag_presence">{t("config.subjects.tag_presence")}</option>
               <option value="contact_field">{t("config.subjects.contact_field")}</option>
               <option value="message_content">{t("config.subjects.message_content")}</option>
               <option value="time_of_day">{t("config.subjects.time_of_day")}</option>
-            </select>
+            </AppSelect>
           </FieldBlock>
           <FieldBlock label={t("config.operandLabel")}>
             <Input

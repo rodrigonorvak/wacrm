@@ -42,6 +42,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { AppSelect } from "@/components/ui/app-select";
 
 const DEFAULT_TAG_COLOR = '#3b82f6';
 const PREVIEW_LIMIT = 5;
@@ -518,9 +519,9 @@ export function ImportModal({
                     {CSV_MAPPING_FIELDS.map((field) => (
                       <label key={field} className="grid gap-1 text-xs font-medium text-muted-foreground">
                         {t(`columns.${field}`)}{field === 'name' ? ' *' : ''}
-                        <select
+                        <AppSelect
                           value={columnMapping[field] === undefined ? '' : String(columnMapping[field])}
-                          onChange={(event) => void handleColumnMappingChange(field, event.target.value)}
+                          onChange={(next) => void handleColumnMappingChange(field, next)}
                           className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
                         >
                           <option value="">Não mapear</option>
@@ -529,7 +530,7 @@ export function ImportModal({
                               {header || `Coluna ${index + 1}`}
                             </option>
                           ))}
-                        </select>
+                        </AppSelect>
                       </label>
                     ))}
                     {parsedRows.length === 0 && (

@@ -35,7 +35,6 @@ import {
 
 import {
   Avatar,
-  AvatarBadge,
   AvatarFallback,
   AvatarImage,
 } from '@/components/ui/avatar';
@@ -75,6 +74,19 @@ import {
 import { CreateMemberDialog } from './create-member-dialog';
 import { SettingsPanelHead } from './settings-panel-head';
 import { ROLE_META } from './role-meta';
+
+/** Desk accent per role, matching the AI monitor's room. */
+const ROLE_DESK_COLOR: Record<string, string> = {
+  owner: '#d97706',
+  admin: '#e10073',
+  agent: '#2563eb',
+  viewer: '#64748b',
+};
+
+function initialsOf(name: string) {
+  const parts = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
+}
 
 interface Member {
   user_id: string;
@@ -170,7 +182,7 @@ export function MembersTab() {
       }
     } catch (err) {
       console.error('[MembersTab] load error:', err);
-      toast.error('Could not reach the server');
+      toast.error('Não foi possível conectar ao servidor');
     } finally {
       setLoading(false);
     }
@@ -222,7 +234,7 @@ export function MembersTab() {
         ),
       );
       console.error('[MembersTab] role change error:', err);
-      toast.error('Could not reach the server');
+      toast.error('Não foi possível conectar ao servidor');
     } finally {
       setPendingMemberAction(null);
     }
@@ -248,7 +260,7 @@ export function MembersTab() {
       setRemovingMember(null);
     } catch (err) {
       console.error('[MembersTab] remove error:', err);
-      toast.error('Could not reach the server');
+      toast.error('Não foi possível conectar ao servidor');
     } finally {
       setPendingMemberAction(null);
     }
@@ -268,14 +280,16 @@ export function MembersTab() {
       setInvitations((prev) => prev.filter((i) => i.id !== invite.id));
     } catch (err) {
       console.error('[MembersTab] revoke error:', err);
-      toast.error('Could not reach the server');
+      toast.error('Não foi possível conectar ao servidor');
     }
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-primary" />
+      <div className="monitor-floor grid grid-cols-1 gap-3 rounded-2xl border border-border p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="crm-skeleton h-48 rounded-2xl" />
+        ))}
       </div>
     );
   }
@@ -321,158 +335,123 @@ export function MembersTab() {
           );
         })()}
 
-      {/* Roster */}
-      <Card className="bg-transparent shadow-none ring-0">
-        <CardContent className="p-0">
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {members.map((member) => {
-              const roleMeta = ROLE_META[member.role];
-              const RoleIcon = roleMeta.icon;
-              const isSelf = member.user_id === user?.id;
-              const isOwnerRow = member.role === 'owner';
-              const isBusy = pendingMemberAction === member.user_id;
-              const presence = getPresence(member.user_id);
-              const presenceRow = getRow(member.user_id);
-              const presenceText = presenceLabel(
-                presence,
-                presenceRow?.last_seen_at ?? null,
-                now,
-              );
+      {/* Roster — same "desk" look as the AI monitor. */}
+      <div className="monitor-floor rounded-2xl border border-border p-4 sm:p-6">
+        <ul className="crm-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {members.map((member) => {
+            const roleMeta = ROLE_META[member.role];
+            const RoleIcon = roleMeta.icon;
+            const isSelf = member.user_id === user?.id;
+            const isOwnerRow = member.role === 'owner';
+            const isBusy = pendingMemberAction === member.user_id;
+            const presence = getPresence(member.user_id);
+            const presenceRow = getRow(member.user_id);
+            const presenceText = presenceLabel(presence, presenceRow?.last_seen_at ?? null, now);
+            const color = ROLE_DESK_COLOR[member.role] ?? '#64748b';
+            const online = presence === 'online';
+            const name = member.full_name || member.email || t('unnamed');
 
-              return (
-                <li
-                  key={member.user_id}
-                  // Mobile: stack identity (avatar+name+email) above the
-                  // role/remove actions so the role dropdown's fixed
-                  // 128px width doesn't force the name into a 50-pixel
-                  // truncation. Desktop (sm+): everything inline as
-                  // before.
-                  className="flex flex-col items-center gap-3 rounded-2xl bg-white p-5 text-center shadow-[0_8px_24px_rgb(15_23_42_/_4%)]"
-                >
-                  <div className="flex min-w-0 flex-col items-center gap-3">
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Avatar className="size-16 shrink-0">
-                            {member.avatar_url ? (
-                              <AvatarImage
-                                src={member.avatar_url}
-                                alt={member.full_name || 'Member'}
-                              />
-                            ) : null}
-                            <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
-                              {(member.full_name || member.email || 'U')
-                                .charAt(0)
-                                .toUpperCase()}
-                            </AvatarFallback>
-                            {/* role+label so screen readers announce
-                                presence — the hover tooltip alone isn't
-                                reachable by keyboard/AT on a non-focusable
-                                avatar. */}
-                            <AvatarBadge
-                              role="img"
-                              aria-label={presenceText}
-                              className={PRESENCE_DOT_CLASS[presence]}
-                            />
-                          </Avatar>
-                        }
-                      />
-                      <TooltipContent>{presenceText}</TooltipContent>
-                    </Tooltip>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center justify-center gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {member.full_name || t('unnamed')}
-                        </span>
-                        {isSelf && (
-                          <Badge className="bg-muted text-muted-foreground border-border text-[10px] uppercase tracking-wide">
-                            {t('you')}
-                          </Badge>
-                        )}
+            return (
+              <li
+                key={member.user_id}
+                className={`monitor-desk group relative flex flex-col items-center rounded-2xl border bg-background/70 px-3 pt-5 pb-3 text-center backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${online ? 'border-border' : 'border-dashed border-border/80'}`}
+                style={{ ['--desk' as string]: color }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-6 top-0 h-[3px] rounded-b-full"
+                  style={{ backgroundColor: color }}
+                />
+                {canManageMembers && !isOwnerRow && !isSelf && (
+                  <button
+                    type="button"
+                    onClick={() => setRemovingMember(member)}
+                    disabled={isBusy}
+                    aria-label={`Remover ${name}`}
+                    className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 disabled:opacity-40 max-sm:opacity-100"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                )}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <div className="relative">
+                        <Avatar className={`size-12 shadow-md ${online ? 'monitor-breathe' : ''}`}>
+                          {member.avatar_url ? (
+                            <AvatarImage src={member.avatar_url} alt={name} />
+                          ) : null}
+                          <AvatarFallback
+                            className="text-sm font-bold text-white"
+                            style={{ backgroundColor: color }}
+                          >
+                            {initialsOf(name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span
+                          role="img"
+                          aria-label={presenceText}
+                          className={`absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-2 border-card ${PRESENCE_DOT_CLASS[presence]}`}
+                        />
                       </div>
-                      {member.email && (
-                        <p className="truncate text-xs text-muted-foreground">
-                          {member.email}
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-muted-foreground">{presenceText}</p>
-                    </div>
-                  </div>
+                    }
+                  />
+                  <TooltipContent>{presenceText}</TooltipContent>
+                </Tooltip>
 
-                  {/* Joined date stays desktop-only. The mobile row's
-                      vertical density makes the joined date noise. */}
-                  <div className="text-xs text-muted-foreground">
-                    {t('joined', { date: fmtDate(member.joined_at) })}
-                  </div>
+                <div className="mt-2.5 flex max-w-full items-center justify-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+                  {isSelf && (
+                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                      {t('you')}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 w-full truncate text-[11px] text-muted-foreground">
+                  {member.email && member.full_name ? member.email : t('joined', { date: fmtDate(member.joined_at) })}
+                </p>
 
-                  {/* Actions cluster. On mobile this is its own row
-                      below the identity block; on desktop it sits
-                      inline. Items align to the start on mobile so the
-                      role dropdown lines up under the avatar. */}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {/* Role display / editor. Inline Select is admin+
-                        only AND not allowed on the owner row (owner
-                        changes go through transfer, which lands later). */}
-                    {canManageMembers && !isOwnerRow && !isSelf ? (
-                      <Select
-                        value={member.role}
-                        onValueChange={(v) =>
-                          // Base UI Select can emit null on clear. We
-                          // don't expose a clear affordance, so the
-                          // guard is defensive — but the typed
-                          // signature requires it.
-                          v && handleRoleChange(member, v as AccountRole)
-                        }
-                      >
-                        <SelectTrigger
-                          className="w-32 bg-muted border-border text-foreground"
-                          disabled={isBusy}
-                        >
-                          <SelectValue>{tRoles(member.role)}</SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {EDITABLE_ROLES.map((r) => (
-                            <SelectItem key={r.value} value={r.value}>
-                              {tRoles(r.value)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${roleMeta.className}`}
-                      >
-                        <RoleIcon className="size-3.5" />
-                        {tRoles(member.role)}
-                      </span>
-                    )}
-
-                    {/* Remove. Admin+ only; never on the owner row;
-                        never on yourself. Pre-polish styling was
-                        neutral-default + red-on-hover — the
-                        destructive intent was invisible until the
-                        user moused over. Now red is the default
-                        state with a darker shade on hover so the
-                        affordance reads at-a-glance. */}
-                    {canManageMembers && !isOwnerRow && !isSelf && (
-                      <Button
-                        variant="outline"
+                <div className="mt-3">
+                  {canManageMembers && !isOwnerRow && !isSelf ? (
+                    <Select
+                      value={member.role}
+                      onValueChange={(v) => v && handleRoleChange(member, v as AccountRole)}
+                    >
+                      <SelectTrigger
                         size="sm"
-                        onClick={() => setRemovingMember(member)}
+                        className="h-7 gap-1 rounded-full border-border bg-background px-2.5 text-xs"
                         disabled={isBusy}
-                        className="border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20 hover:border-red-500/60 hover:text-red-200"
                       >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </CardContent>
-      </Card>
+                        <RoleIcon className="size-3.5" style={{ color }} />
+                        <SelectValue>{tRoles(member.role)}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EDITABLE_ROLES.map((r) => (
+                          <SelectItem key={r.value} value={r.value}>
+                            {tRoles(r.value)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-xs font-medium text-foreground">
+                      <RoleIcon className="size-3.5" style={{ color }} />
+                      {tRoles(member.role)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3 flex w-full items-center justify-between rounded-lg bg-muted/70 px-2 py-1 text-[11px]">
+                  <span className={online ? 'font-medium text-emerald-600' : 'text-muted-foreground'}>
+                    {presenceText}
+                  </span>
+                  <span className="text-muted-foreground">desde {fmtDate(member.joined_at)}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {/* Pending invitations — admin+ only */}
       <RequireRole min="admin">

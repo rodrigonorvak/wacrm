@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 interface CustomFieldsManagerProps {
   open: boolean;
@@ -152,7 +153,7 @@ export function CustomFieldsPanel() {
 
   async function handleDelete(field: CustomField) {
     if (
-      !window.confirm(
+      !await confirmAction(
         t('deleteConfirm', { name: field.field_name })
       )
     ) {

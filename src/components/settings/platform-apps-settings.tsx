@@ -23,6 +23,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { META_API_VERSIONS } from '@/lib/meta-api-versions';
 import { SettingsPanelHead } from './settings-panel-head';
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface MetaApp {
   id: string;
@@ -155,7 +157,7 @@ export function PlatformAppsSettings() {
   };
 
   const remove = async (app: MetaApp) => {
-    if (!window.confirm(`Remover o app "${app.name}"?`)) return;
+    if (!await confirmAction(`Remover o app "${app.name}"?`)) return;
     const res = await fetch(`/api/platform-admin/apps/${app.id}`, { method: 'DELETE' });
     if (!res.ok) return toast.error('Falha ao remover');
     toast.success('App removido');
@@ -243,17 +245,16 @@ export function PlatformAppsSettings() {
               <Input value={form.app_id} onChange={set('app_id')} inputMode="numeric" />
             </Field>
             <Field label="Versão da API">
-              <select
+              <AppSelect
                 value={form.api_version}
-                onChange={set('api_version')}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                onChange={(next) => setForm((f) => ({ ...f, api_version: next }))}
               >
                 {META_API_VERSIONS.map((v) => (
                   <option key={v} value={v}>
                     {v}
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             </Field>
             <Field label="Config ID (Cadastro Incorporado)">
               <Input value={form.config_id} onChange={set('config_id')} inputMode="numeric" />

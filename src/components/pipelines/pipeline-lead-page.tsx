@@ -53,6 +53,7 @@ import {
   Trash2,
   Pencil,
 } from "lucide-react";
+import { AppSelect } from "@/components/ui/app-select";
 
 type ContactNote = {
   id: string;
@@ -1231,15 +1232,15 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           <div className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="lead-stage-select">Etapa</Label>
-              <select
+              <AppSelect
                 id="lead-stage-select"
                 value={selectedStageId}
-                onChange={(event) => setSelectedStageId(event.target.value)}
+                onChange={(next) => setSelectedStageId(next)}
                 disabled={stagesLoading}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
-              </select>
+              </AppSelect>
             </div>
             {(isPaidStageName(selectedStage?.name) || selectedStage?.stage_type === "purchase") && (
               <div className="grid gap-2">

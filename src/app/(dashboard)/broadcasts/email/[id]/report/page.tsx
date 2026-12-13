@@ -17,6 +17,7 @@ import {
   type EmailCampaignDeliveryStatus,
   type EmailCampaignReportFilter,
 } from '@/lib/email-campaigns/report';
+import { AppSelect } from "@/components/ui/app-select";
 
 interface CampaignReport {
   campaign: {
@@ -248,11 +249,11 @@ export default function EmailCampaignReportPage() {
               </div>
               <label className="text-muted-foreground flex items-center gap-2 text-sm">
                 <span>{t('filterByStatus')}</span>
-                <select
+                <AppSelect
                   className="border-border bg-background text-foreground rounded-md border px-3 py-2"
                   value={status}
-                  onChange={(event) => {
-                    setStatus(event.target.value as EmailCampaignReportFilter);
+                  onChange={(next) => {
+                    setStatus(next as EmailCampaignReportFilter);
                     setPage(1);
                   }}
                 >
@@ -263,7 +264,7 @@ export default function EmailCampaignReportPage() {
                       {statusLabel(item)}
                     </option>
                   ))}
-                </select>
+                </AppSelect>
               </label>
             </div>
 

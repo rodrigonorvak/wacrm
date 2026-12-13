@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface InboxDeal {
   id: string;
@@ -302,10 +303,10 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="inbox-lead-action-deal">{t("lead")}</Label>
-            <select
+            <AppSelect
               id="inbox-lead-action-deal"
               value={selectedDealId}
-              onChange={(event) => setSelectedDealId(event.target.value)}
+              onChange={(next) => setSelectedDealId(next)}
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
             >
               {deals.map((deal) => (
@@ -313,7 +314,7 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
                   {deal.title}{deal.stage?.name ? ` — ${deal.stage.name}` : ""}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDealSelectorOpen(false)}>
@@ -346,16 +347,16 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
             <div className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="inbox-lead-stage">{t("stage")}</Label>
-                <select
+                <AppSelect
                   id="inbox-lead-stage"
                   value={selectedStageId}
-                  onChange={(event) => setSelectedStageId(event.target.value)}
+                  onChange={(next) => setSelectedStageId(next)}
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
                 >
                   {stages.map((stage) => (
                     <option key={stage.id} value={stage.id}>{stage.name}</option>
                   ))}
-                </select>
+                </AppSelect>
               </div>
               {requiresAmount && (
                 <div className="grid gap-2">

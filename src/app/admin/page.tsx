@@ -11,6 +11,7 @@ import {
   presetBounds,
   type DateFilter,
 } from "@/lib/pipelines/date-filter";
+import { AppSelect } from "@/components/ui/app-select";
 
 interface StageStat {
   name: string;
@@ -103,16 +104,16 @@ export default function PlatformOverviewPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <AppSelect
           value={filter}
-          onChange={(event) => setFilter(event.target.value as DateFilter)}
+          onChange={(next) => setFilter(next as DateFilter)}
           className="h-10 rounded-full border border-[#dcdcde] bg-white px-4 text-sm"
           aria-label="Período"
         >
           {DATE_FILTER_OPTIONS.map((option) => (
             <option key={option} value={option}>{DATE_FILTER_LABELS[option]}</option>
           ))}
-        </select>
+        </AppSelect>
         {filter === "custom" && (
           <>
             <input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="h-10 rounded-full border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Data inicial" />

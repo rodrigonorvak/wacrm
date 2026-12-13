@@ -234,11 +234,11 @@ export function WhatsAppConfig() {
 
   async function handleSave() {
     if (!phoneNumberId.trim()) {
-      toast.error('Phone Number ID is required');
+      toast.error('Informe o Phone Number ID');
       return;
     }
     if (!config && (!accessToken.trim() || !tokenEdited)) {
-      toast.error('Access Token is required for initial setup');
+      toast.error('Informe o token de acesso para a primeira configuração');
       return;
     }
 
@@ -280,7 +280,7 @@ export function WhatsAppConfig() {
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.error || 'Failed to save configuration');
+        toast.error(data.error || 'Não foi possível salvar a configuração');
         setSaving(false);
         return;
       }
@@ -321,7 +321,7 @@ export function WhatsAppConfig() {
       if (accountId) await fetchConfig(accountId);
     } catch (err) {
       console.error('Save error:', err);
-      toast.error('Failed to save configuration');
+      toast.error('Não foi possível salvar a configuração');
     } finally {
       setSaving(false);
     }
@@ -351,7 +351,7 @@ export function WhatsAppConfig() {
     } catch (err) {
       console.error('Test connection error:', err);
       setConnectionStatus('disconnected');
-      toast.error('Connection test failed. Check network and try again.');
+      toast.error('O teste de conexão falhou. Confira a internet e tente de novo.');
     } finally {
       setTesting(false);
     }
@@ -377,7 +377,7 @@ export function WhatsAppConfig() {
       if (accountId) await fetchConfig(accountId);
     } catch (err) {
       console.error('verify-registration failed:', err);
-      toast.error('Could not reach the verification endpoint.');
+      toast.error('Não foi possível acessar o endereço de verificação.');
     } finally {
       setVerifyingRegistration(false);
     }

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { AppSelect } from "@/components/ui/app-select";
 
 type AccountOption = { id: string; name: string };
 type ScriptRow = {
@@ -149,10 +150,10 @@ export default function AdminScriptsPage() {
 
       <div className="grid gap-2 max-w-md">
         <Label htmlFor="script-account">Conta do CRM</Label>
-        <select
+        <AppSelect
           id="script-account"
           value={accountId}
-          onChange={(event) => setAccountId(event.target.value)}
+          onChange={(next) => setAccountId(next)}
           className="h-10 rounded-md border border-[#c3c4c7] bg-white px-3 text-sm"
         >
           {accounts.map((account) => (
@@ -160,7 +161,7 @@ export default function AdminScriptsPage() {
               {account.name}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">

@@ -64,7 +64,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
         },
       ]);
     } catch {
-      toast.error("Couldn't reach the agent.");
+      toast.error("Não foi possível falar com o agente.");
       setTurns(turns);
       setInput(text);
     } finally {

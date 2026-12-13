@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 export function UserAccessBar({
   userId,
@@ -17,7 +18,7 @@ export function UserAccessBar({
   const [busy, setBusy] = useState(false);
 
   async function update(action: "suspend" | "reactivate" | "delete") {
-    if (action === "delete" && !window.confirm("Tem certeza que deseja excluir?")) return;
+    if (action === "delete" && !await confirmAction("Tem certeza que deseja excluir?")) return;
     setBusy(true);
     try {
       const response = await fetch(`/api/platform-admin/users/${encodeURIComponent(userId)}`, {

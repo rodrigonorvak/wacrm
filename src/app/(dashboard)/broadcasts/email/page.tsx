@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { AutomationEmailHistory } from '@/components/email-campaigns/automation-email-history';
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 interface CampaignRow {
   id: string;
@@ -79,7 +80,7 @@ export default function EmailCampaignsPage() {
   }, [loadCampaigns]);
 
   async function deleteDraft(campaign: CampaignRow) {
-    if (!window.confirm(t('deleteConfirm', { name: campaign.name }))) return;
+    if (!await confirmAction(t('deleteConfirm', { name: campaign.name }))) return;
     setDeletingId(campaign.id);
     try {
       const response = await fetch(`/api/email/campaigns/${campaign.id}`, {
@@ -99,7 +100,7 @@ export default function EmailCampaignsPage() {
   }
 
   async function cancelSchedule(campaign: CampaignRow) {
-    if (!window.confirm(t('cancelScheduleConfirm', { name: campaign.name }))) {
+    if (!await confirmAction(t('cancelScheduleConfirm', { name: campaign.name }))) {
       return;
     }
     setCancellingId(campaign.id);
