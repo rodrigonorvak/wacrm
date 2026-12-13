@@ -792,6 +792,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     const cached = getCachedDeal(dealId);
     return (
       <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
+        <div className="-mx-4 -mt-4 px-4 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
           <div>
             <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -818,6 +819,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
             </div>
           </div>
         </div>
+        </div>
       </ViewTransition>
     );
   }
@@ -841,6 +843,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
   return (
     <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
+    <div className="-mx-4 -mt-4 px-4 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-16">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
@@ -1442,6 +1445,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           )
         }
       />
+    </div>
     </div>
     </ViewTransition>
   );
