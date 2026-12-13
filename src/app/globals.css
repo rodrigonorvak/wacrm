@@ -1163,29 +1163,41 @@ html.crm-theme-switching * {
 /* Funil <-> lead: o fundo antigo fica fosco e some. */
 :root:has([data-lead-page])::view-transition-old(root),
 :root:has([data-pipeline-board])::view-transition-old(root) {
-  animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both vt-frost-out;
+  animation: 360ms cubic-bezier(0.4, 0, 0.2, 1) both vt-frost-out;
 }
 :root:has([data-lead-page])::view-transition-new(root) {
   animation: 260ms ease-out 60ms both vt-fade-in;
 }
 @keyframes vt-frost-out {
-  to { opacity: 0; filter: blur(10px) saturate(0.6); }
+  to { opacity: 0; transform: scale(0.985); filter: blur(4px); }
 }
 /* Bloco da direita e cabeçalho do lead: entram depois, do fosco ao nítido. */
 .lead-reveal {
-  animation: lead-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) 380ms backwards;
+  animation: lead-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
+  will-change: opacity, transform, filter;
 }
 .lead-reveal-soft {
   animation: lead-reveal-soft 380ms ease-out 260ms backwards;
 }
 @keyframes lead-reveal {
-  from { opacity: 0; filter: blur(14px); transform: translateX(18px) scale(0.985); }
+  from { opacity: 0; filter: blur(8px); transform: translate3d(16px, 0, 0); }
 }
 @keyframes lead-reveal-soft {
   from { opacity: 0; filter: blur(6px); }
 }
+/* Campos que chegam depois no bloco do lead: abrem com suavidade. */
+.lead-field-enter {
+  interpolate-size: allow-keywords;
+  overflow: hidden;
+  animation: lead-field-enter 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.lead-field-enter:nth-child(n + 2) { animation-delay: 40ms; }
+.lead-field-enter:nth-child(n + 4) { animation-delay: 80ms; }
+@keyframes lead-field-enter {
+  from { height: 0; opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .lead-reveal, .lead-reveal-soft { animation: none; }
+  .lead-reveal, .lead-reveal-soft, .lead-field-enter { animation: none; }
 }
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }

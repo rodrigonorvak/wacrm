@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, ViewTransition } from "react";
+import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { getCachedDeal } from "@/lib/pipelines/board-cache";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -144,6 +144,9 @@ function toDateTimeInputValue(date: Date): string {
   return localDate.toISOString().slice(0, 16);
 }
 
+/** Length of the card -> lead morph (see .deal-morph in globals.css). */
+const OPEN_ANIMATION_MS = 480;
+
 export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const tScheduleDialog = useTranslations("Pipelines.scheduleDialog");
   const tList = useTranslations("Pipelines.list");
@@ -198,6 +201,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [dealFormOpen, setDealFormOpen] = useState(false);
   const [visibleCardFields, setVisibleCardFields] = useState<PipelineCardField[]>(DEFAULT_PIPELINE_CARD_FIELDS);
   const [deletingLead, setDeletingLead] = useState(false);
+  const firstLoadDoneRef = useRef(false);
   const dealRequestKey = accountId ? `${accountId}:${dealId}:${dealReloadToken}` : "";
   const loading = !dealRequestKey || loadedDealKey !== dealRequestKey;
   const contentLoading = Boolean(deal?.contact_id && loadedContactId !== deal.contact_id);
@@ -208,6 +212,8 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   useEffect(() => {
     if (!dealRequestKey) return;
     let cancelled = false;
+    const startedAt = performance.now();
+    const firstLoad = !firstLoadDoneRef.current;
     void (async () => {
       const base = "*, contact:contacts(*), stage:pipeline_stages(*), pipeline:pipelines(pipeline_type), assignee:profiles!deals_assigned_to_fkey(*), first_responder:profiles!deals_first_response_by_fkey(full_name)";
       // Custom values do not depend on the deal row, so fetch them concurrently.
@@ -245,6 +251,13 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         if (customValuesError) {
           console.error("Failed to load pipeline custom values:", customValuesError.message);
         }
+        // Let the card finish opening before the page re-renders with the
+        // full lead: committing mid-animation is what made it stutter.
+        if (firstLoad) {
+          const wait = OPEN_ANIMATION_MS - (performance.now() - startedAt);
+          if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+          if (cancelled) return;
+        }
         setDeal({
           ...rest,
           first_responder: Array.isArray(rest.first_responder)
@@ -263,6 +276,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           }),
         } as unknown as Deal);
       }
+      firstLoadDoneRef.current = true;
       setLoadedDealKey(dealRequestKey);
     })();
     return () => {
@@ -852,11 +866,21 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                   ) : (
                     <div className="crm-skeleton h-4 w-32 rounded" />
                   )}
-                  <div className="crm-skeleton h-3.5 w-24 rounded" />
+                  {cached ? (
+                    <p className="truncate text-sm text-muted-foreground">{cached.assignee?.full_name || "Sem responsável"}</p>
+                  ) : (
+                    <div className="crm-skeleton h-3.5 w-24 rounded" />
+                  )}
                 </div>
               </div>
               <div className="mt-5 space-y-3">
                 <p className="text-sm font-semibold text-foreground">Informações do lead</p>
+                {cached?.source && (
+                  <div>
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">Origem</p>
+                    <div className="rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">{cached.source}</div>
+                  </div>
+                )}
                 {([
                   ["Telefone", Phone, cached?.contact?.phone],
                   ["Empresa", Building2, cached?.contact?.company],
@@ -1017,7 +1041,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 const isLocation = /local|cidade|endere[cç]o/i.test(fieldName);
                 const FieldIcon = isLocation ? MapPin : StickyNote;
                 return (
-                  <div key={`${fieldName}-${index}`}>
+                  <div key={`${fieldName}-${index}`} className="lead-field-enter">
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{fieldName}</p>
                     <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
                       <FieldIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -1029,7 +1053,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
               {(deal.custom_values ?? [])
                 .filter((item) => item.value?.trim() && item.field?.field_name)
                 .map((item) => (
-                  <div key={item.field_id}>
+                  <div key={item.field_id} className="lead-field-enter">
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{item.field?.field_name}</p>
                     <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
                       <StickyNote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
