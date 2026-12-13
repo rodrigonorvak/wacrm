@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, ViewTransition } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -542,17 +542,22 @@ function DraggableDealCard({
       {...attributes}
       style={{ opacity: isDragging ? 0.3 : 1, touchAction: "none" }}
     >
-      <DealCard
-        deal={deal}
-        visibleFields={visibleCardFields}
-        onEdit={onEdit}
-        onEditLabels={onEditLabels}
-        onEditSchedule={onEditSchedule}
-        onDismissAttention={onDismissAttention}
-        hasScheduledMessage={hasScheduledMessage}
-        scheduledDue={scheduledDue}
-        followUpDue={followUpDue}
-      />
+      {/* Same name as the lead page: the card grows into it and shrinks back. */}
+      <ViewTransition name={`deal-${deal.id}`} share="deal-morph" default="none">
+        <div>
+          <DealCard
+            deal={deal}
+            visibleFields={visibleCardFields}
+            onEdit={onEdit}
+            onEditLabels={onEditLabels}
+            onEditSchedule={onEditSchedule}
+            onDismissAttention={onDismissAttention}
+            hasScheduledMessage={hasScheduledMessage}
+            scheduledDue={scheduledDue}
+            followUpDue={followUpDue}
+          />
+        </div>
+      </ViewTransition>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, ViewTransition } from "react";
+import { getCachedDeal } from "@/lib/pipelines/board-cache";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -787,7 +788,37 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   }
 
   if (loading) {
-    return <div className="flex min-h-80 items-center justify-center text-sm text-muted-foreground">Carregando lead...</div>;
+    const cached = getCachedDeal(dealId);
+    return (
+      <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
+        <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
+          <div>
+            <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              <ArrowLeft className="size-4" /> Voltar
+            </Link>
+            {cached ? (
+              <h1 className="mt-2 truncate text-2xl font-bold text-foreground sm:text-3xl">
+                {cached.contact?.name || cached.title}
+              </h1>
+            ) : (
+              <div className="crm-skeleton mt-3 h-8 w-64 rounded-lg" />
+            )}
+            <div className="crm-skeleton mt-3 h-4 w-40 rounded" />
+          </div>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+              <div className="flex gap-2">
+                {[0, 1, 2].map((i) => <div key={i} className="crm-skeleton h-8 w-24 rounded-lg" />)}
+              </div>
+              {[0, 1, 2, 3].map((i) => <div key={i} className="crm-skeleton h-14 rounded-xl" />)}
+            </div>
+            <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+              {[0, 1, 2, 3, 4].map((i) => <div key={i} className="crm-skeleton h-9 rounded-lg" />)}
+            </div>
+          </div>
+        </div>
+      </ViewTransition>
+    );
   }
 
   if (loadError || !deal) {
@@ -808,6 +839,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const pendingServiceSteps = serviceSteps.filter((step) => !step.completed_at).length;
 
   return (
+    <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-16">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
@@ -1410,5 +1442,6 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         }
       />
     </div>
+    </ViewTransition>
   );
 }

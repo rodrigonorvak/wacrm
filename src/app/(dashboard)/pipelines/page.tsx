@@ -81,6 +81,15 @@ import { useTranslations } from 'next-intl';
 import { isFollowUpDueToday, isScheduledDateToday } from '@/lib/pipelines/follow-up';
 import { isPaidStageName } from '@/lib/pipelines/paid-stage';
 import type { PipelineStageType } from '@/lib/pipelines/stage-type';
+import {
+  getCachedBoard,
+  getCachedPipelines,
+  getLastPipelineId,
+  setCachedBoard,
+  setCachedPipelines,
+  setLastPipelineId,
+} from '@/lib/pipelines/board-cache';
+import { PipelineBoardSkeleton } from '@/components/pipelines/pipeline-board-skeleton';
 
 // Pipeline creation is admin-class (settings-tier write under
 // the new RLS); deal creation is operational and only requires
@@ -182,17 +191,28 @@ export default function PipelinesPage() {
   const { accountId, user } = useAuth();
   const userId = user?.id;
 
-  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [selectedPipelineId, setSelectedPipelineId] = useState<string>('');
-  const [stages, setStages] = useState<PipelineStage[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
+  // Client-side navigations (opening a lead and coming back) render the
+  // board instantly from the tab cache; fresh data replaces it in place.
+  const [initialCache] = useState(() => {
+    const list = getCachedPipelines(null);
+    const lastId = getLastPipelineId();
+    const pipelineId = list?.some((p) => p.id === lastId) ? lastId : '';
+    return { list, pipelineId, board: pipelineId ? getCachedBoard(pipelineId) : null };
+  });
+  const [pipelines, setPipelines] = useState<Pipeline[]>(initialCache.list ?? []);
+  const [selectedPipelineId, setSelectedPipelineId] = useState<string>(initialCache.pipelineId);
+  const [stages, setStages] = useState<PipelineStage[]>(initialCache.board?.stages ?? []);
+  const [deals, setDeals] = useState<Deal[]>(initialCache.board?.deals ?? []);
+  const [boardLoadedFor, setBoardLoadedFor] = useState<string>(
+    initialCache.board ? initialCache.pipelineId : ''
+  );
   const [labelsDealId, setLabelsDealId] = useState<string | null>(null);
   const [scheduleDealId, setScheduleDealId] = useState<string | null>(null);
   const [scheduleMove, setScheduleMove] = useState<{
     dealId: string;
     stageId: string;
   } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCache.list);
   const [dateFilter, setDateFilter] = useState<DateFilter>('today');
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
@@ -430,7 +450,6 @@ export default function PipelinesPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
       let list = await loadPipelines();
 
       if (list.length === 0 && !seedAttempted.current) {
@@ -485,6 +504,13 @@ export default function PipelinesPage() {
       setDeals([]);
       return;
     }
+    setLastPipelineId(selectedPipelineId);
+    const cached = getCachedBoard(selectedPipelineId);
+    if (cached) {
+      setStages(cached.stages);
+      setDeals(cached.deals);
+      setBoardLoadedFor(selectedPipelineId);
+    }
     let cancelled = false;
     (async () => {
       const [s, d] = await Promise.all([
@@ -494,11 +520,22 @@ export default function PipelinesPage() {
       if (cancelled) return;
       setStages(s);
       setDeals(d);
+      setBoardLoadedFor(selectedPipelineId);
     })();
     return () => {
       cancelled = true;
     };
   }, [selectedPipelineId, loadStages, loadDeals]);
+
+  useEffect(() => {
+    if (pipelines.length > 0) setCachedPipelines(accountId, pipelines);
+  }, [accountId, pipelines]);
+
+  useEffect(() => {
+    if (selectedPipelineId && boardLoadedFor === selectedPipelineId) {
+      setCachedBoard(selectedPipelineId, { stages, deals });
+    }
+  }, [selectedPipelineId, boardLoadedFor, stages, deals]);
 
   const refreshPipelines = useCallback(async () => {
     const list = await loadPipelines();
@@ -1007,8 +1044,10 @@ export default function PipelinesPage() {
   }
 
   if (loading) {
-    return null;
+    return <PipelineBoardSkeleton withToolbar />;
   }
+
+  const boardReady = !selectedPipelineId || boardLoadedFor === selectedPipelineId;
 
   return (
     <div className="space-y-6">
@@ -1230,7 +1269,9 @@ export default function PipelinesPage() {
         </div>
       ) : (
         <>
-          {viewMode === 'kanban' ? (
+          {!boardReady ? (
+            <PipelineBoardSkeleton />
+          ) : viewMode === 'kanban' ? (
             <PipelineBoard
               key={filteredStages
                 .map((stage) => `${stage.id}:${stage.position}`)

@@ -1120,3 +1120,44 @@ html.crm-theme-switching * {
   50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--desk, #e10073) 0%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .monitor-breathe { animation: none; } }
+
+/* ===== TRANSIÇÕES DE NAVEGAÇÃO (View Transitions) ===== */
+/* Troca de página: o conteúdo antigo some rápido, o novo entra subindo. */
+::view-transition-old(root) {
+  animation: 140ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+}
+::view-transition-new(root) {
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both vt-rise-in;
+}
+/* Card do funil <-> página do lead: o card cresce até virar a página. */
+::view-transition-group(.deal-morph) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 16px;
+  overflow: clip;
+}
+::view-transition-old(.deal-morph) {
+  animation: 160ms ease-out both vt-fade-out;
+}
+::view-transition-new(.deal-morph) {
+  animation: 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both vt-fade-in;
+}
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Com transição nativa, a entrada antiga por CSS ficaria duplicada. */
+@supports (view-transition-name: none) {
+  .crm-page-enter { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Esqueleto do funil: colunas aparecem em cascata. */
+.crm-skeleton-column { animation: crm-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.crm-shell-pulse { animation: crm-shell-pulse 1.6s ease-in-out infinite; }
+@keyframes crm-shell-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .crm-shell-pulse { animation: none; } }

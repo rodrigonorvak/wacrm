@@ -1,10 +1,11 @@
 export default function DashboardLoading() {
   return (
-    <div className="flex min-h-48 items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="crm-loader" aria-hidden="true" />
-        <p className="animate-pulse text-sm text-muted-foreground">Carregando...</p>
+    <div className="space-y-4" aria-busy="true" aria-label="Carregando">
+      <div className="crm-skeleton h-8 w-56 rounded-lg" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="crm-skeleton h-24 rounded-2xl" />)}
       </div>
+      <div className="crm-skeleton h-80 rounded-2xl" />
     </div>
   );
 }

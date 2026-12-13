@@ -1,5 +1,6 @@
 "use client";
 
+import { AppShellSkeleton } from "@/components/layout/app-shell-skeleton";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
@@ -62,14 +63,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   }, [user, supportSession]);
 
   if (loading || (user && supportSessionLoading)) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="crm-loader" aria-hidden="true" />
-          <p className="animate-pulse text-sm text-muted-foreground">Carregando...</p>
-        </div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   if (!user) return null;
@@ -129,11 +123,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <FeatureAccessProvider>
         <Suspense
-          fallback={
-            <div className="flex h-screen items-center justify-center bg-background">
-              <div className="crm-loader" aria-hidden="true" />
-            </div>
-          }
+          fallback={<AppShellSkeleton />}
         >
           <DashboardShellInner>{children}</DashboardShellInner>
         </Suspense>
