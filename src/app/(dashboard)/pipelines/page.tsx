@@ -1050,7 +1050,7 @@ export default function PipelinesPage() {
   const boardReady = !selectedPipelineId || boardLoadedFor === selectedPipelineId;
 
   return (
-    <div className="space-y-6">
+    <div data-pipeline-board className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 rounded-2xl border border-[#e6ebf2] bg-white p-3 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-2">

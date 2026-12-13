@@ -791,10 +791,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   if (loading) {
     const cached = getCachedDeal(dealId);
     return (
-      <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
-        <div className="-mx-4 -mt-4 px-4 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
+      <div data-lead-page>
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
                 <ArrowLeft className="size-4" /> Voltar
@@ -841,7 +840,8 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           </header>
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
-            <aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
+            <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
+<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
               <div className="flex items-center gap-3">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
                   {((cached?.contact?.name || cached?.title || "").trim().charAt(0) || " ").toUpperCase()}
@@ -872,8 +872,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 ))}
               </div>
             </aside>
+</ViewTransition>
 
-            <section className="min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+            <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
               <div className="flex gap-1 overflow-x-auto px-3 pt-3 sm:px-4">
                 {([
                   ["WhatsApp", MessageCircle],
@@ -892,8 +893,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
             </section>
           </div>
         </div>
-        </div>
-      </ViewTransition>
+      </div>
     );
   }
 
@@ -915,10 +915,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const pendingServiceSteps = serviceSteps.filter((step) => !step.completed_at).length;
 
   return (
-    <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
-    <div className="-mx-4 -mt-4 px-4 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
+    <div data-lead-page>
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-16">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             <ArrowLeft className="size-4" /> Voltar
@@ -970,7 +969,8 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
-        <aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
+        <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
+<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
           <div>
             <div className="flex items-center gap-3">
               <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
@@ -1040,8 +1040,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
             </div>
           </div>
         </aside>
+</ViewTransition>
 
-        <section className="min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+        <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
           <div className="flex gap-1 overflow-x-auto px-3 pt-3 sm:px-4" role="tablist" aria-label="Detalhes do lead">
             {([
               ["whatsapp", "WhatsApp", MessageCircle],
@@ -1520,7 +1521,6 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       />
     </div>
     </div>
-    </ViewTransition>
   );
 }
 

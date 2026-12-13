@@ -1130,13 +1130,16 @@ html.crm-theme-switching * {
   animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-rise-in;
 }
 /* Card do funil <-> página do lead: o card cresce até virar a página. */
+/* Abrir: o card vira o bloco de dados do lead e vai para o lugar dele,
+   enquanto o funil fica fosco e some no cinza. Depois o bloco da direita
+   (conversa, notas, histórico) sai do desfoque até ficar nítido. */
 ::view-transition-group(.deal-morph) {
-  animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: 440ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   border-radius: 16px;
   overflow: clip;
   background: var(--card);
-  box-shadow: 0 18px 40px -18px rgb(15 23 42 / 35%);
+  box-shadow: 0 24px 48px -20px rgb(15 23 42 / 35%);
 }
 /* As "fotos" ficam no tamanho real, presas ao canto: só a moldura cresce
    ou encolhe e recorta o conteúdo. Nada estica nem fica borrado. */
@@ -1152,10 +1155,37 @@ html.crm-theme-switching * {
   object-position: left top;
 }
 ::view-transition-old(.deal-morph) {
-  animation: 90ms linear both vt-fade-out;
+  animation: 120ms linear both vt-fade-out;
 }
 ::view-transition-new(.deal-morph) {
-  animation: 200ms ease-out 80ms both vt-fade-in;
+  animation: 220ms ease-out 100ms both vt-fade-in;
+}
+/* Funil <-> lead: o fundo antigo fica fosco e some. */
+:root:has([data-lead-page])::view-transition-old(root),
+:root:has([data-pipeline-board])::view-transition-old(root) {
+  animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both vt-frost-out;
+}
+:root:has([data-lead-page])::view-transition-new(root) {
+  animation: 260ms ease-out 60ms both vt-fade-in;
+}
+@keyframes vt-frost-out {
+  to { opacity: 0; filter: blur(10px) saturate(0.6); }
+}
+/* Bloco da direita e cabeçalho do lead: entram depois, do fosco ao nítido. */
+.lead-reveal {
+  animation: lead-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) 380ms backwards;
+}
+.lead-reveal-soft {
+  animation: lead-reveal-soft 380ms ease-out 260ms backwards;
+}
+@keyframes lead-reveal {
+  from { opacity: 0; filter: blur(14px); transform: translateX(18px) scale(0.985); }
+}
+@keyframes lead-reveal-soft {
+  from { opacity: 0; filter: blur(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lead-reveal, .lead-reveal-soft { animation: none; }
 }
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }

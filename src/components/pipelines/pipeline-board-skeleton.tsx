@@ -3,7 +3,7 @@ const COLUMNS = [3, 2, 2, 1, 1, 0];
 /** Placeholder with the board's real shape, so nothing jumps when data lands. */
 export function PipelineBoardSkeleton({ withToolbar = false }: { withToolbar?: boolean }) {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Carregando funil">
+    <div data-pipeline-board className="space-y-6" aria-busy="true" aria-label="Carregando funil">
       {withToolbar && (
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3">
           <div className="crm-skeleton h-9 w-36 rounded-lg" />
