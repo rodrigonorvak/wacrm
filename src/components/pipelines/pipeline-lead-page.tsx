@@ -794,29 +794,102 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
         <div className="-mx-4 -mt-4 px-4 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
-          <div>
-            <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-              <ArrowLeft className="size-4" /> Voltar
-            </Link>
-            {cached ? (
-              <h1 className="mt-2 truncate text-2xl font-bold text-foreground sm:text-3xl">
-                {cached.contact?.name || cached.title}
-              </h1>
-            ) : (
-              <div className="crm-skeleton mt-3 h-8 w-64 rounded-lg" />
-            )}
-            <div className="crm-skeleton mt-3 h-4 w-40 rounded" />
-          </div>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-              <div className="flex gap-2">
-                {[0, 1, 2].map((i) => <div key={i} className="crm-skeleton h-8 w-24 rounded-lg" />)}
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+                <ArrowLeft className="size-4" /> Voltar
+              </Link>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {cached ? (
+                  <h1 className="truncate text-2xl font-bold text-foreground sm:text-3xl">
+                    {cached.contact?.name || cached.title}
+                  </h1>
+                ) : (
+                  <div className="crm-skeleton h-8 w-56 rounded-lg sm:h-9" />
+                )}
+                <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                  ID: {dealId.slice(0, 8).toUpperCase()}
+                </span>
               </div>
-              {[0, 1, 2, 3].map((i) => <div key={i} className="crm-skeleton h-14 rounded-xl" />)}
+              {(cached?.labels?.length ?? 0) > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {(cached?.labels ?? []).map((label) => (
+                    <span
+                      key={label.id}
+                      className="inline-flex h-5 items-center rounded-full px-2.5 text-xs font-semibold text-white"
+                      style={{ backgroundColor: label.color }}
+                    >
+                      {label.name || "   "}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <CalendarDays className="size-4" />
+                {cached?.created_at ? `Criado em ${formatDate(cached.created_at)}` : <span className="crm-skeleton inline-block h-3.5 w-36 rounded" />}
+              </p>
             </div>
-            <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-              {[0, 1, 2, 3, 4].map((i) => <div key={i} className="crm-skeleton h-9 rounded-lg" />)}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" disabled>
+                <Pencil className="size-4" />
+                Editar lead
+              </Button>
+              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm">
+                {cached?.stage?.name || "        "}
+              </span>
             </div>
+          </header>
+
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
+            <aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+                  {((cached?.contact?.name || cached?.title || "").trim().charAt(0) || " ").toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {cached ? (
+                    <p className="truncate text-base font-semibold text-foreground">{cached.contact?.name || cached.title}</p>
+                  ) : (
+                    <div className="crm-skeleton h-4 w-32 rounded" />
+                  )}
+                  <div className="crm-skeleton h-3.5 w-24 rounded" />
+                </div>
+              </div>
+              <div className="mt-5 space-y-3">
+                <p className="text-sm font-semibold text-foreground">Informações do lead</p>
+                {([
+                  ["Telefone", Phone, cached?.contact?.phone],
+                  ["Empresa", Building2, cached?.contact?.company],
+                  ["E-mail", Mail, cached?.contact?.email],
+                ] as const).map(([label, Icon, value]) => (
+                  <div key={label}>
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</p>
+                    <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      {cached ? (value || "-") : <span className="crm-skeleton inline-block h-3.5 w-28 rounded" />}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+
+            <section className="min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+              <div className="flex gap-1 overflow-x-auto px-3 pt-3 sm:px-4">
+                {([
+                  ["WhatsApp", MessageCircle],
+                  ["Notas Internas", StickyNote],
+                  ["Histórico", History],
+                ] as const).map(([label, Icon], i) => (
+                  <span
+                    key={label}
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold ${i === 0 ? "bg-primary text-white" : "bg-[#f4f7fb] text-muted-foreground"}`}
+                  >
+                    <Icon className="size-4" /> {label}
+                  </span>
+                ))}
+              </div>
+              <LeadMessagesSkeleton />
+            </section>
           </div>
         </div>
         </div>
@@ -990,7 +1063,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
           <div key={tab} role="tabpanel" className="min-h-[380px]">
             {contentLoading ? (
-              <div className="p-6 text-sm text-muted-foreground">Carregando...</div>
+              <LeadMessagesSkeleton />
             ) : tab === "whatsapp" ? (
               <div className="flex min-h-[380px] flex-col">
                 <div className="flex-1 space-y-3 overflow-y-auto bg-muted/20 p-4 sm:p-5">
@@ -1448,5 +1521,21 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     </div>
     </div>
     </ViewTransition>
+  );
+}
+
+/** Chat-shaped placeholder with the same height as the real tab panel. */
+function LeadMessagesSkeleton() {
+  return (
+    <div className="min-h-[380px] space-y-3 bg-muted/20 p-4 sm:p-5" aria-hidden="true">
+      {[
+        ["w-2/5", "mr-auto"],
+        ["w-1/3", "ml-auto"],
+        ["w-1/2", "mr-auto"],
+        ["w-1/4", "ml-auto"],
+      ].map(([width, side], i) => (
+        <div key={i} className={`crm-skeleton h-12 rounded-2xl ${width} ${side}`} />
+      ))}
+    </div>
   );
 }

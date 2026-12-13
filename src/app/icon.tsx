@@ -1,46 +1,29 @@
 import { ImageResponse } from "next/og";
 
-// Next.js renders this at build time and auto-injects <link rel="icon">
-// into <head>.
-//
-// Malybo mark: magenta disc, white rounded "M" (lighter first stroke)
-// and the yellow dot at its foot. Drawn as SVG so it stays sharp.
+// Next.js renders this and auto-injects <link rel="icon"> into <head>.
+// Malybo mark: magenta disc, white drop with a square top-left corner,
+// magenta "M" and the orange dot. Drawn as SVG so it stays sharp.
 
 export const runtime = "edge";
-export const size = { width: 64, height: 64 };
+export const size = { width: 128, height: 128 };
 export const contentType = "image/png";
 
 export default function Icon() {
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#e10073",
-          borderRadius: "50%",
-        }}
-      >
-        <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
-          <path
-            d="M8 34V12"
-            stroke="#ffd1e6"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M8 12L22 26L35 12V34"
-            stroke="#ffffff"
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="21.5" cy="35.5" r="4.2" fill="#f7b928" />
-        </svg>
-      </div>
+      <svg width="128" height="128" viewBox="0 0 512 512">
+        <circle cx="256" cy="256" r="256" fill="#e10a85" />
+        <path d="M92 92H257A165 165 0 1 1 92 257Z" fill="#fafafa" />
+        <path
+          d="M178 328V190L257 296L336 190"
+          fill="none"
+          stroke="#e10a85"
+          strokeWidth="58"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="333" cy="322" r="30" fill="#ffa90a" />
+      </svg>
     ),
     { ...size },
   );
