@@ -1127,20 +1127,35 @@ html.crm-theme-switching * {
   animation: 140ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
 }
 ::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both vt-rise-in;
+  animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-rise-in;
 }
 /* Card do funil <-> página do lead: o card cresce até virar a página. */
 ::view-transition-group(.deal-morph) {
-  animation-duration: 340ms;
+  animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 16px;
   overflow: clip;
+  background: var(--card);
+  box-shadow: 0 18px 40px -18px rgb(15 23 42 / 35%);
+}
+/* As "fotos" ficam no tamanho real, presas ao canto: só a moldura cresce
+   ou encolhe e recorta o conteúdo. Nada estica nem fica borrado. */
+::view-transition-image-pair(.deal-morph) {
+  overflow: clip;
+}
+::view-transition-old(.deal-morph),
+::view-transition-new(.deal-morph) {
+  width: auto;
+  height: auto;
+  inset: 0 auto auto 0;
+  object-fit: none;
+  object-position: left top;
 }
 ::view-transition-old(.deal-morph) {
-  animation: 160ms ease-out both vt-fade-out;
+  animation: 90ms linear both vt-fade-out;
 }
 ::view-transition-new(.deal-morph) {
-  animation: 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both vt-fade-in;
+  animation: 200ms ease-out 80ms both vt-fade-in;
 }
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
