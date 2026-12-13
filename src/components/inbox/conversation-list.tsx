@@ -24,6 +24,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/hooks/use-auth";
+import { getCachedInbox, getCachedInboxTags, setCachedInbox, setCachedInboxTags } from "@/lib/inbox/inbox-cache";
 
 interface ConversationListProps {
   activeConversationId: string | null;
@@ -71,11 +73,14 @@ export function ConversationList({
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InboxFilter>("all");
-  const [loading, setLoading] = useState(true);
+  const { accountId } = useAuth();
+  // Cached list (tab cache or menu-hover prefetch): no loading state, the
+  // fetch below refreshes it quietly.
+  const [loading, setLoading] = useState(() => !getCachedInbox(accountId));
   // Contact-based filters (issue #272). Tags use OR logic (a conversation
   // matches if its contact carries any selected tag), consistent with
   // Broadcast audience filtering. Company is an exact match on the field.
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [tags, setTags] = useState<Tag[]>(() => getCachedInboxTags(accountId) ?? []);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
 
@@ -92,8 +97,10 @@ export function ConversationList({
   // older value — the very next render updates the ref for any
   // subsequent async completion.
   const onConversationsLoadedRef = useRef(onConversationsLoaded);
+  const accountIdRef = useRef(accountId);
   useEffect(() => {
     onConversationsLoadedRef.current = onConversationsLoaded;
+    accountIdRef.current = accountId;
   });
 
   useEffect(() => {
@@ -120,7 +127,9 @@ export function ConversationList({
         return;
       }
 
-      onConversationsLoadedRef.current(normalizeConversations(data ?? []));
+      const loaded = normalizeConversations(data ?? []);
+      setCachedInbox(accountIdRef.current, loaded);
+      onConversationsLoadedRef.current(loaded);
       setLoading(false);
     })();
 
@@ -139,7 +148,10 @@ export function ConversationList({
     let cancelled = false;
     (async () => {
       const { data } = await supabase.from("tags").select("*").order("name");
-      if (!cancelled && data) setTags(data as Tag[]);
+      if (!cancelled && data) {
+        setTags(data as Tag[]);
+        setCachedInboxTags(accountIdRef.current, data as Tag[]);
+      }
     })();
     return () => {
       cancelled = true;

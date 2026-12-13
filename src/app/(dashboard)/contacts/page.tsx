@@ -61,13 +61,15 @@ import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
 import { AppSelect } from "@/components/ui/app-select";
+import {
+  CONTACTS_PAGE_SIZE,
+  enrichContacts,
+  getCachedContactsFirstPage,
+  setCachedContactsFirstPage,
+  type ContactWithTags,
+} from "@/lib/contacts/contacts-cache";
 
-const PAGE_SIZE = 25;
-
-interface ContactWithTags extends Contact {
-  tags?: Tag[];
-  pipelines?: { id: string; name: string; stage?: string }[];
-}
+const PAGE_SIZE = CONTACTS_PAGE_SIZE;
 
 export default function ContactsPage() {
   const t = useTranslations('Contacts.page');
@@ -76,11 +78,14 @@ export default function ContactsPage() {
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
 
-  const [contacts, setContacts] = useState<ContactWithTags[]>([]);
-  const [loading, setLoading] = useState(true);
+  // First page from the tab cache (or the menu-hover prefetch): the list
+  // opens with its rows and refreshes quietly in the background.
+  const [cachedFirstPage] = useState(() => getCachedContactsFirstPage(accountId));
+  const [contacts, setContacts] = useState<ContactWithTags[]>(cachedFirstPage?.contacts ?? []);
+  const [loading, setLoading] = useState(!cachedFirstPage);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(cachedFirstPage?.totalCount ?? 0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
 
@@ -108,7 +113,7 @@ export default function ContactsPage() {
   const [sendingToPipeline, setSendingToPipeline] = useState(false);
 
   // All tags for display
-  const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
+  const [tagsMap, setTagsMap] = useState<Record<string, Tag>>(cachedFirstPage?.tagsMap ?? {});
 
   // Guards against out-of-order fetch responses: each fetchContacts run
   // claims a sequence number and only the latest is allowed to commit its
@@ -133,7 +138,9 @@ export default function ContactsPage() {
 
   const fetchContacts = useCallback(async () => {
     const seq = ++fetchSeq.current;
-    setLoading(true);
+    const isFirstPage = page === 0 && !search.trim() && selectedTagIds.length === 0;
+    // Showing cached rows for the first page: refresh without a loading flash.
+    if (!(isFirstPage && getCachedContactsFirstPage(accountId))) setLoading(true);
     // The visible rows are about to change — drop any selection that
     // referred to the old page/search results so the bulk bar can't
     // act on rows the user can no longer see.
@@ -197,50 +204,15 @@ export default function ContactsPage() {
       return;
     }
 
-    // Fetch tags for these contacts
-    const contactIds = contactRows.map((c) => c.id);
-    const { data: contactTags } = await supabase
-      .from('contact_tags')
-      .select('contact_id, tag_id')
-      .in('contact_id', contactIds);
+    const enriched = await enrichContacts(supabase, contactRows, tagsMap);
     if (seq !== fetchSeq.current) return; // superseded by a newer fetch
-
-    const tagsByContact: Record<string, string[]> = {};
-    contactTags?.forEach((ct) => {
-      if (!tagsByContact[ct.contact_id]) tagsByContact[ct.contact_id] = [];
-      tagsByContact[ct.contact_id].push(ct.tag_id);
-    });
-
-    const { data: dealRows } = await supabase
-      .from('deals')
-      .select('contact_id, pipeline:pipelines(id, name), stage:pipeline_stages(name)')
-      .in('contact_id', contactIds);
-    if (seq !== fetchSeq.current) return;
-
-    const pipelinesByContact: Record<string, { id: string; name: string; stage?: string }[]> = {};
-    for (const row of (dealRows ?? []) as unknown as Array<{
-      contact_id: string;
-      pipeline: { id: string; name: string } | null;
-      stage: { name: string } | null;
-    }>) {
-      if (!row.pipeline) continue;
-      const list = (pipelinesByContact[row.contact_id] ??= []);
-      if (!list.some((p) => p.id === row.pipeline!.id)) {
-        list.push({ id: row.pipeline.id, name: row.pipeline.name, stage: row.stage?.name });
-      }
+    if (isFirstPage && accountId) {
+      setCachedContactsFirstPage({ accountId, contacts: enriched, totalCount: count, tagsMap });
     }
-
-    const enriched: ContactWithTags[] = contactRows.map((c) => ({
-      ...c,
-      tags: (tagsByContact[c.id] ?? [])
-        .map((tid) => tagsMap[tid])
-        .filter(Boolean),
-      pipelines: pipelinesByContact[c.id] ?? [],
-    }));
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, tagsMap, t, accountId]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not

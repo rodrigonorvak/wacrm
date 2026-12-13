@@ -17,6 +17,8 @@ import { ScriptPanel } from "@/components/inbox/script-panel";
 import { toast } from "sonner";
 import { BookOpenText, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import { getCachedInbox, setCachedInbox } from "@/lib/inbox/inbox-cache";
 
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
@@ -45,7 +47,15 @@ function InboxPageInner() {
   const deepLinkConvId = searchParams.get("c");
   const openScriptsFromQuery = searchParams.get("scripts") === "1";
 
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const { accountId: inboxAccountId } = useAuth();
+  const [conversations, setConversations] = useState<Conversation[]>(
+    () => getCachedInbox(inboxAccountId) ?? [],
+  );
+  // Keep the tab cache current with realtime changes, so coming back to the
+  // inbox (or the menu-hover prefetch) shows the latest list at once.
+  useEffect(() => {
+    if (conversations.length > 0) setCachedInbox(inboxAccountId, conversations);
+  }, [conversations, inboxAccountId]);
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const openedAttentionFor = useRef<string | null>(null);
