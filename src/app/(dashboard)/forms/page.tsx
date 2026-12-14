@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ClipboardList, Copy, ExternalLink, Plus, Search } from "lucide-react";
+import { Check, ClipboardList, Copy, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { CreateFormDialog } from "@/components/forms/create-form-dialog";
-import { fetchForms, getCachedForms, type FormListItem } from "@/lib/forms/forms-cache";
+import { fetchForms, getCachedForms, setCachedForms, type FormListItem } from "@/lib/forms/forms-cache";
+import { createClient } from "@/lib/supabase/client";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { resolveTheme } from "@/lib/forms/types";
 import { publicFormUrl } from "@/lib/forms/url";
 
@@ -74,6 +76,26 @@ export default function FormsPage() {
     } catch {
       toast.error("Não foi possível copiar o link");
     }
+  };
+
+  const deleteForm = async (form: FormListItem) => {
+    const ok = await confirmAction({
+      title: "Excluir formulário?",
+      description: `“${form.title}” sai do ar e as respostas são apagadas. Os leads que já entraram no funil continuam lá.`,
+      confirmLabel: "Excluir formulário",
+    });
+    if (!ok) return;
+    const { error } = await createClient().from("forms").delete().eq("id", form.id);
+    if (error) {
+      toast.error("Não foi possível excluir");
+      return;
+    }
+    setForms((current) => {
+      const next = (current ?? []).filter((item) => item.id !== form.id);
+      if (accountId) setCachedForms(accountId, next);
+      return next;
+    });
+    toast.success("Formulário excluído");
   };
 
   return (
@@ -143,8 +165,9 @@ export default function FormsPage() {
                     </p>
                     <p className="mt-0.5 text-sm text-muted-foreground">{responsesLabel(form.response_count)}</p>
                   </div>
-                  {form.status === "published" && (
-                    <div className="relative z-10 flex shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <div className="relative z-10 flex shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    {form.status === "published" && (
+                      <>
                       <button
                         type="button"
                         aria-label="Copiar link"
@@ -162,8 +185,18 @@ export default function FormsPage() {
                       >
                         <ExternalLink className="size-4" />
                       </a>
-                    </div>
-                  )}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Excluir formulário"
+                      title="Excluir"
+                      onClick={() => void deleteForm(form)}
+                      className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
