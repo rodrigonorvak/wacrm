@@ -6,6 +6,7 @@ import { META_SIGNAL_FIELDS, sendMetaEventForStage } from "@/lib/integrations/me
 import { isValidE164, sanitizePhoneForMeta } from "@/lib/whatsapp/phone-utils";
 import { answerToText, onlyDigits, validateAnswer, type FormAnswers } from "./answers";
 import { reachedEnding } from "./flow";
+import { FORM_STAGE_MOVE_DELAY_MS } from "./stage-moves";
 import { FIELD_META, answerFieldName, type FormField, type FormRow } from "./types";
 
 export type FormTracking = {
@@ -230,7 +231,9 @@ export async function submitFormResponse(
   };
 
   let stageId = form.stage_id;
-  // Some endings (e.g. "not qualified") send the lead to their own stage.
+  // Every lead enters at the form's stage first ("Lead" goes out); an
+  // ending with its own stage (MQL, Sem interesse…) moves it there later.
+  let laterStageId: string | null = null;
   const endingStageId = reachedEnding(fields, answers)?.crmStageId;
   if (endingStageId) {
     const { data: endingStage } = await db
@@ -239,7 +242,7 @@ export async function submitFormResponse(
       .eq("id", endingStageId)
       .eq("pipeline_id", form.pipeline_id)
       .maybeSingle();
-    if (endingStage) stageId = endingStage.id as string;
+    if (endingStage) laterStageId = endingStage.id as string;
   }
   if (!stageId) {
     const { data: firstStage } = await db
@@ -276,6 +279,20 @@ export async function submitFormResponse(
 
   const metaMode = form.settings?.metaMode ?? "stage_events";
   const sendsStageEvent = metaMode === "stage_events" || metaMode === "both";
+  if (dealId && laterStageId && laterStageId !== stageId) {
+    const { error: moveError } = await db.from("form_stage_moves").insert({
+      account_id: form.account_id,
+      form_id: form.id,
+      deal_id: dealId,
+      contact_id: contactId,
+      pipeline_id: form.pipeline_id,
+      from_stage_id: stageId,
+      to_stage_id: laterStageId,
+      send_meta: sendsStageEvent,
+      run_at: new Date(Date.now() + FORM_STAGE_MOVE_DELAY_MS).toISOString(),
+    });
+    if (moveError) console.error("[forms] stage move not scheduled:", moveError.message);
+  }
   const pipelineId = form.pipeline_id;
   const enteredStageId = stageId;
 
