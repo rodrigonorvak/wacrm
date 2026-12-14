@@ -4,12 +4,12 @@ import type { FormRow } from "./types";
 /** Forms list kept between visits, so the page opens with its content. */
 export type FormListItem = Pick<
   FormRow,
-  "id" | "title" | "slug" | "status" | "response_count" | "updated_at" | "published_at" | "pipeline_id"
+  "id" | "title" | "slug" | "status" | "response_count" | "updated_at" | "published_at" | "pipeline_id" | "theme"
 >;
 
 const cache = new Map<string, FormListItem[]>();
 
-export const FORM_LIST_COLUMNS = "id, title, slug, status, response_count, updated_at, published_at, pipeline_id";
+export const FORM_LIST_COLUMNS = "id, title, slug, status, response_count, updated_at, published_at, pipeline_id, theme";
 
 export function getCachedForms(accountId: string): FormListItem[] | null {
   return cache.get(accountId) ?? null;

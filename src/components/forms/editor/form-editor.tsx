@@ -71,7 +71,7 @@ export function FormEditor({ initial }: { initial: FormRow }) {
           setCachedForms(
             accountId,
             cached.map((item) =>
-              item.id === form.id ? { ...item, title: form.title, slug: form.slug, updated_at: payload.updated_at } : item,
+              item.id === form.id ? { ...item, title: form.title, slug: form.slug, theme: form.theme, updated_at: payload.updated_at } : item,
             ),
           );
         }
