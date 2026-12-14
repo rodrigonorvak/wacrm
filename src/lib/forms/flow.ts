@@ -24,6 +24,17 @@ export function nextFieldIndex(fields: FormField[], index: number, answers: Form
   return firstThankYou(fields);
 }
 
+/** The thank-you screen these answers lead to, replaying the form's logic. */
+export function reachedEnding(fields: FormField[], answers: FormAnswers): FormField | null {
+  if (fields.length === 0) return null;
+  let index = 0;
+  for (let steps = 0; steps <= fields.length && index < fields.length; steps++) {
+    if (fields[index].type === "thankyou") return fields[index];
+    index = nextFieldIndex(fields, index, answers);
+  }
+  return index < fields.length && fields[index].type === "thankyou" ? fields[index] : null;
+}
+
 export function firstThankYou(fields: FormField[]): number {
   const i = fields.findIndex((f) => f.type === "thankyou");
   return i >= 0 ? i : fields.length;

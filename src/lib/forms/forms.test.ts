@@ -92,3 +92,16 @@ describe("answer field name", () => {
     expect(answerFieldName({ ...field, crmFieldName: "Momento" })).toBe("Momento");
   });
 });
+
+describe("reachedEnding", () => {
+  it("replays the logic to find the ending", async () => {
+    const { reachedEnding } = await import("./flow");
+    const fields = [
+      { id: "q", type: "choice", title: "Q", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], logic: [{ optionId: "b", goTo: "t2" }] },
+      { id: "t1", type: "thankyou", title: "ok" },
+      { id: "t2", type: "thankyou", title: "no", crmStageId: "lost" },
+    ] as never;
+    expect(reachedEnding(fields, { q: "a" } as never)?.id).toBe("t1");
+    expect(reachedEnding(fields, { q: "b" } as never)?.crmStageId).toBe("lost");
+  });
+});

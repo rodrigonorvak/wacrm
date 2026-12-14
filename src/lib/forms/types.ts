@@ -61,6 +61,8 @@ export type FormField = {
   /** Thank-you screen: send the person there automatically. */
   autoRedirect?: boolean;
   logic?: FormLogicRule[];
+  /** Thank-you screen: the lead enters the funnel at this stage instead of the form's. */
+  crmStageId?: string;
   crmTarget?: FormCrmTarget;
   /** Contact custom field name when crmTarget = "custom". */
   crmFieldName?: string;

@@ -262,6 +262,9 @@ export function QuestionsTab({ form, setFields, selectedId, onSelect, crm }: Pro
             {FIELD_META[selected.type].answers && (
               <CrmTargetRow field={selected} crm={crm} onChange={(patch) => updateField(selected.id, patch)} />
             )}
+            {selected.type === "thankyou" && form.pipeline_id && crm.stages.length > 0 && (
+              <EndingStageRow field={selected} crm={crm} onChange={(patch) => updateField(selected.id, patch)} />
+            )}
             <div className="md:hidden">
               <Popover open={addOpen} onOpenChange={setAddOpen}>
                 <PopoverTrigger className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 text-sm font-semibold text-primary">
@@ -963,6 +966,26 @@ const CRM_TARGET_LABEL: Record<Exclude<FormCrmTarget, "custom">, string> = {
   phone: "Telefone (WhatsApp)",
   company: "Empresa",
 };
+
+function EndingStageRow({ field, crm, onChange }: { field: FormField; crm: CrmTargets; onChange: (patch: Partial<FormField>) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+      <span className="font-medium text-foreground">Quem termina aqui entra no funil em</span>
+      <AppSelect
+        value={field.crmStageId ?? ""}
+        onChange={(next) => onChange({ crmStageId: next || undefined })}
+        className="min-w-56"
+      >
+        <option value="">Etapa padrão do formulário</option>
+        {crm.stages.map((stage) => (
+          <option key={stage.id} value={stage.id}>
+            {stage.name}
+          </option>
+        ))}
+      </AppSelect>
+    </div>
+  );
+}
 
 function CrmTargetRow({ field, crm, onChange }: { field: FormField; crm: CrmTargets; onChange: (patch: Partial<FormField>) => void }) {
   const target = field.crmTarget ?? "custom";

@@ -5,6 +5,7 @@ import { runAutomationsForTrigger } from "@/lib/automations/engine";
 import { META_SIGNAL_FIELDS, sendMetaEventForStage } from "@/lib/integrations/meta-events";
 import { isValidE164, sanitizePhoneForMeta } from "@/lib/whatsapp/phone-utils";
 import { answerToText, onlyDigits, validateAnswer, type FormAnswers } from "./answers";
+import { reachedEnding } from "./flow";
 import { FIELD_META, answerFieldName, type FormField, type FormRow } from "./types";
 
 export type FormTracking = {
@@ -229,6 +230,17 @@ export async function submitFormResponse(
   };
 
   let stageId = form.stage_id;
+  // Some endings (e.g. "not qualified") send the lead to their own stage.
+  const endingStageId = reachedEnding(fields, answers)?.crmStageId;
+  if (endingStageId) {
+    const { data: endingStage } = await db
+      .from("pipeline_stages")
+      .select("id")
+      .eq("id", endingStageId)
+      .eq("pipeline_id", form.pipeline_id)
+      .maybeSingle();
+    if (endingStage) stageId = endingStage.id as string;
+  }
   if (!stageId) {
     const { data: firstStage } = await db
       .from("pipeline_stages")
