@@ -295,6 +295,7 @@ export function SettingsOverview({
               key={section}
               type="button"
               onClick={() => onSelect(section)}
+              data-warm-href={`/settings?tab=${section}`}
               className={cn(
                 'group flex min-h-20 items-start gap-3.5 border-b border-border py-4 text-left transition-colors',
                 'hover:text-primary',

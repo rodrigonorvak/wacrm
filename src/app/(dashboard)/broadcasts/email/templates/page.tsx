@@ -208,7 +208,7 @@ export default function EmailTemplatesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-[960px] space-y-6 pt-2 pb-16">
       <header>
         <button
           type="button"
@@ -218,7 +218,7 @@ export default function EmailTemplatesPage() {
           <ArrowLeft className="size-4" />
           {t('backToCampaigns')}
         </button>
-        <h1 className="text-foreground text-2xl font-bold">
+        <h1 className="text-foreground text-xl font-semibold">
           {t('templatesTitle')}
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

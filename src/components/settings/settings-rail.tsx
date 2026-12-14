@@ -83,6 +83,7 @@ export function SettingsRail({
                   ref={isActive ? activeRef : undefined}
                   type="button"
                   onClick={() => onSelect(s)}
+                  data-warm-href={`/settings?tab=${s}`}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     'relative flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap',

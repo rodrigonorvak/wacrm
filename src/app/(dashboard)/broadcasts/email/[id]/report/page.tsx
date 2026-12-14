@@ -128,10 +128,10 @@ export default function EmailCampaignReportPage() {
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-primary text-sm font-medium">
+            <p className="text-muted-foreground text-xs font-medium">
               {t('reportTitle')}
             </p>
-            <h1 className="text-foreground mt-1 truncate text-2xl font-bold">
+            <h1 className="text-foreground mt-0.5 truncate text-xl font-semibold">
               {report?.campaign.name ?? t('reportLoading')}
             </h1>
             {report && (

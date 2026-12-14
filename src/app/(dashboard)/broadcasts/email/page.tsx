@@ -52,6 +52,7 @@ export default function EmailCampaignsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tab, setTab] = useState<'campaigns' | 'automations'>('campaigns');
   const [statusFilter, setStatusFilter] = useState<
     CampaignRow['status'] | 'all'
   >('all');
@@ -168,67 +169,76 @@ export default function EmailCampaignsPage() {
     );
   });
 
+  const statusTone: Record<CampaignRow['status'], string> = {
+    draft: 'bg-muted-foreground/40',
+    scheduled: 'bg-amber-500',
+    sending: 'bg-sky-500',
+    sent: 'bg-emerald-500',
+    failed: 'bg-red-500',
+    archived: 'bg-muted-foreground/25',
+  };
+
   return (
-    <div className="dark:bg-muted/30 mx-auto max-w-5xl space-y-6 rounded-2xl bg-slate-100 p-4 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-primary text-sm font-medium">{t('section')}</p>
-          <h1 className="text-foreground mt-1 text-2xl font-bold">
-            {t('title')}
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {t('description')}
-          </p>
+    <div className="mx-auto w-full max-w-[960px] pt-2 pb-16">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-foreground text-xl font-semibold">{t('title')}</h1>
+          <p className="text-muted-foreground mt-0.5 text-sm">{t('description')}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
+            size="sm"
+            data-warm-href="/broadcasts/email/senders"
             onClick={() => router.push('/broadcasts/email/senders')}
           >
             <Settings2 />
             {t('senders')}
           </Button>
-          <Button type="button" onClick={() => setChoosing(true)}>
+          <Button type="button" size="sm" className="rounded-md" onClick={() => setChoosing(true)}>
             <Plus />
             {t('newCampaign')}
           </Button>
         </div>
       </header>
 
-      {!loading && !loadError && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <div
-              key={stat.key}
-              className="dark:bg-card rounded-2xl bg-white p-4 shadow-sm"
-            >
-              <p className="text-muted-foreground text-xs font-medium">
-                {t(stat.key)}
-              </p>
-              <p className="text-foreground mt-1 text-2xl font-bold">
-                {stat.value.toLocaleString(locale)}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
+      <nav className="border-border mt-6 flex gap-6 border-b text-sm" aria-label={t('title')}>
+        {(['campaigns', 'automations'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            aria-current={tab === key ? 'page' : undefined}
+            className={`-mb-px border-b-2 pb-2.5 font-medium transition-colors ${
+              tab === key
+                ? 'border-foreground text-foreground'
+                : 'text-muted-foreground hover:text-foreground border-transparent'
+            }`}
+          >
+            {key === 'campaigns' ? t('statCampaigns') : t('automationTab')}
+          </button>
+        ))}
+      </nav>
 
       {choosing && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={t('newCampaign')}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setChoosing(false);
+          }}
         >
-          <div className="bg-background w-full max-w-lg rounded-xl p-6 shadow-2xl">
+          <div className="bg-background crm-page-enter w-full max-w-lg rounded-lg p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-foreground text-lg font-semibold">
+              <h2 className="text-foreground text-base font-semibold">
                 {t('chooseStartTitle')}
               </h2>
               <Button
                 type="button"
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label={t('close')}
                 onClick={() => setChoosing(false)}
@@ -237,247 +247,216 @@ export default function EmailCampaignsPage() {
               </Button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => router.push('/broadcasts/email/templates')}
-                className="dark:bg-muted/40 rounded-xl bg-slate-50 p-4 text-left transition-colors hover:bg-slate-100"
-              >
-                <LayoutTemplate className="text-primary size-6" />
-                <span className="text-foreground mt-2 block font-semibold">
-                  {t('startFromTemplate')}
-                </span>
-                <span className="text-muted-foreground mt-1 block text-sm">
-                  {t('startFromTemplateDescription')}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push('/broadcasts/email/new')}
-                className="dark:bg-muted/40 rounded-xl bg-slate-50 p-4 text-left transition-colors hover:bg-slate-100"
-              >
-                <FilePlus className="text-primary size-6" />
-                <span className="text-foreground mt-2 block font-semibold">
-                  {t('startFromScratch')}
-                </span>
-                <span className="text-muted-foreground mt-1 block text-sm">
-                  {t('startFromScratchDescription')}
-                </span>
-              </button>
+              {[
+                { href: '/broadcasts/email/templates', icon: LayoutTemplate, title: t('startFromTemplate'), text: t('startFromTemplateDescription') },
+                { href: '/broadcasts/email/new', icon: FilePlus, title: t('startFromScratch'), text: t('startFromScratchDescription') },
+              ].map((option) => (
+                <button
+                  key={option.href}
+                  type="button"
+                  data-warm-href={option.href}
+                  onClick={() => router.push(option.href)}
+                  className="border-border hover:border-primary/50 hover:bg-primary/[0.03] rounded-md border p-4 text-left transition-colors"
+                >
+                  <option.icon className="text-primary size-5" />
+                  <span className="text-foreground mt-3 block text-sm font-semibold">{option.title}</span>
+                  <span className="text-muted-foreground mt-1 block text-[13px] leading-snug">{option.text}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
       )}
 
-      <AutomationEmailHistory />
-
-      {loading ? (
-        <div className="flex h-48 items-center justify-center">
-          <Loader2 className="text-primary size-6 animate-spin" />
-        </div>
-      ) : loadError ? (
-        <div className="dark:bg-card rounded-2xl bg-white p-8 text-center shadow-sm">
-          <p className="text-muted-foreground text-sm">{t('loadFailed')}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3"
-            onClick={() => void loadCampaigns()}
-          >
-            {t('retry')}
-          </Button>
-        </div>
-      ) : campaigns.length === 0 ? (
-        <div className="border-border bg-card flex flex-col items-center rounded-xl border border-dashed py-14 text-center">
-          <Mail className="text-muted-foreground size-10" />
-          <h2 className="text-foreground mt-3 font-semibold">
-            {t('emptyTitle')}
-          </h2>
-          <p className="text-muted-foreground mt-1 max-w-lg text-sm">
-            {t('emptyDescription')}
-          </p>
-          <Button
-            type="button"
-            className="mt-5"
-            onClick={() => setChoosing(true)}
-          >
-            <Plus />
-            {t('newCampaign')}
-          </Button>
+      {tab === 'automations' ? (
+        <div key="automations" className="crm-page-enter mt-6">
+          <AutomationEmailHistory />
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="border-border bg-card space-y-3 rounded-xl border p-3">
-            <label className="dark:bg-muted/40 text-muted-foreground flex h-10 items-center gap-2 rounded-lg bg-slate-100 px-3">
-              <Search className="size-4 shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t('searchCampaigns')}
-                aria-label={t('searchCampaigns')}
-                className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-              />
-            </label>
-            <div
-              className="flex gap-2 overflow-x-auto pb-1"
-              role="group"
-              aria-label={t('filterByStatus')}
-            >
-              {statusFilters.map((status) => {
-                const count =
-                  status === 'all'
-                    ? campaigns.length
-                    : campaigns.filter((campaign) => campaign.status === status)
-                        .length;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={statusFilter === status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                      statusFilter === status
-                        ? 'bg-primary text-primary-foreground'
-                        : 'dark:bg-muted/40 text-muted-foreground hover:text-foreground bg-slate-100 hover:bg-slate-200'
-                    }`}
-                  >
-                    {status === 'all' ? t('filterAll') : t(status)}
-                    <span className="opacity-75">{count}</span>
-                  </button>
-                );
-              })}
+        <div key="campaigns" className="crm-page-enter mt-6">
+          {loading ? (
+            <div className="bg-card border-border overflow-hidden rounded-lg border">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="border-border flex items-center gap-4 border-b px-5 py-4 last:border-0">
+                  <div className="flex-1 space-y-2">
+                    <div className="bg-muted h-4 w-48 animate-pulse rounded" />
+                    <div className="bg-muted h-3 w-72 animate-pulse rounded" />
+                  </div>
+                  <div className="bg-muted h-5 w-20 animate-pulse rounded" />
+                </div>
+              ))}
             </div>
-          </div>
-
-          {filteredCampaigns.length === 0 ? (
-            <div className="dark:bg-card rounded-2xl bg-white p-8 text-center shadow-sm">
-              <p className="text-muted-foreground text-sm">
-                {t('noCampaignMatches')}
-              </p>
-              <Button
-                type="button"
-                variant="ghost"
-                className="mt-2"
-                onClick={() => {
-                  setSearchQuery('');
-                  setStatusFilter('all');
-                }}
-              >
-                {t('clearFilters')}
+          ) : loadError ? (
+            <div className="bg-card border-border rounded-lg border px-6 py-12 text-center">
+              <p className="text-muted-foreground text-sm">{t('loadFailed')}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void loadCampaigns()}>
+                {t('retry')}
+              </Button>
+            </div>
+          ) : campaigns.length === 0 ? (
+            <div className="bg-card border-border flex flex-col items-center rounded-lg border px-6 py-16 text-center">
+              <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-xl">
+                <Mail className="size-6" />
+              </span>
+              <h2 className="text-foreground mt-4 font-semibold">{t('emptyTitle')}</h2>
+              <p className="text-muted-foreground mt-1 max-w-sm text-sm">{t('emptyDescription')}</p>
+              <Button type="button" size="sm" className="mt-5 rounded-md" onClick={() => setChoosing(true)}>
+                <Plus />
+                {t('newCampaign')}
               </Button>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredCampaigns.map((campaign) => {
-                const content = (
-                  <>
-                    <span className="min-w-0">
-                      <span className="text-foreground block truncate font-semibold">
-                        {campaign.name}
-                      </span>
-                      <span className="text-muted-foreground mt-1 block truncate text-sm">
-                        {campaign.subject || t('noSubject')}
-                      </span>
-                      <span className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        <span>
-                          {campaign.sender?.name ?? t('senderMissing')}
-                        </span>
-                        <span>{audienceLabel(campaign)}</span>
-                        <span>
-                          {t('updatedAt', {
-                            date: new Date(
-                              campaign.updated_at
-                            ).toLocaleDateString(locale),
-                          })}
-                        </span>
-                        {campaign.scheduled_at && (
-                          <span>
-                            {t('scheduledAt', {
-                              date: new Date(
-                                campaign.scheduled_at
-                              ).toLocaleString(locale),
-                            })}
-                          </span>
-                        )}
-                        {campaign.sent_count > 0 && (
-                          <span>
-                            {t('sentCount', { count: campaign.sent_count })}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </>
-                );
+            <>
+              <dl className="text-muted-foreground mb-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                {stats.map((stat) => (
+                  <div key={stat.key} className="flex items-baseline gap-2">
+                    <dd className="text-foreground text-lg font-semibold tabular-nums">
+                      {stat.value.toLocaleString(locale)}
+                    </dd>
+                    <dt>{t(stat.key)}</dt>
+                  </div>
+                ))}
+              </dl>
 
-                return (
-                  <article
-                    key={campaign.id}
-                    className="border-border bg-card flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                  >
-                    {campaign.status === 'draft' ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          router.push(`/broadcasts/email/${campaign.id}`)
-                        }
-                        className="flex min-w-0 flex-1 items-start gap-3 text-left"
-                      >
-                        <FileText className="text-primary mt-0.5 size-5 shrink-0" />
-                        {content}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          router.push(`/broadcasts/email/${campaign.id}/report`)
-                        }
-                        className="flex min-w-0 flex-1 items-start gap-3 text-left"
-                      >
-                        <BarChart3 className="text-primary mt-0.5 size-5 shrink-0" />
-                        {content}
-                      </button>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium">
-                        {t(campaign.status)}
-                      </span>
-                      {campaign.status === 'scheduled' && (
-                        <Button
+              <div className="bg-card border-border overflow-hidden rounded-lg border">
+                <div className="border-border flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-3">
+                  <label className="flex min-w-[180px] flex-1 items-center gap-2">
+                    <Search className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder={t('searchCampaigns')}
+                      aria-label={t('searchCampaigns')}
+                      className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+                    />
+                  </label>
+                  <div className="flex gap-1 overflow-x-auto" role="group" aria-label={t('filterByStatus')}>
+                    {statusFilters.map((status) => {
+                      const count =
+                        status === 'all'
+                          ? campaigns.length
+                          : campaigns.filter((campaign) => campaign.status === status).length;
+                      if (status !== 'all' && count === 0) return null;
+                      return (
+                        <button
+                          key={status}
                           type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={t('cancelSchedule')}
-                          onClick={() => void cancelSchedule(campaign)}
-                          disabled={cancellingId === campaign.id}
+                          aria-pressed={statusFilter === status}
+                          onClick={() => setStatusFilter(status)}
+                          className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                            statusFilter === status
+                              ? 'bg-foreground text-background'
+                              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          }`}
                         >
-                          {cancellingId === campaign.id ? (
-                            <Loader2 className="animate-spin" />
-                          ) : (
-                            <X />
-                          )}
-                        </Button>
-                      )}
-                      {campaign.status === 'draft' && (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="icon"
-                          aria-label={t('delete')}
-                          onClick={() => void deleteDraft(campaign)}
-                          disabled={deletingId === campaign.id}
+                          {status === 'all' ? t('filterAll') : t(status)}
+                          <span className="ml-1.5 opacity-60 tabular-nums">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {filteredCampaigns.length === 0 ? (
+                  <div className="px-6 py-12 text-center">
+                    <p className="text-muted-foreground text-sm">{t('noCampaignMatches')}</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setStatusFilter('all');
+                      }}
+                    >
+                      {t('clearFilters')}
+                    </Button>
+                  </div>
+                ) : (
+                  <ul>
+                    {filteredCampaigns.map((campaign) => {
+                      const href =
+                        campaign.status === 'draft'
+                          ? `/broadcasts/email/${campaign.id}`
+                          : `/broadcasts/email/${campaign.id}/report`;
+                      const meta = [
+                        campaign.sender?.name ?? t('senderMissing'),
+                        audienceLabel(campaign),
+                        campaign.scheduled_at
+                          ? t('scheduledAt', { date: new Date(campaign.scheduled_at).toLocaleString(locale) })
+                          : t('updatedAt', { date: new Date(campaign.updated_at).toLocaleDateString(locale) }),
+                        campaign.sent_count > 0 ? t('sentCount', { count: campaign.sent_count }) : null,
+                      ].filter(Boolean);
+                      return (
+                        <li
+                          key={campaign.id}
+                          className="border-border group hover:bg-muted/40 flex items-center gap-4 border-b px-5 py-3.5 transition-colors last:border-0"
                         >
-                          {deletingId === campaign.id ? (
-                            <Loader2 className="animate-spin" />
-                          ) : (
-                            <Trash2 />
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                          <button
+                            type="button"
+                            data-warm-href={href}
+                            onClick={() => router.push(href)}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            {campaign.status === 'draft' ? (
+                              <FileText className="text-muted-foreground size-4 shrink-0" />
+                            ) : (
+                              <BarChart3 className="text-muted-foreground size-4 shrink-0" />
+                            )}
+                            <span className="min-w-0">
+                              <span className="text-foreground block truncate text-sm font-medium">
+                                {campaign.name}
+                                <span className="text-muted-foreground font-normal">
+                                  {' — '}
+                                  {campaign.subject || t('noSubject')}
+                                </span>
+                              </span>
+                              <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+                                {meta.join(' · ')}
+                              </span>
+                            </span>
+                          </button>
+                          <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
+                            <span className={`size-1.5 rounded-full ${statusTone[campaign.status]}`} />
+                            {t(campaign.status)}
+                          </span>
+                          <div className="flex w-8 shrink-0 justify-end">
+                            {campaign.status === 'scheduled' && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('cancelSchedule')}
+                                onClick={() => void cancelSchedule(campaign)}
+                                disabled={cancellingId === campaign.id}
+                                className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                              >
+                                {cancellingId === campaign.id ? <Loader2 className="animate-spin" /> : <X />}
+                              </Button>
+                            )}
+                            {campaign.status === 'draft' && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('delete')}
+                                onClick={() => void deleteDraft(campaign)}
+                                disabled={deletingId === campaign.id}
+                                className="hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                              >
+                                {deletingId === campaign.id ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}

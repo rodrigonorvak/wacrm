@@ -21,7 +21,9 @@ export async function GET(request: Request) {
       .from('automation_logs')
       .select('id, automation_id, created_at, steps_executed')
       .eq('account_id', context.accountId)
-      .contains('steps_executed', [{ step_type: 'send_email', status: 'success' }])
+      // JSON text: an array passed to contains() goes out as a Postgres
+      // array literal, which jsonb rejects ("invalid input syntax for type json").
+      .filter('steps_executed', 'cs', JSON.stringify([{ step_type: 'send_email', status: 'success' }]))
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(start, start + PAGE_SIZE);

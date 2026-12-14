@@ -194,7 +194,7 @@ export default function EmailSenderSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto w-full max-w-[960px] space-y-6 pt-2 pb-16">
       <Button
         type="button"
         variant="ghost"
@@ -207,8 +207,7 @@ export default function EmailSenderSettingsPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-primary text-sm font-medium">{t('section')}</p>
-          <h1 className="text-foreground mt-1 text-2xl font-bold">
+          <h1 className="text-foreground text-xl font-semibold">
             {t('title')}
           </h1>
           <p className="text-muted-foreground mt-1 max-w-2xl text-sm">

@@ -14,6 +14,8 @@ import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { NotificationRise } from "@/components/layout/notification-rise";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
+import { HoverWarm } from "@/components/layout/hover-warm";
+import "@/lib/warm-fetch";
 import {
   FeatureAccessProvider,
   PlatformFeatureRouteGuard,
@@ -73,6 +75,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       {!supportSession && <PresenceHeartbeat />}
+      <HoverWarm />
       <NotificationRise />
       <Sidebar
         open={sidebarOpen}

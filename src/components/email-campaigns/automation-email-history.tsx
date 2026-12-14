@@ -49,42 +49,48 @@ export function AutomationEmailHistory() {
   }, [load, retry]);
 
   return (
-    <section className="border-border bg-card space-y-3 rounded-xl border p-4">
-      <div>
-        <h2 className="text-foreground font-semibold">{t('automationHistoryTitle')}</h2>
-        <p className="text-muted-foreground mt-1 text-sm">{t('automationHistoryDescription')}</p>
+    <section>
+      <p className="text-muted-foreground mb-4 text-sm">{t('automationHistoryDescription')}</p>
+      <div className="bg-card border-border overflow-hidden rounded-lg border">
+        {loading ? (
+          Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="border-border space-y-2 border-b px-5 py-4 last:border-0">
+              <div className="bg-muted h-4 w-56 animate-pulse rounded" />
+              <div className="bg-muted h-3 w-80 animate-pulse rounded" />
+            </div>
+          ))
+        ) : error ? (
+          <div className="px-6 py-12 text-center">
+            <p className="text-muted-foreground text-sm">{t('automationHistoryError')}</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => setRetry((value) => value + 1)}>{t('retry')}</Button>
+          </div>
+        ) : emails.length === 0 ? (
+          <p className="text-muted-foreground px-6 py-12 text-center text-sm">{t('automationHistoryEmpty')}</p>
+        ) : (
+          <ul>
+            {emails.map((email) => (
+              <li key={email.id} className="border-border flex items-start justify-between gap-4 border-b px-5 py-3.5 text-sm last:border-0">
+                <div className="min-w-0">
+                  <p className="text-foreground truncate font-medium">{email.subject ?? t('automationSubjectUnavailable')}</p>
+                  <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                    {email.recipient}
+                    {' · '}
+                    {email.automation_name ?? t('automationNameUnavailable')}
+                  </p>
+                </div>
+                <time dateTime={email.date} className="text-muted-foreground shrink-0 text-xs tabular-nums" title={email.date_is_run_start ? t('automationRunStarted') : t('automationSentAt')}>
+                  {new Date(email.date).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {loading ? (
-        <p className="text-muted-foreground text-sm">{t('automationHistoryLoading')}</p>
-      ) : error ? (
-        <div>
-          <p className="text-muted-foreground text-sm">{t('automationHistoryError')}</p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={() => setRetry((value) => value + 1)}>{t('retry')}</Button>
-        </div>
-      ) : emails.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t('automationHistoryEmpty')}</p>
-      ) : (
-        <ul className="space-y-2">
-          {emails.map((email) => (
-            <li key={email.id} className="border-border rounded-lg border p-3 text-sm">
-              <p className="text-foreground font-medium">{email.subject ?? t('automationSubjectUnavailable')}</p>
-              <p className="text-muted-foreground mt-1 break-all">{email.recipient}</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                {email.automation_name ?? t('automationNameUnavailable')}
-                {' · '}
-                {email.date_is_run_start ? t('automationRunStarted') : t('automationSentAt')}
-                {' '}
-                <time dateTime={email.date}>{new Date(email.date).toLocaleString(locale)}</time>
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
       {!loading && !error && (page > 1 || hasMore) && (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>{t('automationPrevious')}</Button>
+        <div className="mt-4 flex items-center justify-center gap-2">
+          <Button variant="ghost" size="sm" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>{t('automationPrevious')}</Button>
           <span className="text-muted-foreground text-xs">{t('automationPage', { page })}</span>
-          <Button variant="outline" size="sm" disabled={!hasMore} onClick={() => setPage((value) => value + 1)}>{t('automationNext')}</Button>
+          <Button variant="ghost" size="sm" disabled={!hasMore} onClick={() => setPage((value) => value + 1)}>{t('automationNext')}</Button>
         </div>
       )}
     </section>

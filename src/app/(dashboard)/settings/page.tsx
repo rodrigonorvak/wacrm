@@ -139,7 +139,7 @@ function SettingsPageInner() {
               <p className="mt-1 text-sm text-muted-foreground">{t('pageDesc')}</p>
             </div>
           )}
-          {panel[section]}
+          <div key={section} className="crm-page-enter">{panel[section]}</div>
         </div>
     </div>
   );
