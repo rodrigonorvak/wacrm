@@ -20,7 +20,7 @@ type ContactRow = {
   email: string | null;
 };
 
-export type MetaEventName = 'Lead' | 'Schedule' | 'Purchase' | 'LeadDisqualified';
+export type MetaEventName = 'Lead' | 'LeadQualified' | 'Schedule' | 'Purchase' | 'LeadDisqualified';
 
 export interface MetaEventInput {
   accountId: string;

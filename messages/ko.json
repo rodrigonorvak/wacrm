@@ -751,6 +751,7 @@
       "label": "열 유형",
       "other": "사용자 지정 — Meta 이벤트 없음",
       "lead": "신규 리드 — Lead",
+      "qualified": "Qualified lead (MQL)",
       "follow_up": "Follow Up",
       "schedule": "예약/미팅 — Schedule",
       "purchase": "판매 — Purchase",
@@ -956,6 +957,7 @@
     "stageTypeHints": {
       "other": "Only organizes the pipeline",
       "lead": "Where new leads arrive",
+      "qualified": "Lead that passed qualification",
       "follow_up": "Reminds you on the follow-up day",
       "schedule": "The lead booked a meeting",
       "purchase": "The customer paid",

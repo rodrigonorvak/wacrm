@@ -36,6 +36,7 @@ import {
   MoreHorizontal,
   Plus,
   UserPlus,
+  UserCheck,
   UserX,
   type LucideIcon,
 } from "lucide-react";
@@ -57,6 +58,7 @@ import { compareBoardDeals } from "@/lib/pipelines/date-filter";
 const STAGE_ROLE_OPTIONS: { type: PipelineStageType; icon: LucideIcon; tone: string }[] = [
   { type: "other", icon: Layers, tone: "bg-slate-500/10 text-slate-500" },
   { type: "lead", icon: UserPlus, tone: "bg-blue-500/10 text-blue-500" },
+  { type: "qualified", icon: UserCheck, tone: "bg-cyan-500/10 text-cyan-600" },
   { type: "follow_up", icon: BellRing, tone: "bg-amber-500/10 text-amber-600" },
   { type: "schedule", icon: CalendarCheck, tone: "bg-violet-500/10 text-violet-500" },
   { type: "purchase", icon: BadgeDollarSign, tone: "bg-emerald-500/10 text-emerald-600" },

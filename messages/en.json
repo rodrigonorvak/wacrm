@@ -751,6 +751,7 @@
       "label": "Column role",
       "other": "Regular stage",
       "lead": "Lead intake",
+      "qualified": "Qualified lead (MQL)",
       "follow_up": "Follow-up",
       "schedule": "Meeting booked",
       "purchase": "Closed sale",
@@ -956,6 +957,7 @@
     "stageTypeHints": {
       "other": "Only organizes the pipeline",
       "lead": "Where new leads arrive",
+      "qualified": "Lead that passed qualification",
       "follow_up": "Reminds you on the follow-up day",
       "schedule": "The lead booked a meeting",
       "purchase": "The customer paid",

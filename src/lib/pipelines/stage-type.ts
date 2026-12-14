@@ -1,6 +1,7 @@
 export const PIPELINE_STAGE_TYPES = [
   "other",
   "lead",
+  "qualified",
   "follow_up",
   "schedule",
   "purchase",
@@ -8,11 +9,12 @@ export const PIPELINE_STAGE_TYPES = [
 ] as const;
 
 export type PipelineStageType = (typeof PIPELINE_STAGE_TYPES)[number];
-export type MetaStageEventName = "Lead" | "Schedule" | "Purchase" | "LeadDisqualified";
+export type MetaStageEventName = "Lead" | "LeadQualified" | "Schedule" | "Purchase" | "LeadDisqualified";
 
 const META_EVENT_BY_STAGE_TYPE: Record<PipelineStageType, MetaStageEventName | null> = {
   other: null,
   lead: "Lead",
+  qualified: "LeadQualified",
   follow_up: null,
   schedule: "Schedule",
   purchase: "Purchase",

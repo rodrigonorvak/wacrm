@@ -217,7 +217,7 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
               <div className="rounded-lg border border-border bg-muted/50 p-3">
                 <p className="text-sm font-medium text-foreground">Eventos associados às colunas</p>
                 <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-                  {(["lead", "schedule", "purchase", "disqualified"] as const).map((stageType) => {
+                  {(["lead", "qualified", "schedule", "purchase", "disqualified"] as const).map((stageType) => {
                     const eventName = getMetaEventForStageType(stageType);
                     const names = pipelineStages
                       .filter((stage) => stage.stage_type === stageType)

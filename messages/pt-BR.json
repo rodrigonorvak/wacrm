@@ -1141,6 +1141,7 @@
       "label": "Função da coluna",
       "other": "Etapa comum",
       "lead": "Entrada de leads",
+      "qualified": "Lead qualificado (MQL)",
       "follow_up": "Follow-up",
       "schedule": "Reunião agendada",
       "purchase": "Venda fechada",
@@ -1348,6 +1349,7 @@
     "stageTypeHints": {
       "other": "Só organiza o funil",
       "lead": "Onde os leads novos entram",
+      "qualified": "Lead que passou na qualificação",
       "follow_up": "Avisa no dia do retorno",
       "schedule": "O lead marcou reunião",
       "purchase": "O cliente pagou",
