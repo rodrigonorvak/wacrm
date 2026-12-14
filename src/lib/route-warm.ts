@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getCachedPipelines, setCachedPipelines } from "@/lib/pipelines/board-cache";
 import { prefetchContactsFirstPage } from "@/lib/contacts/contacts-cache";
 import { prefetchInbox } from "@/lib/inbox/inbox-cache";
+import { prefetchForms } from "@/lib/forms/forms-cache";
 
 /**
  * Warms a page before the click: the route's code is prefetched by the
@@ -19,6 +20,7 @@ const dataWarmers: Record<string, (accountId: string) => Promise<void>> = {
   },
   "/contacts": async (accountId) => prefetchContactsFirstPage(accountId),
   "/inbox": async (accountId) => prefetchInbox(accountId),
+  "/forms": async (accountId) => prefetchForms(accountId),
 };
 
 export function warmRouteData(href: string, accountId: string | null | undefined) {

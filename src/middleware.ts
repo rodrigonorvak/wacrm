@@ -1,7 +1,17 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { RESERVED_FORM_SLUGS } from '@/lib/forms/slug'
+
+// Public form pages (crm.malybo.com.br/<form> and /f/<form>) need no
+// session: skip the auth round-trip so they open fast for leads.
+function isPublicFormPath(pathname: string): boolean {
+  const match = pathname.match(/^\/(?:f\/)?([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)
+  return !!match && !RESERVED_FORM_SLUGS.has(match[1])
+}
 
 export async function middleware(request: NextRequest) {
+  if (isPublicFormPath(request.nextUrl.pathname)) return NextResponse.next()
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -195,7 +205,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protected pages - redirect to login if not authenticated
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings', '/change-password']
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings', '/forms', '/change-password']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'

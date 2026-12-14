@@ -160,6 +160,15 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [...SECURITY_HEADERS],
       },
+      {
+        // Forms can be embedded in other sites ("Incorporar"). Enforced
+        // frame-ancestors overrides X-Frame-Options in modern browsers.
+        source: "/f/:slug",
+        headers: [
+          { key: "X-Frame-Options", value: "ALLOWALL" },
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+        ],
+      },
     ];
   },
 };

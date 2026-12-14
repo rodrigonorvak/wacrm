@@ -15,6 +15,7 @@ import {
   Bot,
   CalendarDays,
   ChevronDown,
+  ClipboardList,
   Crown,
   GitBranch,
   LayoutDashboard,
@@ -111,6 +112,7 @@ const navItems: NavItem[] = [
   { href: "/agents", labelKey: "aiAgents", icon: Bot, feature: "agents", section: "Atendimento" },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, section: "Vendas" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, feature: "broadcasts", section: "Marketing" },
+  { href: "/forms", labelKey: "forms", icon: ClipboardList, section: "Marketing" },
   { href: "/automations", labelKey: "automations", icon: Zap, feature: "automations", section: "Marketing" },
   { href: "/flows", labelKey: "flows", icon: Workflow, feature: "flows", beta: true, section: "Marketing" },
 ];
