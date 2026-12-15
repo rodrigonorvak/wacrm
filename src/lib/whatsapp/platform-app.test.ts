@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/flows/admin-client', () => ({ supabaseAdmin: vi.fn() }))
 
-import { findSignupPhoneNumber } from './platform-app'
+import { findSignupPhoneNumber, routeNumberWebhook } from './platform-app'
 
 const reply = (data: unknown, ok = true) =>
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 400, json: async () => data })))
@@ -32,5 +32,27 @@ describe('findSignupPhoneNumber', () => {
     await expect(find(true)).rejects.toThrow('nenhum número')
     reply({ error: { message: 'sem permissão' } }, false)
     await expect(find(true)).rejects.toThrow('sem permissão')
+  })
+})
+
+describe('routeNumberWebhook', () => {
+  const app = { api_version: 'v25.0', webhook_verify_token: 'verify' }
+
+  it('overrides the callback of the number only', async () => {
+    reply({ success: true })
+    await routeNumberWebhook(app, '123', 'token', 'https://crm.test')
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe('https://graph.facebook.com/v25.0/123')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      webhook_configuration: {
+        override_callback_uri: 'https://crm.test/api/whatsapp/webhook',
+        verify_token: 'verify',
+      },
+    })
+  })
+
+  it('reports when Meta refuses it', async () => {
+    reply({ error: { message: 'recusado' } }, false)
+    await expect(routeNumberWebhook(app, '123', 'token', 'https://crm.test')).rejects.toThrow('recusado')
   })
 })

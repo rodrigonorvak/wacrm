@@ -103,6 +103,41 @@ export async function findSignupPhoneNumber(
 }
 
 /**
+ * Sends the webhooks of this number to this CRM. The Meta app may be shared
+ * with another system, so its default callback URL must stay untouched.
+ */
+export async function routeNumberWebhook(
+  app: Pick<MetaAppRow, 'api_version' | 'webhook_verify_token'>,
+  phoneNumberId: string,
+  accessToken: string,
+  origin: string,
+): Promise<void> {
+  if (!app.webhook_verify_token) {
+    throw new Error('O app da plataforma não tem verify token do webhook.')
+  }
+  const res = await fetch(`${appApiBase(app)}/${encodeURIComponent(phoneNumberId)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      webhook_configuration: {
+        override_callback_uri: `${origin}/api/whatsapp/webhook`,
+        verify_token: app.webhook_verify_token,
+      },
+    }),
+  })
+  const data = (await res.json().catch(() => ({}))) as {
+    success?: boolean
+    error?: { message?: string }
+  }
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error?.message ?? `Meta API error: ${res.status}`)
+  }
+}
+
+/**
  * Coexistence: asks Meta to push contacts and history to the webhook.
  * Meta only allows this in the first 24h after onboarding; best effort.
  */

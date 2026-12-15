@@ -122,7 +122,11 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? 'Falha ao concluir a conexão.');
-      toast.success('WhatsApp conectado!');
+      if (data.webhook_error) {
+        toast.error(`Número conectado, mas as mensagens ainda não chegam ao CRM: ${data.webhook_error}`);
+      } else {
+        toast.success('WhatsApp conectado!');
+      }
       await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Falha ao concluir a conexão.');

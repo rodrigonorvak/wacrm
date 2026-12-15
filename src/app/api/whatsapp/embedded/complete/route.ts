@@ -8,6 +8,7 @@ import {
   findSignupPhoneNumber,
   getActivePlatformApp,
   requestCoexistenceSync,
+  routeNumberWebhook,
 } from '@/lib/whatsapp/platform-app'
 
 /**
@@ -84,11 +85,15 @@ export async function POST(request: Request) {
     }
 
     let subscribedAppsAt: string | null = null
+    let webhookError: string | null = null
     try {
       await subscribeWabaToApp({ wabaId, accessToken })
+      const origin = new URL(app.redirect_uri || request.url).origin
+      await routeNumberWebhook(app, phoneNumberId, accessToken, origin)
       subscribedAppsAt = new Date().toISOString()
     } catch (err) {
-      console.warn('[embedded] subscribed_apps failed:', err instanceof Error ? err.message : err)
+      webhookError = err instanceof Error ? err.message : String(err)
+      console.warn('[embedded] webhook setup failed:', webhookError)
     }
 
     const now = new Date().toISOString()
@@ -123,7 +128,8 @@ export async function POST(request: Request) {
     }
 
     let sync: { ok: boolean; error?: string } | null = null
-    if (coexistence) {
+    // Without the webhook the history would be delivered elsewhere and lost.
+    if (coexistence && !webhookError) {
       sync = await requestCoexistenceSync(app, phoneNumberId, accessToken)
       if (sync.ok) {
         await admin.from('whatsapp_config').update({ last_sync_at: now }).eq('account_id', accountId)
@@ -135,6 +141,7 @@ export async function POST(request: Request) {
       phone: displayPhone,
       coexistence,
       subscribed: subscribedAppsAt != null,
+      webhook_error: webhookError,
       sync,
     })
   } catch (err) {
