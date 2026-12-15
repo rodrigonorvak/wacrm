@@ -462,6 +462,8 @@ export interface PipelineStage {
   stage_type?: PipelineStageType;
   /** When true on a lead column, only ad/paid leads are shown there. */
   paid_leads_only?: boolean;
+  /** "Pago" column: start the contract automation (master only). */
+  contract_automation?: boolean;
   position: number;
   color: string;
   created_at: string;

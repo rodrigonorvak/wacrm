@@ -1,5 +1,8 @@
 "use client";
 
+import { ContractTermsDialog, type ContractTermsTarget } from "@/components/contracts/contract-terms-dialog";
+import { LeadContractPanel } from "@/components/contracts/lead-contract-panel";
+import { useIsMaster } from "@/hooks/use-is-master";
 import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { getCachedDeal } from "@/lib/pipelines/board-cache";
 import { fetchLeadContactBundle, fetchLeadDeal, getPrefetchedBundle, getPrefetchedDeal } from "@/lib/pipelines/lead-prefetch";
@@ -198,6 +201,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [contactFormOpen, setContactFormOpen] = useState(false);
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
   const [selectedStageId, setSelectedStageId] = useState("");
+  const isMaster = useIsMaster();
+  const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
+  const [contractRefresh, setContractRefresh] = useState(0);
   const [paidAmount, setPaidAmount] = useState("");
   const [savingStage, setSavingStage] = useState(false);
   const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
@@ -491,6 +497,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     );
     setStageDialogOpen(false);
     toast.success("Etapa atualizada");
+    if (isMaster && stage.contract_automation && stage.id !== deal.stage_id) {
+      setContractTarget({ dealId: deal.id, dealTitle: deal.title, paidAmount: requiresAmount ? amount : null });
+    }
   }
 
   async function saveScheduledStageMove(
@@ -937,6 +946,8 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           </span>
         </div>
       </header>
+
+      {isMaster && <LeadContractPanel dealId={deal.id} refreshKey={contractRefresh} />}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
         <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
@@ -1401,6 +1412,12 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         contact={contact ?? null}
         contactTags={contactTags}
         onSaved={() => setDealReloadToken((current) => current + 1)}
+      />
+
+      <ContractTermsDialog
+        target={contractTarget}
+        onClose={() => setContractTarget(null)}
+        onStarted={() => setContractRefresh((value) => value + 1)}
       />
 
       <DealForm

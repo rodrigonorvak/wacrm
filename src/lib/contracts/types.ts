@@ -1,0 +1,199 @@
+export const BILLING_TYPES = ['UNDEFINED', 'BOLETO', 'PIX', 'CREDIT_CARD'] as const;
+export type BillingType = (typeof BILLING_TYPES)[number];
+
+export const BILLING_LABELS: Record<BillingType, string> = {
+  UNDEFINED: 'Cliente escolhe (boleto, Pix ou cartão)',
+  BOLETO: 'Boleto',
+  PIX: 'Pix',
+  CREDIT_CARD: 'Cartão de crédito',
+};
+
+/** What the seller types after moving the card to "Pago". */
+export interface ContractTerms {
+  monthly_value: number;
+  /** Contract length in months (total charges, intro ones included). */
+  months: number;
+  /** First charge due date, YYYY-MM-DD. The day of month repeats. */
+  first_due_date: string;
+  billing_type: BillingType;
+  /** Optional different first installments (e.g. 3x de R$ 500). */
+  intro: { count: number; value: number } | null;
+  notes: string;
+}
+
+/** What the client types on the contract form. Stored encrypted. */
+export interface ClientData {
+  person_type: 'PF' | 'PJ';
+  name: string;
+  document: string;
+  legal_rep_name: string;
+  legal_rep_cpf: string;
+  email: string;
+  phone: string;
+  postal_code: string;
+  address: string;
+  address_number: string;
+  complement: string;
+  province: string;
+  city: string;
+  state: string;
+}
+
+export type ContractStatus =
+  | 'awaiting_form'
+  | 'sending_to_sign'
+  | 'awaiting_signatures'
+  | 'finalizing'
+  | 'completed'
+  | 'failed'
+  | 'canceled';
+
+export const STATUS_LABELS: Record<ContractStatus, string> = {
+  awaiting_form: 'Aguardando o cliente preencher',
+  sending_to_sign: 'Gerando o contrato',
+  awaiting_signatures: 'Aguardando assinaturas',
+  finalizing: 'Criando cobrança e acesso',
+  completed: 'Concluído',
+  failed: 'Precisa de atenção',
+  canceled: 'Cancelado',
+};
+
+export interface ContractEvent {
+  at: string;
+  step: string;
+  ok: boolean;
+  detail?: string;
+}
+
+const onlyDigits = (value: string) => value.replace(/\D/g, '');
+
+export function isValidCpf(value: string): boolean {
+  const cpf = onlyDigits(value);
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const calc = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  return calc(9) === Number(cpf[9]) && calc(10) === Number(cpf[10]);
+}
+
+export function isValidCnpj(value: string): boolean {
+  const cnpj = onlyDigits(value);
+  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+  const calc = (len: number) => {
+    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(cnpj[i]) * weights[i];
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return calc(12) === Number(cnpj[12]) && calc(13) === Number(cnpj[13]);
+}
+
+function str(value: unknown, max = 200): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function num(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: string } {
+  const input = (raw ?? {}) as Record<string, unknown>;
+  const monthly = num(input.monthly_value);
+  const months = Math.trunc(Number(input.months));
+  const first = str(input.first_due_date, 10);
+  const billing = BILLING_TYPES.includes(input.billing_type as BillingType)
+    ? (input.billing_type as BillingType)
+    : 'UNDEFINED';
+  if (!(monthly > 0)) return { error: 'Informe o valor da mensalidade.' };
+  if (!(months >= 1 && months <= 120)) return { error: 'O prazo deve ser de 1 a 120 meses.' };
+  if (!isIsoDate(first)) return { error: 'Informe a data do primeiro vencimento.' };
+  let intro: ContractTerms['intro'] = null;
+  const rawIntro = input.intro as Record<string, unknown> | null | undefined;
+  if (rawIntro) {
+    const count = Math.trunc(Number(rawIntro.count));
+    const value = num(rawIntro.value);
+    if (!(count >= 1 && count < months)) {
+      return { error: 'As parcelas especiais devem ser menos que o prazo total.' };
+    }
+    if (!(value > 0)) return { error: 'Informe o valor das parcelas especiais.' };
+    intro = { count, value };
+  }
+  return {
+    terms: { monthly_value: monthly, months, first_due_date: first, billing_type: billing, intro, notes: str(input.notes, 2000) },
+  };
+}
+
+export function parseClientData(raw: unknown): { data?: ClientData; error?: string } {
+  const input = (raw ?? {}) as Record<string, unknown>;
+  const personType = input.person_type === 'PJ' ? 'PJ' : 'PF';
+  const data: ClientData = {
+    person_type: personType,
+    name: str(input.name),
+    document: onlyDigits(str(input.document, 30)),
+    legal_rep_name: str(input.legal_rep_name),
+    legal_rep_cpf: onlyDigits(str(input.legal_rep_cpf, 20)),
+    email: str(input.email).toLowerCase(),
+    phone: onlyDigits(str(input.phone, 30)),
+    postal_code: onlyDigits(str(input.postal_code, 12)),
+    address: str(input.address),
+    address_number: str(input.address_number, 20),
+    complement: str(input.complement, 100),
+    province: str(input.province, 100),
+    city: str(input.city, 100),
+    state: str(input.state, 2).toUpperCase(),
+  };
+  if (data.name.length < 3) return { error: personType === 'PJ' ? 'Informe a razão social.' : 'Informe o nome completo.' };
+  if (personType === 'PF' && !isValidCpf(data.document)) return { error: 'CPF inválido.' };
+  if (personType === 'PJ') {
+    if (!isValidCnpj(data.document)) return { error: 'CNPJ inválido.' };
+    if (data.legal_rep_name.length < 3) return { error: 'Informe o nome do responsável legal.' };
+    if (!isValidCpf(data.legal_rep_cpf)) return { error: 'CPF do responsável inválido.' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { error: 'E-mail inválido.' };
+  if (data.phone.length < 10 || data.phone.length > 13) return { error: 'WhatsApp inválido (com DDD).' };
+  if (data.postal_code.length !== 8) return { error: 'CEP inválido.' };
+  if (!data.address || !data.address_number || !data.city || data.state.length !== 2) {
+    return { error: 'Preencha o endereço completo.' };
+  }
+  return { data };
+}
+
+export function formatBrl(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function formatDocument(doc: string): string {
+  if (doc.length === 11) return doc.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  if (doc.length === 14) return doc.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  return doc;
+}
+
+export function formatDateBr(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Adds months keeping the day (clamped to the month's last day). */
+export function addMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+
+export function describeSpecialConditions(terms: ContractTerms): string {
+  if (!terms.intro) return 'Não há condições especiais de início.';
+  return `As ${terms.intro.count} primeiras parcelas serão de ${formatBrl(terms.intro.value)} cada; a partir da ${terms.intro.count + 1}ª, ${formatBrl(terms.monthly_value)} por mês.`;
+}

@@ -1,0 +1,266 @@
+"use client";
+
+import { Fragment, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import {
+  ArrowDown,
+  CheckCircle2,
+  CircleDashed,
+  ClipboardList,
+  Copy,
+  FileSignature,
+  KeyRound,
+  Landmark,
+  LoaderCircle,
+  Mail,
+  PenLine,
+  RefreshCw,
+  ShieldAlert,
+  UserPlus,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { STATUS_LABELS, formatBrl, type ContractEvent, type ContractStatus } from "@/lib/contracts/types";
+
+interface AdminContract {
+  id: string;
+  deal_id: string | null;
+  status: ContractStatus;
+  lead_name: string;
+  paid_amount: number | null;
+  terms: { monthly_value: number; months: number; first_due_date: string; intro: { count: number; value: number } | null };
+  form_link: string | null;
+  client_sign_link: string | null;
+  contractor_sign_link: string | null;
+  client_signed_at: string | null;
+  contractor_signed_at: string | null;
+  asaas_customer_id: string | null;
+  asaas_subscription_id: string | null;
+  access_link: string | null;
+  last_error: string | null;
+  events: ContractEvent[];
+  created_at: string;
+}
+
+const FLOW = [
+  { icon: Wallet, title: "Card vai para a coluna Pago", text: "Com a automação de contrato ligada na coluna. Pede o valor pago." },
+  { icon: PenLine, title: "Condições do contrato", text: "Mensalidade, prazo, vencimento, forma de pagamento e condições especiais." },
+  { icon: Mail, title: "Link do formulário para o lead", text: "Por e-mail e WhatsApp. Ícone no card e link para copiar no lead." },
+  { icon: ClipboardList, title: "Cliente preenche os dados", text: "CPF/CNPJ, nome, endereço. Guardados criptografados, fora do CRM." },
+  { icon: FileSignature, title: "Contrato na Autentique", text: "PDF gerado do seu modelo. Links de assinatura para você e o cliente." },
+  { icon: CheckCircle2, title: "Os dois assinam", text: "Aviso pelo webhook da Autentique (ou conferência a cada 10 min)." },
+  { icon: Landmark, title: "Cobrança no Asaas", text: "Cliente, parcelas iniciais e mensalidade. Aviso no WhatsApp 5 dias antes." },
+  { icon: UserPlus, title: "Conta própria do cliente", text: "Criada e aprovada direto, sem passar por Pedidos." },
+  { icon: KeyRound, title: "Boas-vindas", text: "E-mail e WhatsApp com o link para criar a senha e o app Android. Dados apagados." },
+];
+
+const TONE: Record<ContractStatus, string> = {
+  awaiting_form: "bg-amber-100 text-amber-800",
+  sending_to_sign: "bg-sky-100 text-sky-800",
+  awaiting_signatures: "bg-sky-100 text-sky-800",
+  finalizing: "bg-sky-100 text-sky-800",
+  completed: "bg-emerald-100 text-emerald-800",
+  failed: "bg-red-100 text-red-800",
+  canceled: "bg-[#f0f0f1] text-[#646970]",
+};
+
+function copy(url: string) {
+  void navigator.clipboard.writeText(url);
+  toast.success("Link copiado");
+}
+
+function LinkButton({ label, url }: { label: string; url: string | null }) {
+  if (!url) return null;
+  return (
+    <button type="button" onClick={() => copy(url)} className="inline-flex items-center gap-1.5 rounded-md border border-[#dcdcde] bg-white px-2.5 py-1 text-xs text-[#1d2327] hover:bg-[#f6f7f7]">
+      <Copy className="size-3.5" /> {label}
+    </button>
+  );
+}
+
+export default function MasterFlowsPage() {
+  const [contracts, setContracts] = useState<AdminContract[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/contracts", { cache: "no-store" });
+      if (response.status === 401 || response.status === 403) {
+        setDenied(true);
+        return;
+      }
+      const data = (await response.json()) as { contracts: AdminContract[] };
+      setContracts(data.contracts ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act(contract: AdminContract, action: "retry" | "cancel" | "check") {
+    if (action === "cancel" && !(await confirmAction({ title: "Cancelar este contrato?", description: "Os dados do cliente guardados são apagados. Nada é cobrado.", confirmLabel: "Cancelar contrato", destructive: true }))) return;
+    setBusy(contract.id);
+    try {
+      const response = await fetch(`/api/contracts/${contract.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { contract?: AdminContract; error?: string };
+      if (!response.ok || !data.contract) {
+        toast.error(data.error ?? "Não foi possível.");
+        return;
+      }
+      setContracts((current) => current.map((item) => (item.id === contract.id ? data.contract! : item)));
+      toast.success(STATUS_LABELS[data.contract.status]);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (denied) {
+    return (
+      <div className="flex items-center gap-3 rounded border border-[#dcdcde] bg-white p-5 text-sm">
+        <ShieldAlert className="size-5 text-[#d63638]" /> Apenas o usuário mestre vê os fluxos mestres.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[23px] font-normal text-[#1d2327]">Fluxos mestres</h1>
+        <p className="mt-1 text-sm text-[#646970]">
+          Automação de contrato: do card em Pago até o cliente usando o sistema. Configure em{" "}
+          <Link href="/settings?tab=plugins" className="text-[#2271b1] underline">Configurações › Plugins</Link> (Asaas e Autentique).
+        </p>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <section className="rounded border border-[#dcdcde] bg-white p-5">
+          <h2 className="mb-4 text-sm font-semibold text-[#1d2327]">Automação de contrato</h2>
+          <ol>
+            {FLOW.map((step, index) => (
+              <Fragment key={step.title}>
+                <li className="flex gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e10073]/10 text-[#e10073]">
+                    <step.icon className="size-4" />
+                  </span>
+                  <div className="pb-1">
+                    <p className="text-sm font-medium text-[#1d2327]">
+                      <span className="mr-1.5 text-[#a7aaad]">{index + 1}.</span>
+                      {step.title}
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#646970]">{step.text}</p>
+                  </div>
+                </li>
+                {index < FLOW.length - 1 && (
+                  <li aria-hidden className="ml-[13px] py-1 text-[#c3c4c7]">
+                    <ArrowDown className="size-3.5" />
+                  </li>
+                )}
+              </Fragment>
+            ))}
+          </ol>
+        </section>
+
+        <section className="rounded border border-[#dcdcde] bg-white">
+          <div className="flex items-center justify-between border-b border-[#dcdcde] px-4 py-3">
+            <h2 className="text-sm font-semibold text-[#1d2327]">Contratos</h2>
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Atualizar
+            </Button>
+          </div>
+          {loading && contracts.length === 0 ? (
+            <div className="flex justify-center py-12">
+              <LoaderCircle className="size-5 animate-spin text-[#646970]" />
+            </div>
+          ) : contracts.length === 0 ? (
+            <p className="px-4 py-12 text-center text-sm text-[#646970]">
+              Nenhum contrato ainda. Ligue a automação na coluna Pago do funil e mova um lead para lá.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#f0f0f1]">
+              {contracts.map((contract) => {
+                const expanded = open === contract.id;
+                return (
+                  <li key={contract.id} className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" onClick={() => setOpen(expanded ? null : contract.id)} className="min-w-0 flex-1 text-left">
+                        <p className="truncate text-sm font-medium text-[#1d2327]">{contract.lead_name}</p>
+                        <p className="text-xs text-[#646970]">
+                          {formatBrl(contract.terms.monthly_value)}/mês · {contract.terms.months} meses ·{" "}
+                          {new Date(contract.created_at).toLocaleDateString("pt-BR")}
+                        </p>
+                      </button>
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${TONE[contract.status]}`}>
+                        {STATUS_LABELS[contract.status]}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <LinkButton label="Formulário" url={contract.form_link} />
+                      <LinkButton label="Assinatura do cliente" url={contract.client_sign_link} />
+                      <LinkButton label="Sua assinatura" url={contract.contractor_sign_link} />
+                      <LinkButton label="Criar senha (cliente)" url={contract.access_link} />
+                      {contract.status === "awaiting_signatures" && (
+                        <Button size="xs" variant="outline" disabled={busy === contract.id} onClick={() => void act(contract, "check")}>
+                          Conferir assinaturas
+                        </Button>
+                      )}
+                      {contract.status === "failed" && (
+                        <Button size="xs" disabled={busy === contract.id} onClick={() => void act(contract, "retry")}>
+                          Tentar de novo
+                        </Button>
+                      )}
+                      {!["completed", "canceled"].includes(contract.status) && (
+                        <Button size="xs" variant="ghost" disabled={busy === contract.id} onClick={() => void act(contract, "cancel")}>
+                          Cancelar
+                        </Button>
+                      )}
+                      {contract.deal_id && (
+                        <Link href={`/pipelines/${contract.deal_id}`} className="px-1 py-1 text-xs text-[#2271b1] hover:underline">
+                          Abrir lead
+                        </Link>
+                      )}
+                    </div>
+                    {contract.last_error && <p className="mt-2 rounded bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{contract.last_error}</p>}
+                    {expanded && (
+                      <ol className="mt-3 space-y-1.5 border-l-2 border-[#f0f0f1] pl-3">
+                        {contract.events.map((item, index) => (
+                          <li key={`${item.at}-${index}`} className="flex items-start gap-2 text-xs">
+                            {item.ok ? (
+                              <CheckCircle2 className="mt-px size-3.5 shrink-0 text-emerald-600" />
+                            ) : item.step.includes("WhatsApp") || item.step.includes("e-mail") ? (
+                              <CircleDashed className="mt-px size-3.5 shrink-0 text-amber-600" />
+                            ) : (
+                              <XCircle className="mt-px size-3.5 shrink-0 text-red-600" />
+                            )}
+                            <span className="text-[#1d2327]">
+                              {item.step}
+                              {item.detail && <span className="text-[#646970]"> — {item.detail}</span>}
+                              <span className="ml-1.5 text-[#a7aaad]">{new Date(item.at).toLocaleString("pt-BR")}</span>
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,37 @@
+import { NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { syncContract } from '@/lib/contracts/engine';
+
+export const maxDuration = 60;
+
+/** pg_cron every 10 min: safety net when the webhook is missing. Idempotent. */
+export async function GET() {
+  const db = supabaseAdmin();
+  // A run cut short would stay "in progress" forever: hand it back to the
+  // master for a manual retry (never automatic, to avoid duplicate charges).
+  const { error: staleError } = await db
+    .from('contracts')
+    .update({ status: 'failed', last_error: 'A etapa foi interrompida. Confira no Asaas/Autentique e tente de novo.' })
+    .in('status', ['sending_to_sign', 'finalizing'])
+    .lt('updated_at', new Date(Date.now() - 10 * 60_000).toISOString());
+  if (staleError) {
+    console.error('[contracts/sync] stale check failed:', staleError.message);
+    return NextResponse.json({ error: 'sync failed' }, { status: 500 });
+  }
+  const { data } = await db
+    .from('contracts')
+    .select('id')
+    .eq('status', 'awaiting_signatures')
+    .order('updated_at', { ascending: true })
+    .limit(20);
+  let checked = 0;
+  for (const row of data ?? []) {
+    try {
+      await syncContract(db, row.id);
+      checked++;
+    } catch (error) {
+      console.error('[contracts/sync]', row.id, error instanceof Error ? error.message : error);
+    }
+  }
+  return NextResponse.json({ checked });
+}

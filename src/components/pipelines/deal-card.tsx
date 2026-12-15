@@ -1,7 +1,7 @@
 "use client";
 
 import type { Deal } from "@/types";
-import { BellOff, CalendarClock, CalendarDays, Clock, ExternalLink, MessageCircle, Pencil, StickyNote, Tag } from "lucide-react";
+import { BellOff, CalendarClock, CalendarDays, Clock, ExternalLink, MessageCircle, Pencil, StickyNote, Tag, FileSignature } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatScheduledDate } from "@/lib/schedule-date";
 import { attentionCaption } from "@/lib/automations/lead-silence";
@@ -25,6 +25,8 @@ interface DealCardProps {
   onDismissAttention?: (deal: Deal) => void;
   isOverlay?: boolean;
   hasScheduledMessage?: boolean;
+  /** Lead has a contract in the contract automation (form icon). */
+  hasContract?: boolean;
   /** Appointment falls on today — glow + priority badge (any stage). */
   scheduledDue?: boolean;
   /** Follow-up stage due today — more specific badge than scheduledDue. */
@@ -40,6 +42,7 @@ export function DealCard({
   onDismissAttention,
   isOverlay,
   hasScheduledMessage = false,
+  hasContract = false,
   scheduledDue = false,
   followUpDue = false,
 }: DealCardProps) {
@@ -153,6 +156,11 @@ export function DealCard({
         <h4 className="truncate text-sm font-semibold leading-snug text-foreground">
           {deal.title}
         </h4>
+        {hasContract && (
+          <span className="mt-1 mr-1.5 inline-flex text-indigo-600" role="img" aria-label="Contrato" title="Contrato: abra o lead para ver e copiar os links">
+            <FileSignature className="size-4" />
+          </span>
+        )}
         {hasScheduledMessage && (
           <span className="relative mt-1 inline-flex text-primary" role="img" aria-label={tScheduled("indicator")} title={tScheduled("indicator")}>
             <MessageCircle className="size-4" />

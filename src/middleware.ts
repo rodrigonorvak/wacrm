@@ -11,6 +11,8 @@ function isPublicFormPath(pathname: string): boolean {
 
 export async function middleware(request: NextRequest) {
   if (isPublicFormPath(request.nextUrl.pathname)) return NextResponse.next()
+  // Contract form + client password page: public, token-protected.
+  if (/^\/contrato\/(?:acesso\/)?[A-Za-z0-9_-]{20,64}\/?$/.test(request.nextUrl.pathname)) return NextResponse.next()
 
   let supabaseResponse = NextResponse.next({ request })
 

@@ -80,6 +80,8 @@ import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
 import { isFollowUpDueToday, isScheduledDateToday } from '@/lib/pipelines/follow-up';
 import { isPaidStageName } from '@/lib/pipelines/paid-stage';
+import { ContractTermsDialog, type ContractTermsTarget } from '@/components/contracts/contract-terms-dialog';
+import { useIsMaster } from '@/hooks/use-is-master';
 import type { PipelineStageType } from '@/lib/pipelines/stage-type';
 import {
   getCachedBoard,
@@ -256,6 +258,48 @@ export default function PipelinesPage() {
     dealTitle: string;
   } | null>(null);
   const [paidAmountInput, setPaidAmountInput] = useState('');
+  const isMaster = useIsMaster();
+  const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
+  const [contractDealIds, setContractDealIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!isMaster) return;
+    let alive = true;
+    fetch('/api/contracts', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : { contracts: [] }))
+      .then((data: { contracts: { deal_id: string | null; status: string }[] }) => {
+        if (!alive) return;
+        setContractDealIds(
+          new Set(
+            data.contracts
+              .filter((contract) => contract.deal_id && contract.status !== 'canceled')
+              .map((contract) => contract.deal_id as string),
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isMaster]);
+
+  const handleContractAutomationChange = useCallback(
+    async (stageId: string, enabled: boolean) => {
+      setStages((prev) => prev.map((stage) => (stage.id === stageId ? { ...stage, contract_automation: enabled } : stage)));
+      const response = await fetch(`/api/contracts/stage/${stageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      if (!response.ok) {
+        setStages((prev) => prev.map((stage) => (stage.id === stageId ? { ...stage, contract_automation: !enabled } : stage)));
+        toast.error('Não foi possível mudar a automação de contrato.');
+        return;
+      }
+      toast.success(enabled ? 'Automação de contrato ligada nesta coluna' : 'Automação de contrato desligada');
+    },
+    [],
+  );
 
   // Guard against double-seeding (React StrictMode double-effect in dev).
   const seedAttempted = useRef(false);
@@ -749,7 +793,13 @@ export default function PipelinesPage() {
       paidMove.stageId,
       amount
     );
-    if (moved) setPaidMove(null);
+    if (moved) {
+      const stage = stages.find((item) => item.id === paidMove.stageId);
+      if (isMaster && stage?.contract_automation) {
+        setContractTarget({ dealId: paidMove.dealId, dealTitle: paidMove.dealTitle, paidAmount: amount });
+      }
+      setPaidMove(null);
+    }
   }
 
   const handleAddDeal = useCallback(
@@ -1285,6 +1335,8 @@ export default function PipelinesPage() {
               onPaidLeadsOnlyChange={
                 canEditSettings ? handlePaidLeadsOnlyChange : undefined
               }
+              onContractAutomationChange={isMaster ? handleContractAutomationChange : undefined}
+              contractDealIds={isMaster ? contractDealIds : undefined}
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
               onEditDeal={handleEditDeal}
@@ -1663,6 +1715,12 @@ export default function PipelinesPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ContractTermsDialog
+        target={contractTarget}
+        onClose={() => setContractTarget(null)}
+        onStarted={(dealId) => setContractDealIds((prev) => new Set(prev).add(dealId))}
+      />
 
       {/* Phone: floating "new lead" button above the tab bar. */}
       {canCreateDeals && selectedPipelineId && stages.length > 0 && (

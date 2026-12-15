@@ -26,6 +26,8 @@ import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { PIPELINE_STAGE_COLOR_OPTIONS, PIPELINE_STAGE_NO_COLOR } from "@/lib/pipelines/stage-colors";
 import { DealCard } from "./deal-card";
 import { cn } from "@/lib/utils";
+import { isPaidStageName } from "@/lib/pipelines/paid-stage";
+import { FileSignature } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   BadgeDollarSign,
@@ -74,6 +76,8 @@ interface PipelineBoardProps {
   onStageColorChange: (stageId: string, color: string) => void;
   onStageTypeChange: (stageId: string, stageType: PipelineStageType) => void;
   onPaidLeadsOnlyChange?: (stageId: string, paidLeadsOnly: boolean) => void;
+  onContractAutomationChange?: (stageId: string, enabled: boolean) => void;
+  contractDealIds?: Set<string>;
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
@@ -93,6 +97,8 @@ export function PipelineBoard({
   onStageColorChange,
   onStageTypeChange,
   onPaidLeadsOnlyChange,
+  onContractAutomationChange,
+  contractDealIds,
   onDealMoved,
   onAddDeal,
   onEditDeal,
@@ -259,6 +265,8 @@ export function PipelineBoard({
             onStageColorChange={onStageColorChange}
             onStageTypeChange={onStageTypeChange}
             onPaidLeadsOnlyChange={onPaidLeadsOnlyChange}
+            onContractAutomationChange={onContractAutomationChange}
+            contractDealIds={contractDealIds}
             onAddDeal={onAddDeal}
             onEditDeal={onEditDeal}
             onEditLabels={onEditLabels}
@@ -333,6 +341,8 @@ function StageColumn({
   onStageColorChange,
   onStageTypeChange,
   onPaidLeadsOnlyChange,
+  onContractAutomationChange,
+  contractDealIds,
   onAddDeal,
   onEditDeal,
   onEditLabels,
@@ -347,6 +357,8 @@ function StageColumn({
   onStageColorChange: (stageId: string, color: string) => void;
   onStageTypeChange: (stageId: string, stageType: PipelineStageType) => void;
   onPaidLeadsOnlyChange?: (stageId: string, paidLeadsOnly: boolean) => void;
+  onContractAutomationChange?: (stageId: string, enabled: boolean) => void;
+  contractDealIds?: Set<string>;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
   onEditLabels?: (deal: Deal) => void;
@@ -395,6 +407,11 @@ function StageColumn({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          {stage.contract_automation && onContractAutomationChange && (
+            <span title="Automação de contrato ligada" className="flex size-5 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-600">
+              <FileSignature className="size-3" />
+            </span>
+          )}
           <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
             {deals.length}
           </span>
@@ -510,6 +527,37 @@ function StageColumn({
                     </DropdownMenuGroup>
                   </>
                 )}
+                {onContractAutomationChange && (currentType === "purchase" || isPaidStageName(stage.name)) && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <div
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-sm outline-hidden select-none"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          onContractAutomationChange(stage.id, !stage.contract_automation);
+                        }}
+                        role="menuitemcheckbox"
+                        aria-checked={Boolean(stage.contract_automation)}
+                        tabIndex={0}
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <FileSignature className="size-4 text-indigo-600" />
+                          <span className="flex flex-col">
+                            <span>Ativar automação de contrato</span>
+                            <span className="text-[11px] text-muted-foreground">Formulário, assinatura, Asaas e acesso</span>
+                          </span>
+                        </span>
+                        <Switch
+                          checked={Boolean(stage.contract_automation)}
+                          onCheckedChange={(checked) => onContractAutomationChange(stage.id, checked)}
+                          onClick={(event) => event.stopPropagation()}
+                          aria-label="Ativar automação de contrato"
+                        />
+                      </div>
+                    </DropdownMenuGroup>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -537,6 +585,7 @@ function StageColumn({
               onEditSchedule={onEditSchedule}
               onDismissAttention={onDismissAttention}
               hasScheduledMessage={!!deal.contact_id && scheduledContacts.has(deal.contact_id)}
+              hasContract={contractDealIds?.has(deal.id) ?? false}
               scheduledDue={isScheduledDateToday(deal.scheduled_date)}
               followUpDue={isFollowUpDueToday(stage.stage_type, deal.scheduled_date)}
             />
@@ -588,6 +637,7 @@ function DraggableDealCard({
   onEditSchedule,
   onDismissAttention,
   hasScheduledMessage,
+  hasContract = false,
   scheduledDue,
   followUpDue,
 }: {
@@ -598,6 +648,7 @@ function DraggableDealCard({
   onEditSchedule?: (deal: Deal) => void;
   onDismissAttention?: (deal: Deal) => void;
   hasScheduledMessage: boolean;
+  hasContract?: boolean;
   scheduledDue: boolean;
   followUpDue: boolean;
 }) {
@@ -639,6 +690,7 @@ function DraggableDealCard({
             onEditSchedule={onEditSchedule}
             onDismissAttention={onDismissAttention}
             hasScheduledMessage={hasScheduledMessage}
+            hasContract={hasContract}
             scheduledDue={scheduledDue}
             followUpDue={followUpDue}
           />

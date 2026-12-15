@@ -12,6 +12,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
+import { AsaasPlugin, AutentiquePlugin, CONTRACT_PLUGIN_CARDS } from './contract-plugins';
+import { useIsMaster } from '@/hooks/use-is-master';
 
 interface EmbeddedConfig {
   available: boolean;
@@ -297,9 +299,12 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
 }
 
 export function PluginsPanel() {
-  const [open, setOpen] = useState<'whatsapp' | null>(null);
+  const [open, setOpen] = useState<'whatsapp' | 'asaas' | 'autentique' | null>(null);
+  const isMaster = useIsMaster();
 
   if (open === 'whatsapp') return <WhatsAppPlugin onBack={() => setOpen(null)} />;
+  if (open === 'asaas' && isMaster) return <AsaasPlugin onBack={() => setOpen(null)} />;
+  if (open === 'autentique' && isMaster) return <AutentiquePlugin onBack={() => setOpen(null)} />;
 
   return (
     <div>
@@ -321,6 +326,24 @@ export function PluginsPanel() {
             Conecte seu número pelo Cadastro Incorporado da Meta.
           </p>
         </button>
+        {isMaster &&
+          CONTRACT_PLUGIN_CARDS.map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => setOpen(card.id)}
+              className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent/40"
+            >
+              <span className={cn('mb-3 flex h-11 w-11 items-center justify-center rounded-xl', card.tone)}>
+                <card.icon className="h-6 w-6" />
+              </span>
+              <p className="flex items-center gap-2 font-medium">
+                {card.name}
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">SÓ VOCÊ</span>
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">{card.description}</p>
+            </button>
+          ))}
       </div>
     </div>
   );

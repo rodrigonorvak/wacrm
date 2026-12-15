@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, BookOpenText, Building2, ClipboardList, LayoutDashboard, Users } from "lucide-react";
+import { Bell, BookOpenText, Building2, ClipboardList, LayoutDashboard, Users, Workflow } from "lucide-react";
 
 const TABS = [
   { href: "/admin", label: "Resultados", icon: LayoutDashboard },
@@ -10,6 +10,7 @@ const TABS = [
   { href: "/admin/scripts", label: "Scripts", icon: BookOpenText },
   { href: "/admin/notifications", label: "Avisos", icon: Bell },
   { href: "/admin/requests", label: "Pedidos", icon: ClipboardList },
+  { href: "/admin/fluxos", label: "Fluxos mestres", icon: Workflow },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
