@@ -500,6 +500,8 @@ export interface Deal {
   scheduled_date?: string | null;
   /** Optional time of the appointment (HH:MM or HH:MM:SS). */
   scheduled_time?: string | null;
+  /** Sale agreed for later (YYYY-MM-DD). Null = paid or not a sale. */
+  payment_due_date?: string | null;
   last_note?: string | null;
   status?: DealStatus;
   created_at: string;

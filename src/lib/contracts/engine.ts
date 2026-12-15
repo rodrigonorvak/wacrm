@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   configureNotifications,
   createCustomer,
-  createInstallments,
+  createPayment,
   createSubscription,
 } from './asaas';
 import { createDocument, documentStatus, signatureLink } from './autentique';
@@ -16,6 +16,8 @@ import {
   randomPassword,
 } from './crypto';
 import { emailHtml, pushToOwner, sendContractEmail, sendContractWhatsApp } from './notify';
+import { MODEL_COLUMNS, type ContractModel } from './models';
+import { todayIso } from './money';
 import { contractPdf } from './pdf';
 import {
   asaasKey,
@@ -26,10 +28,11 @@ import {
   siteUrl,
   type ContractPluginRow,
 } from './plugin';
+import { asaasPlan, pendingFirstPayment } from './schedule';
 import { contractVariables, renderTemplate } from './template';
 import {
-  addMonths,
   formatBrl,
+  formatDateBr,
   type ClientData,
   type ContractEvent,
   type ContractStatus,
@@ -40,7 +43,7 @@ const FORM_TTL_DAYS = 15;
 const ACCESS_TTL_DAYS = 7;
 
 export const CONTRACT_COLUMNS =
-  'id, account_id, deal_id, contact_id, created_by, status, lead_name, paid_amount, terms, form_token_hash, form_token_enc, form_expires_at, client_data_enc, autentique_document_id, client_sign_link, contractor_sign_link, client_signed_at, contractor_signed_at, asaas_customer_id, asaas_installment_payment_id, asaas_subscription_id, client_user_id, client_account_id, welcome_sent_at, access_token_hash, access_token_enc, access_expires_at, access_used_at, last_error, events, created_at, updated_at';
+  'id, account_id, deal_id, contact_id, created_by, status, lead_name, paid_amount, terms, model_name, contract_body, asaas_charges, form_token_hash, form_token_enc, form_expires_at, client_data_enc, autentique_document_id, client_sign_link, contractor_sign_link, client_signed_at, contractor_signed_at, asaas_customer_id, asaas_installment_payment_id, asaas_subscription_id, client_user_id, client_account_id, welcome_sent_at, access_token_hash, access_token_enc, access_expires_at, access_used_at, last_error, events, created_at, updated_at';
 
 export interface ContractRow {
   id: string;
@@ -52,6 +55,10 @@ export interface ContractRow {
   lead_name: string;
   paid_amount: number | null;
   terms: ContractTerms;
+  model_name: string;
+  /** Text chosen at the sale; later edits to the model don't change it. */
+  contract_body: string;
+  asaas_charges: Record<string, string>;
   form_token_hash: string;
   form_token_enc: string;
   form_expires_at: string;
@@ -120,7 +127,7 @@ async function update(
 
 export async function startContract(
   db: SupabaseClient,
-  input: { accountId: string; userId: string; dealId: string; paidAmount: number | null; terms: ContractTerms },
+  input: { accountId: string; userId: string; dealId: string; paidAmount: number | null; terms: ContractTerms; modelId?: string | null },
 ): Promise<{ contract: ContractRow; formLink: string }> {
   const plugin = await loadPlugin(db, input.accountId);
   const missing = pluginMissing(plugin);
@@ -145,6 +152,18 @@ export async function startContract(
     .limit(1);
   if (open?.length) throw new ContractError('Este lead já tem um contrato em andamento.', 409);
 
+  let model: ContractModel | null = null;
+  if (input.modelId) {
+    const { data } = await db
+      .from('contract_models')
+      .select(MODEL_COLUMNS)
+      .eq('id', input.modelId)
+      .eq('account_id', input.accountId)
+      .maybeSingle();
+    if (!data) throw new ContractError('Modelo de contrato não encontrado.', 404);
+    model = data as ContractModel;
+  }
+
   const token = newFormToken();
   const leadName = (contact?.name || deal.title || 'Cliente').trim();
   const { data: created, error } = await db
@@ -158,14 +177,27 @@ export async function startContract(
       lead_name: leadName,
       paid_amount: input.paidAmount,
       terms: input.terms,
+      model_name: model?.name ?? '',
+      contract_body: model?.body.trim() || pluginTemplate(plugin!),
       form_token_hash: hashToken(token),
       form_token_enc: encryptText(token),
       form_expires_at: new Date(Date.now() + FORM_TTL_DAYS * 86_400_000).toISOString(),
-      events: [event('Contrato iniciado', true, `Mensalidade ${formatBrl(input.terms.monthly_value)} por ${input.terms.months} meses`)],
+      events: [event('Contrato iniciado', true, `Mensalidade ${formatBrl(input.terms.monthly_value)} por ${input.terms.months} meses${model ? ` (modelo ${model.name})` : ''}`)],
     })
     .select(CONTRACT_COLUMNS)
     .single();
   if (error || !created) throw new Error(`contracts insert: ${error?.message}`);
+
+  // The card shows what is still open from the first payment.
+  const pending = pendingFirstPayment(input.terms);
+  if (pending) {
+    const { error: dealError } = await db
+      .from('deals')
+      .update({ payment_due_date: pending })
+      .eq('id', deal.id)
+      .eq('account_id', input.accountId);
+    if (dealError) console.error('[contracts] payment_due_date:', dealError.message);
+  }
 
   let contract = created as ContractRow;
   const link = formUrl(token);
@@ -264,7 +296,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
     paidAmount: contract.paid_amount,
     contractor: { name: plugin.contractor_name, document: plugin.contractor_document },
   });
-  const body = renderTemplate(pluginTemplate(plugin), vars);
+  const body = renderTemplate(contract.contract_body || pluginTemplate(plugin), vars);
   const title = `${plugin.contract_title} - ${client.name}`;
   const pdf = await contractPdf(title, body);
 
@@ -404,33 +436,46 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
       }
     }
 
-    if (terms.intro && !contract.asaas_installment_payment_id) {
-      step = 'Criar parcelas iniciais no Asaas';
-      const installmentId = await createInstallments(env, key, {
-        customer: contract.asaas_customer_id!,
-        billingType: terms.billing_type,
-        count: terms.intro.count,
-        value: terms.intro.value,
-        dueDate: terms.first_due_date,
-        description: `${description} (parcelas iniciais)`,
-        externalReference: reference,
-      });
-      contract = await update(db, contract, { asaas_installment_payment_id: installmentId }, event(step, true, `${terms.intro.count}x ${formatBrl(terms.intro.value)}`));
-    }
-
+    // The subscription comes last, so once it exists all charges are done.
     if (!contract.asaas_subscription_id) {
-      step = 'Criar assinatura mensal no Asaas';
-      const introCount = terms.intro?.count ?? 0;
-      const subscriptionId = await createSubscription(env, key, {
-        customer: contract.asaas_customer_id!,
-        billingType: terms.billing_type,
-        value: terms.monthly_value,
-        nextDueDate: addMonths(terms.first_due_date, introCount),
-        maxPayments: terms.months - introCount,
-        description,
-        externalReference: reference,
-      });
-      contract = await update(db, contract, { asaas_subscription_id: subscriptionId }, event(step, true, `${terms.months - introCount}x ${formatBrl(terms.monthly_value)}`));
+      const plan = asaasPlan(terms, todayIso());
+      for (const single of plan.singles) {
+        if (contract.asaas_charges[single.key]) continue;
+        step = `Criar cobrança no Asaas (${single.label})`;
+        const paymentId = await createPayment(env, key, {
+          customer: contract.asaas_customer_id!,
+          billingType: terms.billing_type,
+          value: single.value,
+          dueDate: single.dueDate,
+          description: `${single.label} Malybo - ${client.name}`,
+          externalReference: `${reference}:${single.key}`,
+        });
+        contract = await update(
+          db,
+          contract,
+          { asaas_charges: { ...contract.asaas_charges, [single.key]: paymentId } },
+          event(step, true, `${formatBrl(single.value)} em ${formatDateBr(single.dueDate)}`),
+        );
+      }
+      if (plan.subscription) {
+        step = 'Criar mensalidade no Asaas';
+        const { value, nextDueDate, maxPayments } = plan.subscription;
+        const subscriptionId = await createSubscription(env, key, {
+          customer: contract.asaas_customer_id!,
+          billingType: terms.billing_type,
+          value,
+          nextDueDate,
+          maxPayments,
+          description,
+          externalReference: reference,
+        });
+        contract = await update(
+          db,
+          contract,
+          { asaas_subscription_id: subscriptionId },
+          event(step, true, `${maxPayments}x ${formatBrl(value)} a partir de ${formatDateBr(nextDueDate)}`),
+        );
+      }
     }
 
     if (!contract.client_user_id) {
@@ -592,6 +637,7 @@ export function publicContract(contract: ContractRow) {
     deal_id: contract.deal_id,
     status: contract.status,
     lead_name: contract.lead_name,
+    model_name: contract.model_name,
     paid_amount: contract.paid_amount,
     terms: contract.terms,
     form_link: formLink,

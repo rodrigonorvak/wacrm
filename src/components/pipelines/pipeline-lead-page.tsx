@@ -2,6 +2,7 @@
 
 import { ContractTermsDialog, type ContractTermsTarget } from "@/components/contracts/contract-terms-dialog";
 import { LeadContractPanel } from "@/components/contracts/lead-contract-panel";
+import { PaymentAgreement, PaymentDueBadge } from "@/components/pipelines/payment-agreement";
 import { useIsMaster } from "@/hooks/use-is-master";
 import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { getCachedDeal } from "@/lib/pipelines/board-cache";
@@ -205,6 +206,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
   const [contractRefresh, setContractRefresh] = useState(0);
   const [paidAmount, setPaidAmount] = useState("");
+  const [paidDueDate, setPaidDueDate] = useState<string | null>(null);
   const [savingStage, setSavingStage] = useState(false);
   const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
   const [reminderAt, setReminderAt] = useState("");
@@ -468,7 +470,11 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       isPaidStageName(stage.name) || stage.stage_type === "purchase";
     const amount = Number(paidAmount);
     if (requiresAmount && !(amount > 0)) {
-      toast.error("Informe o valor pago para mover o lead para esta etapa");
+      toast.error("Informe o valor da venda para mover o lead para esta etapa");
+      return;
+    }
+    if (requiresAmount && paidDueDate === "") {
+      toast.error("Informe a data combinada");
       return;
     }
     if (stage.stage_type === "schedule" && stage.id !== deal.stage_id) {
@@ -483,7 +489,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         stage_id: stage.id,
-        ...(requiresAmount ? { value: amount, currency: "BRL" } : {}),
+        ...(requiresAmount ? { value: amount, currency: "BRL", payment_due_date: paidDueDate } : {}),
       }),
     });
     setSavingStage(false);
@@ -492,14 +498,29 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       return;
     }
     setDeal((current) => current
-      ? { ...current, stage_id: stage.id, stage, ...(requiresAmount ? { value: amount } : {}) }
+      ? { ...current, stage_id: stage.id, stage, payment_due_date: requiresAmount ? paidDueDate : null, ...(requiresAmount ? { value: amount } : {}) }
       : current,
     );
     setStageDialogOpen(false);
     toast.success("Etapa atualizada");
     if (isMaster && stage.contract_automation && stage.id !== deal.stage_id) {
-      setContractTarget({ dealId: deal.id, dealTitle: deal.title, paidAmount: requiresAmount ? amount : null });
+      setContractTarget({ dealId: deal.id, dealTitle: deal.title, paidAmount: requiresAmount ? amount : null, paymentDueDate: requiresAmount ? paidDueDate : null });
     }
+  }
+
+  async function markAsPaid() {
+    if (!deal) return;
+    const response = await fetch(`/api/deals/${deal.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payment_due_date: null }),
+    });
+    if (!response.ok) {
+      toast.error("Não foi possível marcar como pago");
+      return;
+    }
+    setDeal((current) => (current ? { ...current, payment_due_date: null } : current));
+    toast.success("Marcado como pago");
   }
 
   async function saveScheduledStageMove(
@@ -935,6 +956,14 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
               {formatScheduledDate(deal.scheduled_date, "pt-BR", deal.scheduled_time)}
             </p>
           )}
+          {deal.payment_due_date && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <PaymentDueBadge dueDate={deal.payment_due_date} className="px-3 py-1 text-sm" />
+              <Button type="button" size="sm" variant="outline" onClick={() => void markAsPaid()}>
+                Marcar como pago
+              </Button>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => setDealFormOpen(true)}>
@@ -1302,7 +1331,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
             </div>
             {(isPaidStageName(selectedStage?.name) || selectedStage?.stage_type === "purchase") && (
               <div className="grid gap-2">
-                <Label htmlFor="lead-paid-amount">Valor pago (R$)</Label>
+                <Label htmlFor="lead-paid-amount">Valor da venda (R$)</Label>
                 <Input
                   id="lead-paid-amount"
                   type="number"
@@ -1311,6 +1340,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                   value={paidAmount}
                   onChange={(event) => setPaidAmount(event.target.value)}
                 />
+                <PaymentAgreement dueDate={paidDueDate} onChange={setPaidDueDate} />
               </div>
             )}
           </div>
@@ -1417,7 +1447,17 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       <ContractTermsDialog
         target={contractTarget}
         onClose={() => setContractTarget(null)}
-        onStarted={() => setContractRefresh((value) => value + 1)}
+        onStarted={() => {
+          setContractRefresh((value) => value + 1);
+          void supabase
+            .from("deals")
+            .select("payment_due_date")
+            .eq("id", deal.id)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data) setDeal((current) => (current ? { ...current, payment_due_date: data.payment_due_date } : current));
+            });
+        }}
       />
 
       <DealForm
@@ -1452,6 +1492,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         onChangeStage={() => {
           setSelectedStageId(deal.stage_id);
           setPaidAmount(String(deal.value ?? ""));
+          setPaidDueDate(deal.payment_due_date ?? null);
           setStageDialogOpen(true);
         }}
         onEditInformation={() => {

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ForbiddenError, getCurrentAccount, type AccountContext } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
-import { decryptText } from './crypto';
+import { decryptJson, decryptText, encryptJson } from './crypto';
 import type { AsaasEnv } from './asaas';
 import { DEFAULT_CONTRACT_TEMPLATE } from './template';
 
@@ -17,6 +17,7 @@ export interface ContractPluginRow {
   contractor_email: string;
   contractor_phone: string;
   contractor_document: string;
+  contractor_enc: string | null;
   email_sender_id: string | null;
   contract_title: string;
   contract_template: string;
@@ -24,7 +25,7 @@ export interface ContractPluginRow {
 }
 
 export const PLUGIN_COLUMNS =
-  'account_id, owner_user_id, asaas_env, asaas_key_enc, autentique_key_enc, autentique_webhook_secret_enc, autentique_sandbox, contractor_name, contractor_email, contractor_phone, contractor_document, email_sender_id, contract_title, contract_template, app_download_url';
+  'account_id, owner_user_id, asaas_env, asaas_key_enc, autentique_key_enc, autentique_webhook_secret_enc, autentique_sandbox, contractor_name, contractor_email, contractor_phone, contractor_document, contractor_enc, email_sender_id, contract_title, contract_template, app_download_url';
 
 export async function isMasterUser(userId: string): Promise<boolean> {
   const { data } = await supabaseAdmin()
@@ -45,7 +46,36 @@ export async function requireMaster(): Promise<AccountContext> {
 export async function loadPlugin(db: SupabaseClient, accountId: string): Promise<ContractPluginRow | null> {
   const { data, error } = await db.from('contract_plugins').select(PLUGIN_COLUMNS).eq('account_id', accountId).maybeSingle();
   if (error) throw new Error(`contract_plugins: ${error.message}`);
-  return (data as ContractPluginRow | null) ?? null;
+  const plugin = (data as ContractPluginRow | null) ?? null;
+  if (!plugin) return null;
+  if (plugin.contractor_enc) return { ...plugin, ...decryptJson<ContractorData>(plugin.contractor_enc) };
+  // Saved before encryption existed: lock it now.
+  if (plugin.contractor_name || plugin.contractor_email || plugin.contractor_phone || plugin.contractor_document) {
+    const { error: lockError } = await db
+      .from('contract_plugins')
+      .update(lockedContractor(plugin))
+      .eq('account_id', accountId)
+      .is('contractor_enc', null);
+    if (lockError) console.error('[contracts] could not encrypt contractor data:', lockError.message);
+  }
+  return plugin;
+}
+
+export type ContractorData = Pick<
+  ContractPluginRow,
+  'contractor_name' | 'contractor_email' | 'contractor_phone' | 'contractor_document'
+>;
+
+/** Columns to save: everything encrypted, the plain ones emptied. */
+export function lockedContractor(data: ContractorData): ContractorData & { contractor_enc: string } {
+  const { contractor_name, contractor_email, contractor_phone, contractor_document } = data;
+  return {
+    contractor_enc: encryptJson({ contractor_name, contractor_email, contractor_phone, contractor_document }),
+    contractor_name: '',
+    contractor_email: '',
+    contractor_phone: '',
+    contractor_document: '',
+  };
 }
 
 export function pluginTemplate(plugin: ContractPluginRow): string {

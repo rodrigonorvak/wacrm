@@ -5,6 +5,7 @@ import { BellOff, CalendarClock, CalendarDays, Clock, ExternalLink, MessageCircl
 import { useLocale, useTranslations } from "next-intl";
 import { formatScheduledDate } from "@/lib/schedule-date";
 import { attentionCaption } from "@/lib/automations/lead-silence";
+import { PaymentDueBadge } from "@/components/pipelines/payment-agreement";
 import { visibleLeadSource } from "@/lib/integrations/source-display";
 import { AdSourceBadge } from "@/components/inbox/ad-source-badge";
 import {
@@ -168,6 +169,7 @@ export function DealCard({
           </span>
         )}
       </div>
+      {deal.payment_due_date && <PaymentDueBadge dueDate={deal.payment_due_date} className="mt-1 mr-1.5" />}
       {source && (
         <span className="mt-1 inline-flex max-w-full items-center rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary">
           <span className="truncate">{source}</span>

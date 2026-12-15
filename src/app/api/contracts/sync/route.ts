@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { syncContract } from '@/lib/contracts/engine';
+import { loadPlugin } from '@/lib/contracts/plugin';
 
 export const maxDuration = 60;
 
 /** pg_cron every 10 min: safety net when the webhook is missing. Idempotent. */
 export async function GET() {
   const db = supabaseAdmin();
+  // Contractor data saved before encryption existed gets locked here.
+  const { data: unlocked } = await db.from('contract_plugins').select('account_id').is('contractor_enc', null).limit(20);
+  for (const row of unlocked ?? []) {
+    await loadPlugin(db, row.account_id).catch((error) =>
+      console.error('[contracts/sync] plugin:', error instanceof Error ? error.message : error),
+    );
+  }
   // A run cut short would stay "in progress" forever: hand it back to the
   // master for a manual retry (never automatic, to avoid duplicate charges).
   const { error: staleError } = await db

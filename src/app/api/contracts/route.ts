@@ -38,13 +38,16 @@ export async function POST(request: Request) {
     if (!dealId) return NextResponse.json({ error: 'deal_id obrigatório' }, { status: 400 });
     const parsed = parseTerms(body.terms);
     if (!parsed.terms) return NextResponse.json({ error: parsed.error }, { status: 400 });
-    const paid = typeof body.paid_amount === 'number' && Number.isFinite(body.paid_amount) ? body.paid_amount : null;
+    const paid =
+      parsed.terms.first_payment?.amount ??
+      (typeof body.paid_amount === 'number' && Number.isFinite(body.paid_amount) ? body.paid_amount : null);
     const { contract, formLink } = await startContract(supabaseAdmin(), {
       accountId: ctx.accountId,
       userId: ctx.userId,
       dealId,
       paidAmount: paid,
       terms: parsed.terms,
+      modelId: typeof body.model_id === 'string' && body.model_id ? body.model_id : null,
     });
     return NextResponse.json({ contract: publicContract(contract), form_link: formLink });
   } catch (error) {

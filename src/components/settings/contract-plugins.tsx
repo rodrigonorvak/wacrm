@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AppSelect } from '@/components/ui/app-select';
+import { ContractModels } from './contract-models';
 import { SettingsPanelHead } from './settings-panel-head';
 
 export interface ContractPluginState {
@@ -154,7 +155,7 @@ export function AsaasPlugin({ onBack }: { onBack: () => void }) {
         <Section title="O que o CRM configura em cada cliente">
           <ul className="space-y-1.5 text-sm text-muted-foreground">
             <li>• Mensalidade com valor, prazo e dia de vencimento combinados.</li>
-            <li>• Parcelas iniciais diferentes, quando você marcar condições especiais.</li>
+            <li>• Primeiros meses com valor diferente e o primeiro pagamento em 2x ou para depois, quando combinado.</li>
             <li>• Aviso no WhatsApp 5 dias antes de cada vencimento.</li>
             <li>• Sem aviso quando mudar valor ou dados da cobrança.</li>
           </ul>
@@ -229,8 +230,8 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
         >
           <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
             <li>No painel da Autentique, vá em Configurações › Webhooks e crie um novo.</li>
-            <li>Cole este endereço e marque os eventos de documento e assinatura.</li>
-            <li>Copie o segredo que a Autentique mostrar e cole abaixo.</li>
+            <li>Cole este endereço e marque só o evento document.finished.</li>
+            <li>Se a Autentique mostrar um segredo, cole abaixo. Se não, deixe em branco.</li>
           </ol>
           <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
             <code className="min-w-0 flex-1 truncate text-xs">{state.webhook_url}</code>
@@ -241,7 +242,7 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
           <SecretField label="Segredo do webhook" saved={state.autentique_webhook_secret_saved} value={secret} onChange={setSecret} placeholder="Cole o segredo do webhook" />
         </Section>
 
-        <Section title="Você, como contratado" description="Entra automaticamente no contrato e recebe o seu link de assinatura.">
+        <Section title="Você, como contratado" description="Entra automaticamente no contrato e recebe o seu link de assinatura. Fica criptografado no banco.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Nome ou razão social</Label>
@@ -286,7 +287,14 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
           </div>
         </Section>
 
-        <Section title="Modelo do contrato" description="Cole o seu contrato e use as variáveis abaixo onde entram os dados. Linhas começando com # viram títulos.">
+        <Section
+          title="Modelos de negociação"
+          description="Você escolhe um deles ao mover o lead para a venda. Todos usam o texto do contrato abaixo, a não ser que o modelo tenha um texto próprio."
+        >
+          <ContractModels mainText={value('contract_template')} />
+        </Section>
+
+        <Section title="Texto do contrato" description="Cole o seu contrato e use as variáveis abaixo onde entram os dados. Linhas começando com # viram títulos.">
           <div className="space-y-1.5">
             <Label>Título do documento</Label>
             <Input value={value('contract_title')} onChange={(event) => set('contract_title', event.target.value)} />

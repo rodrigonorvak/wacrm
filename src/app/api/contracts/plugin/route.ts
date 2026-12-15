@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { asaasPing, type AsaasEnv } from '@/lib/contracts/asaas';
 import { autentiquePing } from '@/lib/contracts/autentique';
 import { encryptText } from '@/lib/contracts/crypto';
-import { asaasKey, autentiqueKey, loadPlugin, pluginMissing, requireMaster, siteUrl } from '@/lib/contracts/plugin';
+import { asaasKey, autentiqueKey, loadPlugin, lockedContractor, pluginMissing, requireMaster, siteUrl, type ContractorData } from '@/lib/contracts/plugin';
 import { DEFAULT_CONTRACT_TEMPLATE, TEMPLATE_VARIABLES } from '@/lib/contracts/template';
 
 function text(value: unknown, max = 300): string | undefined {
@@ -78,17 +78,35 @@ export async function PUT(request: Request) {
     if (secret) update.autentique_webhook_secret_enc = encryptText(secret);
     if (typeof body.autentique_sandbox === 'boolean') update.autentique_sandbox = body.autentique_sandbox;
 
-    for (const field of ['contractor_name', 'contractor_email', 'contractor_phone', 'contractor_document', 'contract_title', 'app_download_url'] as const) {
+    for (const field of ['contract_title', 'app_download_url'] as const) {
       const value = text(body[field]);
-      if (value !== undefined) update[field] = field === 'contractor_email' ? value.toLowerCase() : value;
+      if (value !== undefined) update[field] = value;
+    }
+    const contractor: Partial<ContractorData> = {};
+    for (const field of ['contractor_name', 'contractor_email', 'contractor_phone', 'contractor_document'] as const) {
+      const value = text(body[field]);
+      if (value !== undefined) contractor[field] = field === 'contractor_email' ? value.toLowerCase() : value;
     }
     const template = text(body.contract_template, 40_000);
     if (template !== undefined) update.contract_template = template === DEFAULT_CONTRACT_TEMPLATE ? '' : template;
     if (body.email_sender_id === null || typeof body.email_sender_id === 'string') {
       update.email_sender_id = body.email_sender_id || null;
     }
-    if (typeof update.contractor_email === 'string' && update.contractor_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(update.contractor_email)) {
+    if (contractor.contractor_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contractor.contractor_email)) {
       return NextResponse.json({ error: 'Seu e-mail de contratado é inválido.' }, { status: 400 });
+    }
+    if (Object.keys(contractor).length) {
+      const saved = await loadPlugin(db, ctx.accountId);
+      Object.assign(
+        update,
+        lockedContractor({
+          contractor_name: saved?.contractor_name ?? '',
+          contractor_email: saved?.contractor_email ?? '',
+          contractor_phone: saved?.contractor_phone ?? '',
+          contractor_document: saved?.contractor_document ?? '',
+          ...contractor,
+        }),
+      );
     }
 
     const { error } = await db.from('contract_plugins').upsert(update, { onConflict: 'account_id' });

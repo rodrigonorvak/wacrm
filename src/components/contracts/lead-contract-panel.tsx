@@ -11,6 +11,7 @@ interface LeadContract {
   id: string;
   status: ContractStatus;
   paid_amount: number | null;
+  model_name: string;
   terms: { monthly_value: number; months: number };
   form_link: string | null;
   client_sign_link: string | null;
@@ -80,6 +81,7 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">Contrato</p>
           <p className="text-xs text-muted-foreground">
+            {contract.model_name && `${contract.model_name}: `}
             {formatBrl(contract.terms.monthly_value)}/mês · {contract.terms.months} meses
           </p>
         </div>

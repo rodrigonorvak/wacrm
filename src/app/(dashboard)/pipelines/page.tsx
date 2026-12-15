@@ -81,6 +81,8 @@ import { useTranslations } from 'next-intl';
 import { isFollowUpDueToday, isScheduledDateToday } from '@/lib/pipelines/follow-up';
 import { isPaidStageName } from '@/lib/pipelines/paid-stage';
 import { ContractTermsDialog, type ContractTermsTarget } from '@/components/contracts/contract-terms-dialog';
+import { PaymentAgreement } from '@/components/pipelines/payment-agreement';
+import { parseMoney } from '@/lib/contracts/money';
 import { useIsMaster } from '@/hooks/use-is-master';
 import type { PipelineStageType } from '@/lib/pipelines/stage-type';
 import {
@@ -162,15 +164,8 @@ function mappingTarget(fieldName: string): {
 }
 
 function parseBrlAmount(raw: string): number | null {
-  const normalized = raw
-    .trim()
-    .replace(/^R\$\s*/i, '')
-    .replace(/\s/g, '');
-  const decimal = normalized.includes(',')
-    ? normalized.replace(/\./g, '').replace(',', '.')
-    : normalized;
-  const amount = Number(decimal);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
+  const amount = parseMoney(raw);
+  return amount > 0 ? amount : null;
 }
 
 function isPermissionDenied(
@@ -258,6 +253,7 @@ export default function PipelinesPage() {
     dealTitle: string;
   } | null>(null);
   const [paidAmountInput, setPaidAmountInput] = useState('');
+  const [paidDueDate, setPaidDueDate] = useState<string | null>(null);
   const isMaster = useIsMaster();
   const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
   const [contractDealIds, setContractDealIds] = useState<Set<string>>(new Set());
@@ -711,7 +707,8 @@ export default function PipelinesPage() {
       newStageId: string,
       paidAmount?: number,
       scheduledDate?: string,
-      scheduledTime?: string
+      scheduledTime?: string,
+      paymentDueDate?: string | null
     ) => {
       const nextStage = stages.find((stage) => stage.id === newStageId);
       setDeals((prev) =>
@@ -722,7 +719,7 @@ export default function PipelinesPage() {
                 stage_id: newStageId,
                 stage: nextStage ?? deal.stage,
                 ...(paidAmount !== undefined
-                  ? { value: paidAmount, currency: 'BRL' }
+                  ? { value: paidAmount, currency: 'BRL', payment_due_date: paymentDueDate ?? null }
                   : {}),
                 ...(scheduledDate !== undefined
                   ? { scheduled_date: scheduledDate, scheduled_time: scheduledTime ?? null }
@@ -737,7 +734,7 @@ export default function PipelinesPage() {
         body: JSON.stringify({
           stage_id: newStageId,
           ...(paidAmount !== undefined
-            ? { value: paidAmount, currency: 'BRL' }
+            ? { value: paidAmount, currency: 'BRL', payment_due_date: paymentDueDate ?? null }
             : {}),
           ...(scheduledDate !== undefined
             ? { scheduled_date: scheduledDate, scheduled_time: scheduledTime ?? null }
@@ -766,6 +763,7 @@ export default function PipelinesPage() {
       if (isPaidStageName(nextStage.name) || nextStage.stage_type === 'purchase') {
         setPaidMove({ dealId, stageId: newStageId, dealTitle: deal.title });
         setPaidAmountInput('');
+        setPaidDueDate(null);
         return;
       }
       if (
@@ -788,15 +786,22 @@ export default function PipelinesPage() {
       toast.error(t('paidStageAmountInvalid'));
       return;
     }
+    if (paidDueDate === '') {
+      toast.error('Informe a data combinada');
+      return;
+    }
     const moved = await saveDealStage(
       paidMove.dealId,
       paidMove.stageId,
-      amount
+      amount,
+      undefined,
+      undefined,
+      paidDueDate
     );
     if (moved) {
       const stage = stages.find((item) => item.id === paidMove.stageId);
       if (isMaster && stage?.contract_automation) {
-        setContractTarget({ dealId: paidMove.dealId, dealTitle: paidMove.dealTitle, paidAmount: amount });
+        setContractTarget({ dealId: paidMove.dealId, dealTitle: paidMove.dealTitle, paidAmount: amount, paymentDueDate: paidDueDate });
       }
       setPaidMove(null);
     }
@@ -1491,6 +1496,7 @@ export default function PipelinesPage() {
               }}
             />
           </div>
+          <PaymentAgreement dueDate={paidDueDate} onChange={setPaidDueDate} />
           <DialogFooter>
             <Button
               type="button"
@@ -1719,7 +1725,10 @@ export default function PipelinesPage() {
       <ContractTermsDialog
         target={contractTarget}
         onClose={() => setContractTarget(null)}
-        onStarted={(dealId) => setContractDealIds((prev) => new Set(prev).add(dealId))}
+        onStarted={(dealId) => {
+          setContractDealIds((prev) => new Set(prev).add(dealId));
+          refreshDeals();
+        }}
       />
 
       {/* Phone: floating "new lead" button above the tab bar. */}

@@ -1,3 +1,4 @@
+import { describeFirstPayment } from './schedule';
 import {
   describeSpecialConditions,
   formatBrl,
@@ -17,11 +18,12 @@ export const TEMPLATE_VARIABLES: { key: string; label: string }[] = [
   { key: 'contratante_telefone', label: 'WhatsApp do cliente' },
   { key: 'contratado_nome', label: 'Seu nome (contratado)' },
   { key: 'contratado_documento', label: 'Seu CPF/CNPJ (contratado)' },
-  { key: 'valor_pago', label: 'Valor já pago (entrada)' },
+  { key: 'primeiro_pagamento', label: 'Frase do primeiro pagamento: já pago, combinado para uma data ou em 2x' },
+  { key: 'valor_pago', label: 'Valor do primeiro pagamento (com a explicação, se falta pagar)' },
   { key: 'mensalidade', label: 'Valor da mensalidade' },
   { key: 'prazo_meses', label: 'Prazo em meses' },
   { key: 'dia_vencimento', label: 'Dia do vencimento' },
-  { key: 'primeiro_vencimento', label: 'Data do primeiro vencimento' },
+  { key: 'primeiro_vencimento', label: 'Data do próximo vencimento' },
   { key: 'forma_pagamento', label: 'Forma de pagamento' },
   { key: 'condicoes_especiais', label: 'Texto das condições especiais de início' },
   { key: 'observacoes', label: 'Observações digitadas ao mover para Pago' },
@@ -38,7 +40,8 @@ CONTRATADO: {{contratado_nome}}, inscrito sob o nº {{contratado_documento}}.
 O CONTRATADO prestará ao CONTRATANTE serviços de marketing digital, incluindo gestão de anúncios, atendimento e acompanhamento de vendas, conforme combinado entre as partes.
 
 # 2. VALOR E PAGAMENTO
-Pela prestação dos serviços, o CONTRATANTE pagará mensalidades de {{mensalidade}}, com vencimento todo dia {{dia_vencimento}}, sendo o primeiro em {{primeiro_vencimento}}, por {{forma_pagamento}}. Valor já pago na contratação: {{valor_pago}}.
+Pela prestação dos serviços, o CONTRATANTE pagará mensalidades de {{mensalidade}}, com vencimento todo dia {{dia_vencimento}}, a partir de {{primeiro_vencimento}}, por {{forma_pagamento}}.
+{{primeiro_pagamento}}
 {{condicoes_especiais}}
 
 # 3. PRAZO
@@ -76,6 +79,8 @@ export function contractVariables(input: {
   ]
     .filter(Boolean)
     .join(', ');
+  const first = terms.first_payment ?? null;
+  const firstText = describeFirstPayment(terms);
   const today = (input.today ?? new Date()).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   return {
     contratante_nome: client.name,
@@ -90,7 +95,12 @@ export function contractVariables(input: {
     contratante_telefone: client.phone,
     contratado_nome: input.contractor.name,
     contratado_documento: input.contractor.document ? formatDocument(input.contractor.document.replace(/\D/g, '')) : '',
-    valor_pago: input.paidAmount != null ? formatBrl(input.paidAmount) : formatBrl(0),
+    primeiro_pagamento:
+      firstText || (input.paidAmount != null ? `Valor já pago na contratação: ${formatBrl(input.paidAmount)}.` : ''),
+    valor_pago:
+      first && (first.due_date || first.second)
+        ? `${formatBrl(first.amount)} (${firstText.replace(/\.$/, '')})`
+        : formatBrl(input.paidAmount ?? 0),
     mensalidade: formatBrl(terms.monthly_value),
     prazo_meses: String(terms.months),
     dia_vencimento: String(Number(terms.first_due_date.slice(8, 10))),

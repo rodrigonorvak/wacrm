@@ -17,6 +17,7 @@ const EDITABLE_FIELDS = [
   'expected_close_date',
   'scheduled_date',
   'scheduled_time',
+  'payment_due_date',
 ] as const;
 
 function isValidDate(value: unknown): value is string {
@@ -91,6 +92,9 @@ export async function PATCH(
   if (update.scheduled_time != null && !resultingScheduledDate) {
     return NextResponse.json({ error: 'Scheduled time requires a scheduled date' }, { status: 400 });
   }
+  if ('payment_due_date' in update && update.payment_due_date !== null && !isValidDate(update.payment_due_date)) {
+    return NextResponse.json({ error: 'Payment date must be a valid YYYY-MM-DD date' }, { status: 400 });
+  }
   if (update.scheduled_date === null) update.scheduled_time = null;
 
   if ('contact_id' in update && update.contact_id !== null) {
@@ -123,7 +127,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Pipeline stage not found' }, { status: 400 });
     }
     const resultingValue = 'value' in update ? Number(update.value) : Number(deal.value ?? 0);
-    if ((isPaidStageName(stage.name) || stage.stage_type === 'purchase') && !(resultingValue > 0)) {
+    const isSale = isPaidStageName(stage.name) || stage.stage_type === 'purchase';
+    // "Negociado" only makes sense while the lead is in the sale column.
+    if (!isSale && nextStageId !== deal.stage_id) update.payment_due_date = null;
+    if (isSale && !(resultingValue > 0)) {
       return NextResponse.json({ error: 'Paid amount is required for this stage' }, { status: 400 });
     }
     if (stage.stage_type === 'schedule' && nextStageId !== deal.stage_id) {

@@ -87,21 +87,13 @@ export async function configureNotifications(env: AsaasEnv, apiKey: string, cust
   }
 }
 
-export async function createInstallments(
+export async function createPayment(
   env: AsaasEnv,
   apiKey: string,
-  input: { customer: string; billingType: BillingType; count: number; value: number; dueDate: string; description: string; externalReference: string },
+  input: { customer: string; billingType: BillingType; value: number; dueDate: string; description: string; externalReference: string },
 ): Promise<string> {
-  const result = await call<{ id: string; installment?: string }>(env, apiKey, 'POST', '/payments', {
-    customer: input.customer,
-    billingType: input.billingType,
-    value: input.value,
-    ...(input.count > 1 ? { installmentCount: input.count, installmentValue: input.value } : {}),
-    dueDate: input.dueDate,
-    description: input.description,
-    externalReference: input.externalReference,
-  });
-  return result.installment ?? result.id;
+  const result = await call<{ id: string }>(env, apiKey, 'POST', '/payments', input);
+  return result.id;
 }
 
 export async function createSubscription(

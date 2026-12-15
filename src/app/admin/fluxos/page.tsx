@@ -30,6 +30,7 @@ interface AdminContract {
   deal_id: string | null;
   status: ContractStatus;
   lead_name: string;
+  model_name: string;
   paid_amount: number | null;
   terms: { monthly_value: number; months: number; first_due_date: string; intro: { count: number; value: number } | null };
   form_link: string | null;
@@ -46,13 +47,13 @@ interface AdminContract {
 }
 
 const FLOW = [
-  { icon: Wallet, title: "Card vai para a coluna Pago", text: "Com a automação de contrato ligada na coluna. Pede o valor pago." },
-  { icon: PenLine, title: "Condições do contrato", text: "Mensalidade, prazo, vencimento, forma de pagamento e condições especiais." },
+  { icon: Wallet, title: "Card vai para a coluna Pago", text: "Com a automação ligada na coluna. Pede o valor e se foi pago agora ou negociado para depois." },
+  { icon: PenLine, title: "Modelo e condições", text: "Você escolhe o modelo fechado e confere a lista de todas as cobranças." },
   { icon: Mail, title: "Link do formulário para o lead", text: "Por e-mail e WhatsApp. Ícone no card e link para copiar no lead." },
   { icon: ClipboardList, title: "Cliente preenche os dados", text: "CPF/CNPJ, nome, endereço. Guardados criptografados, fora do CRM." },
   { icon: FileSignature, title: "Contrato na Autentique", text: "PDF gerado do seu modelo. Links de assinatura para você e o cliente." },
   { icon: CheckCircle2, title: "Os dois assinam", text: "Aviso pelo webhook da Autentique (ou conferência a cada 10 min)." },
-  { icon: Landmark, title: "Cobrança no Asaas", text: "Cliente, parcelas iniciais e mensalidade. Aviso no WhatsApp 5 dias antes." },
+  { icon: Landmark, title: "Cobrança no Asaas", text: "Cliente, o que falta do primeiro pagamento e as mensalidades. Aviso no WhatsApp 5 dias antes." },
   { icon: UserPlus, title: "Conta própria do cliente", text: "Criada e aprovada direto, sem passar por Pedidos." },
   { icon: KeyRound, title: "Boas-vindas", text: "E-mail e WhatsApp com o link para criar a senha e o app Android. Dados apagados." },
 ];
@@ -199,6 +200,7 @@ export default function MasterFlowsPage() {
                       <button type="button" onClick={() => setOpen(expanded ? null : contract.id)} className="min-w-0 flex-1 text-left">
                         <p className="truncate text-sm font-medium text-[#1d2327]">{contract.lead_name}</p>
                         <p className="text-xs text-[#646970]">
+                          {contract.model_name && `${contract.model_name}: `}
                           {formatBrl(contract.terms.monthly_value)}/mês · {contract.terms.months} meses ·{" "}
                           {new Date(contract.created_at).toLocaleDateString("pt-BR")}
                         </p>
