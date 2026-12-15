@@ -3,6 +3,7 @@ import { after, NextResponse } from 'next/server';
 import { findOrCreateContact, resolveAuditUserId } from '@/lib/api/v1/contacts';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { hashLeadIntegrationToken } from '@/lib/integrations/lead-token';
+import { clientIp, limitPublicRequest } from '@/lib/shared-rate-limit';
 import { asObject, getElementorEventId, readElementorField } from '@/lib/integrations/elementor';
 import { getElementorIdempotencyKey } from '@/lib/integrations/elementor-idempotency';
 import { sendMetaEvent } from '@/lib/integrations/meta-events';
@@ -26,7 +27,13 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid webhook token' }, { status: 401 });
   }
 
+  const limited = await limitPublicRequest(db, 'lead-webhook', `${clientIp(request)}|${token}`, 120);
+  if (limited) return limited;
+
   const rawBody = await request.text();
+  if (rawBody.length > 512 * 1024) {
+    return NextResponse.json({ error: 'Payload is too large' }, { status: 413 });
+  }
   let parsedBody: unknown = null;
   const contentType = request.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {

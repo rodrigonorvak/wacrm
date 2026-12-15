@@ -3,14 +3,16 @@ import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { contractByFormToken, ContractError, formPrefill, submitClientForm } from '@/lib/contracts/engine';
 import { loadPlugin } from '@/lib/contracts/plugin';
 import { parseClientData } from '@/lib/contracts/types';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { clientIp, limitPublicRequest } from '@/lib/shared-rate-limit';
 
 export const maxDuration = 60;
 
 /** Public: what the client form needs (no sensitive data). */
-export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const db = supabaseAdmin();
+  const limited = await limitPublicRequest(db, 'contract-view', clientIp(request), 30);
+  if (limited) return limited;
   const contract = await contractByFormToken(db, token);
   if (!contract) return NextResponse.json({ state: 'invalid' }, { status: 404 });
   if (contract.status !== 'awaiting_form') return NextResponse.json({ state: 'done' });
@@ -26,9 +28,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-  const limit = checkRateLimit(`contract-form:${ip}`, { limit: 10, windowMs: 60_000 });
-  if (!limit.success) return NextResponse.json({ error: 'Muitas tentativas. Aguarde um minuto.' }, { status: 429 });
+  const limited = await limitPublicRequest(supabaseAdmin(), 'contract-form', clientIp(request), 10);
+  if (limited) return limited;
   const parsed = parseClientData(await request.json().catch(() => ({})));
   if (!parsed.data) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {

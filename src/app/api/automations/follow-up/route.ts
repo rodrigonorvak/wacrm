@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { supabaseAdmin } from '@/lib/flows/admin-client'
 
 /** Create follow-up-due notifications for today's scheduled cards. */
 export async function POST(request: Request) {
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'sweep is required' }, { status: 400 })
   }
 
-  const { data, error } = await account.supabase.rpc(
+  const { data, error } = await supabaseAdmin().rpc(
     'dispatch_follow_up_due_notifications',
     { p_account_id: account.accountId },
   )

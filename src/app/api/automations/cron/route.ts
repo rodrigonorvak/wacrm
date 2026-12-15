@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/auth/account'
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
     'dispatch_due_deal_reminders',
   )
   if (reminderError) {
-    return NextResponse.json({ error: reminderError.message }, { status: 500 })
+    return serverError(reminderError)
   }
   const reminderCount = Number(remindersProcessed ?? 0)
 
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
     .order('run_at', { ascending: true })
     .limit(50)
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return serverError(error)
   let processed = 0
   for (const row of due ?? []) {
     const { data: claim } = await admin

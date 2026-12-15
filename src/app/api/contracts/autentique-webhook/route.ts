@@ -22,6 +22,7 @@ function documentIdFrom(payload: unknown): string | null {
  */
 export async function POST(request: Request) {
   const raw = await request.text();
+  if (raw.length > 512 * 1024) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let payload: unknown;
   try {
     payload = JSON.parse(raw);

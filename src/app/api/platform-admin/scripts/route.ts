@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
-import { toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse, serverError } from '@/lib/auth/account'
 import { ensureDefaultScripts } from '@/lib/scripts/ensure'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     .order('position')
     .order('title')
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return serverError(error)
   }
   return NextResponse.json({ scripts: data ?? [] })
 }
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     })
     .select('id, account_id, title, html_content, css_content, position, is_active, updated_at')
     .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return serverError(error)
   return NextResponse.json({ script: data })
 }
 
@@ -104,6 +104,6 @@ export async function PATCH(request: Request) {
     .eq('id', body.id)
     .select('id, account_id, title, html_content, css_content, position, is_active, updated_at')
     .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return serverError(error)
   return NextResponse.json({ script: data })
 }

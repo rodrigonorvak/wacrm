@@ -37,7 +37,7 @@ function makeDatabase() {
     return query;
   };
   query.single = async () => ({ data: { id: 'event-1' }, error: null });
-  return { from: () => query };
+  return { from: () => query, rpc: async () => ({ data: 1, error: null }) };
 }
 
 beforeEach(() => {

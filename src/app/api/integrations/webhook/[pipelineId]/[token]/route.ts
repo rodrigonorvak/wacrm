@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { hashLeadIntegrationToken } from '@/lib/integrations/lead-token';
+import { clientIp, limitPublicRequest } from '@/lib/shared-rate-limit';
 import { getUniversalWebhookEventId } from '@/lib/integrations/universal-webhook';
 import { processUniversalLeadEvent } from '@/lib/integrations/process-universal-lead';
 
@@ -82,6 +83,9 @@ export async function POST(
       { status: 401 }
     );
   }
+
+  const limited = await limitPublicRequest(supabaseAdmin(), 'lead-webhook', `${clientIp(request)}|${token}`, 120);
+  if (limited) return limited;
 
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (declaredLength > MAX_BODY_BYTES) {

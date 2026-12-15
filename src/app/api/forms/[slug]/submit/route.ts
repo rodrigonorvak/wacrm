@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/flows/admin-client";
 import type { FormAnswers } from "@/lib/forms/answers";
 import { cleanTracking, submitFormResponse } from "@/lib/forms/submit";
 import type { FormRow } from "@/lib/forms/types";
+import { clientIp, limitPublicRequest } from "@/lib/shared-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,8 @@ const MAX_BODY_BYTES = 128 * 1024;
 /** Public endpoint the form page posts to: saves the answers and creates the lead. */
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const limited = await limitPublicRequest(supabaseAdmin(), "form-submit", clientIp(request), 20);
+  if (limited) return limited;
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) {
     return NextResponse.json({ error: "Resposta grande demais." }, { status: 413 });

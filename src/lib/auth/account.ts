@@ -66,6 +66,11 @@ export class ForbiddenError extends Error {
  * never leak `err.message` for non-classified errors to keep
  * server internals out of the wire.
  */
+export function serverError(err: unknown): NextResponse {
+  console.error("[api] request failed:", err);
+  return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+}
+
 export function toErrorResponse(err: unknown): NextResponse {
   if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
