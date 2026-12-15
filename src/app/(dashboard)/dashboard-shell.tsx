@@ -15,6 +15,7 @@ import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { NotificationRise } from "@/components/layout/notification-rise";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { HoverWarm } from "@/components/layout/hover-warm";
+import { PushSetup } from "@/components/layout/push-setup";
 import "@/lib/warm-fetch";
 import {
   FeatureAccessProvider,
@@ -76,6 +77,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           signed in. Headless — renders nothing. */}
       {!supportSession && <PresenceHeartbeat />}
       <HoverWarm />
+      {!supportSession && <PushSetup />}
       <NotificationRise />
       <Sidebar
         open={sidebarOpen}
