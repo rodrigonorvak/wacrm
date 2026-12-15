@@ -161,6 +161,7 @@
   },
   "Sidebar": {
     "campaignsCalendar": "Calendar",
+    "campaignsAds": "Meta Ads",
     "campaignsEmail": "Email",
     "campaignsSms": "SMS",
     "campaignsWhatsapp": "WhatsApp",

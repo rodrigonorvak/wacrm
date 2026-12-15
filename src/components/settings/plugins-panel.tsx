@@ -5,7 +5,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, CheckCircle2, CreditCard, ExternalLink, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, CheckCircle2, CreditCard, ExternalLink, Loader2, Megaphone } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -13,6 +14,8 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
 import { AsaasPlugin, AutentiquePlugin, CONTRACT_PLUGIN_CARDS } from './contract-plugins';
+import { MetaAdsConnection, useMetaAds } from '@/components/ads/meta-ads-connection';
+import { loadFacebookSdk } from '@/lib/facebook-sdk';
 import { useIsMaster } from '@/hooks/use-is-master';
 
 interface EmbeddedConfig {
@@ -27,22 +30,6 @@ interface ConnectionStatus {
   phone?: string | null;
 }
 
-interface FbLoginResponse {
-  authResponse?: { code?: string } | null;
-}
-
-interface FbSdk {
-  init: (opts: Record<string, unknown>) => void;
-  login: (cb: (res: FbLoginResponse) => void, opts: Record<string, unknown>) => void;
-}
-
-declare global {
-  interface Window {
-    FB?: FbSdk;
-    fbAsyncInit?: () => void;
-  }
-}
-
 /** Meta Business Suite — formas de pagamento (mesma etapa do popup de conexão). */
 const META_PAYMENT_METHODS_URL =
   'https://business.facebook.com/billing_hub/payment_methods';
@@ -55,25 +42,33 @@ function WhatsAppGlyph({ className }: { className?: string }) {
   );
 }
 
-function loadFacebookSdk(appId: string, version: string): Promise<FbSdk> {
-  return new Promise((resolve, reject) => {
-    const init = () => {
-      window.FB!.init({ appId, autoLogAppEvents: true, xfbml: true, version });
-      resolve(window.FB!);
-    };
-    if (window.FB) {
-      init();
-      return;
-    }
-    window.fbAsyncInit = init;
-    const script = document.createElement('script');
-    script.src = 'https://connect.facebook.net/en_US/sdk.js';
-    script.async = true;
-    script.defer = true;
-    script.crossOrigin = 'anonymous';
-    script.onerror = () => reject(new Error('Não foi possível carregar o SDK do Facebook.'));
-    document.body.appendChild(script);
-  });
+function MetaAdsPlugin({ onBack }: { onBack: () => void }) {
+  const { state, error, reload } = useMetaAds();
+  return (
+    <div>
+      <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={onBack}>
+        <ArrowLeft className="mr-1 h-4 w-4" /> Plugins
+      </Button>
+      <SettingsPanelHead
+        title="Meta Ads"
+        description="Conecte sua conta de anúncios para ver os números das campanhas no CRM."
+      />
+      {error ? (
+        <p className="text-sm text-muted-foreground">{error}</p>
+      ) : !state ? (
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      ) : (
+        <>
+          <MetaAdsConnection state={state} onChanged={reload} />
+          {state.connection?.ad_account_id && (
+            <Link href="/broadcasts/ads" className={cn(buttonVariants(), 'mt-4 w-fit')}>
+              Ver campanhas
+            </Link>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
@@ -304,10 +299,11 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
 }
 
 export function PluginsPanel() {
-  const [open, setOpen] = useState<'whatsapp' | 'asaas' | 'autentique' | null>(null);
+  const [open, setOpen] = useState<'whatsapp' | 'meta-ads' | 'asaas' | 'autentique' | null>(null);
   const isMaster = useIsMaster();
 
   if (open === 'whatsapp') return <WhatsAppPlugin onBack={() => setOpen(null)} />;
+  if (open === 'meta-ads') return <MetaAdsPlugin onBack={() => setOpen(null)} />;
   if (open === 'asaas' && isMaster) return <AsaasPlugin onBack={() => setOpen(null)} />;
   if (open === 'autentique' && isMaster) return <AutentiquePlugin onBack={() => setOpen(null)} />;
 
@@ -329,6 +325,19 @@ export function PluginsPanel() {
           <p className="font-medium">WhatsApp</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Conecte seu número pelo Cadastro Incorporado da Meta.
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen('meta-ads')}
+          className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent/40"
+        >
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
+            <Megaphone className="h-6 w-6" />
+          </span>
+          <p className="font-medium">Meta Ads</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Veja investimento, leads e conversas das suas campanhas.
           </p>
         </button>
         {isMaster &&

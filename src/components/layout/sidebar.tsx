@@ -172,6 +172,7 @@ export function Sidebar({
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const onCampaignsRoute = pathname.startsWith("/broadcasts");
   const emailActive = pathname.startsWith("/broadcasts/email");
+  const adsActive = pathname.startsWith("/broadcasts/ads");
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -381,6 +382,7 @@ export function Sidebar({
 
               if (item.href === "/broadcasts" && !isNavLocked) {
                 const subItems = [
+                  { key: "ads", label: t("campaignsAds"), href: "/broadcasts/ads" },
                   { key: "email", label: t("campaignsEmail"), href: "/broadcasts/email" },
                   { key: "sms", label: t("campaignsSms"), href: null },
                   { key: "whatsapp", label: t("campaignsWhatsapp"), href: "/broadcasts" },
@@ -418,7 +420,8 @@ export function Sidebar({
                                 className={cn(
                                   "flex items-center gap-3 py-2 pl-10 pr-3 text-sm transition-none",
                                   (sub.key === "email" && emailActive) ||
-                                    (sub.key === "whatsapp" && onCampaignsRoute && !emailActive)
+                                    (sub.key === "ads" && adsActive) ||
+                                    (sub.key === "whatsapp" && onCampaignsRoute && !emailActive && !adsActive)
                                     ? "font-semibold text-white"
                                     : "text-white/65 hover:bg-white/10 hover:text-white",
                                 )}

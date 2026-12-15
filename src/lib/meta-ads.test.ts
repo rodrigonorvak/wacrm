@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/flows/admin-client', () => ({ supabaseAdmin: vi.fn() }))
+
+import { fillDays, listAdAccounts, loadAdsReport, parseRange, toMetrics } from './meta-ads'
+
+const client = { base: 'https://graph.test/v25.0', token: 'tok', proof: 'proof' }
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('meta ads', () => {
+  it('does not count the same result twice', () => {
+    const metrics = toMetrics({
+      spend: '100.50',
+      actions: [
+        { action_type: 'lead', value: '4' },
+        { action_type: 'onsite_conversion.lead_grouped', value: '4' },
+        { action_type: 'purchase', value: '2' },
+        { action_type: 'omni_purchase', value: '2' },
+        { action_type: 'onsite_conversion.messaging_conversation_started_7d', value: '7' },
+      ],
+      action_values: [{ action_type: 'omni_purchase', value: '300' }],
+    })
+    expect(metrics).toMatchObject({ spend: 100.5, leads: 4, purchases: 2, conversations: 7, purchaseValue: 300 })
+  })
+
+  it('is all zero when nothing ran', () => {
+    expect(Object.values(toMetrics(undefined)).every((value) => value === 0)).toBe(true)
+  })
+
+  it('keeps the days without spend', () => {
+    expect(fillDays('2026-02-27', '2026-03-01', [{ date_start: '2026-02-28', spend: '9' }])).toEqual([
+      { day: '2026-02-27', spend: 0 },
+      { day: '2026-02-28', spend: 9 },
+      { day: '2026-03-01', spend: 0 },
+    ])
+  })
+
+  it('refuses bad ranges', () => {
+    expect(parseRange('2026-01-01', '2026-01-31')).not.toBeNull()
+    expect(parseRange('2026-02-01', '2026-01-31')).toBeNull()
+    expect(parseRange('2020-01-01', '2026-01-31')).toBeNull()
+    expect(parseRange('x', null)).toBeNull()
+  })
+
+  it('reads every page and never puts the token in the URL', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [{ id: 'act_1', name: 'A', currency: 'BRL' }], paging: { next: 'x', cursors: { after: 'c1' } } }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ id: 'act_2' }] }) })
+    vi.stubGlobal('fetch', fetchMock)
+    const accounts = await listAdAccounts(client)
+    expect(accounts.map((account) => account.id)).toEqual(['act_1', 'act_2'])
+    expect(fetchMock.mock.calls[1][0]).toContain('after=c1')
+    expect(fetchMock.mock.calls[0][0]).not.toContain('tok')
+  })
+
+  it('tells when the login expired', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 190, message: 'expirou' } }) })))
+    await expect(listAdAccounts(client)).rejects.toMatchObject({ expired: true })
+  })
+
+  it('joins status and sorts campaigns by spend', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => {
+        if (url.includes('/campaigns?')) return { data: [{ id: '1', effective_status: 'PAUSED' }, { id: '2', effective_status: 'ACTIVE' }] }
+        if (url.includes('level=campaign')) return { data: [{ campaign_id: '1', campaign_name: 'a', spend: '5' }, { campaign_id: '2', campaign_name: 'b', spend: '10' }] }
+        return { data: [{ spend: '15', date_start: '2026-01-01' }] }
+      },
+    })))
+    const report = await loadAdsReport(client, 'act_1', '2026-01-01', '2026-01-01')
+    expect(report.totals.spend).toBe(15)
+    expect(report.campaigns.map((campaign) => [campaign.id, campaign.status])).toEqual([['2', 'ACTIVE'], ['1', 'PAUSED']])
+  })
+})

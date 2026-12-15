@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, LockKeyhole, LogOut, Moon, Settings, Smartphone, Sun, type LucideIcon } from "lucide-react";
+import { ChevronRight, LockKeyhole, LogOut, Megaphone, Moon, Settings, Smartphone, Sun, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlatformFeatureAccess } from "@/components/platform/feature-access-provider";
 import { useDarkMode } from "@/components/layout/mobile-header";
@@ -95,6 +95,12 @@ export default function MorePage() {
               locked={Boolean(item.feature && (loading || !features[item.feature]))}
             />
           ))}
+        <Tile
+          href="/broadcasts/ads"
+          icon={Megaphone}
+          label="Anúncios"
+          locked={loading || !features.broadcasts}
+        />
       </div>
 
       <section className="rounded-[28px] bg-card p-2">
