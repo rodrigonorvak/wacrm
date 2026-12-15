@@ -5,6 +5,7 @@ import { encrypt } from '@/lib/whatsapp/encryption'
 import { subscribeWabaToApp, verifyPhoneNumber } from '@/lib/whatsapp/meta-api'
 import {
   exchangeSignupCode,
+  findSignupPhoneNumber,
   getActivePlatformApp,
   requestCoexistenceSync,
 } from '@/lib/whatsapp/platform-app'
@@ -20,12 +21,13 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
     const code = typeof body.code === 'string' ? body.code : ''
     const wabaId = typeof body.waba_id === 'string' ? body.waba_id : ''
-    const phoneNumberId = typeof body.phone_number_id === 'string' ? body.phone_number_id : ''
+    // Meta leaves the number out in coexistence signups.
+    let phoneNumberId = typeof body.phone_number_id === 'string' ? body.phone_number_id : ''
     const coexistence = body.coexistence === true
 
-    if (!code || !wabaId || !phoneNumberId) {
+    if (!code || !wabaId) {
       return NextResponse.json(
-        { error: 'code, waba_id e phone_number_id são obrigatórios.' },
+        { error: 'code e waba_id são obrigatórios.' },
         { status: 400 },
       )
     }
@@ -39,6 +41,27 @@ export async function POST(request: Request) {
     }
 
     const admin = supabaseAdmin()
+    let accessToken: string
+    try {
+      accessToken = await exchangeSignupCode(app, code)
+    } catch (err) {
+      return NextResponse.json(
+        { error: `Falha ao obter o token na Meta: ${err instanceof Error ? err.message : err}` },
+        { status: 400 },
+      )
+    }
+
+    if (!phoneNumberId) {
+      try {
+        phoneNumberId = await findSignupPhoneNumber(app, wabaId, accessToken, coexistence)
+      } catch (err) {
+        return NextResponse.json(
+          { error: `Não foi possível achar o número conectado: ${err instanceof Error ? err.message : err}` },
+          { status: 400 },
+        )
+      }
+    }
+
     const { data: claimed } = await admin
       .from('whatsapp_config')
       .select('account_id')
@@ -49,16 +72,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Este número já está conectado a outra conta.' },
         { status: 409 },
-      )
-    }
-
-    let accessToken: string
-    try {
-      accessToken = await exchangeSignupCode(app, code)
-    } catch (err) {
-      return NextResponse.json(
-        { error: `Falha ao obter o token na Meta: ${err instanceof Error ? err.message : err}` },
-        { status: 400 },
       )
     }
 

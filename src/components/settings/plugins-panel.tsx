@@ -105,7 +105,8 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
 
   const complete = useCallback(async () => {
     const { code, waba, phone, coexistence } = pending.current;
-    if (!code || !waba || !phone) return;
+    // The number may be missing (coexistence); the server finds it in the account.
+    if (!code || !waba) return;
     pending.current = {};
     setBusy(true);
     try {
@@ -132,7 +133,7 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (!event.origin.endsWith('facebook.com')) return;
+      if (!/^https:\/\/([\w-]+\.)*facebook\.com$/.test(event.origin)) return;
       let data: unknown = event.data;
       if (typeof data === 'string') {
         try {
@@ -144,11 +145,11 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
       const msg = data as {
         type?: string;
         event?: string;
-        data?: { phone_number_id?: string; waba_id?: string; error_message?: string };
+        data?: { phone_number_id?: string; waba_id?: string; waba_ids?: string[]; error_message?: string };
       };
       if (msg?.type !== 'WA_EMBEDDED_SIGNUP') return;
       if (msg.event?.startsWith('FINISH')) {
-        pending.current.waba = msg.data?.waba_id;
+        pending.current.waba = msg.data?.waba_id ?? msg.data?.waba_ids?.[0];
         pending.current.phone = msg.data?.phone_number_id;
         pending.current.coexistence = msg.event.includes('WHATSAPP_BUSINESS_APP');
         void complete();

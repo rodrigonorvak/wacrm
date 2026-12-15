@@ -74,6 +74,35 @@ export async function exchangeSignupCode(
 }
 
 /**
+ * Coexistence signups return only the WABA, so the number is read from it.
+ * Throws when it is not clear which number was connected.
+ */
+export async function findSignupPhoneNumber(
+  app: Pick<MetaAppRow, 'api_version'>,
+  wabaId: string,
+  accessToken: string,
+  coexistence: boolean,
+): Promise<string> {
+  const res = await fetch(
+    `${appApiBase(app)}/${encodeURIComponent(wabaId)}/phone_numbers?fields=id,is_on_biz_app&limit=100`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  const data = (await res.json().catch(() => ({}))) as {
+    data?: { id: string; is_on_biz_app?: boolean }[]
+    error?: { message?: string }
+  }
+  if (!res.ok) throw new Error(data.error?.message ?? `Meta API error: ${res.status}`)
+  const numbers = data.data ?? []
+  const onApp = numbers.filter((number) => number.is_on_biz_app)
+  const candidates = coexistence && onApp.length > 0 ? onApp : numbers
+  if (candidates.length === 0) throw new Error('A conta do WhatsApp não tem nenhum número.')
+  if (candidates.length > 1) {
+    throw new Error('A conta tem mais de um número. Conecte em Configurações → WhatsApp, informando o ID do número.')
+  }
+  return candidates[0].id
+}
+
+/**
  * Coexistence: asks Meta to push contacts and history to the webhook.
  * Meta only allows this in the first 24h after onboarding; best effort.
  */
