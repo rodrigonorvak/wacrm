@@ -3,6 +3,7 @@ import { toErrorResponse } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
   cancelContract,
+  confirmGoal,
   ContractError,
   publicContract,
   retryContract,
@@ -12,7 +13,7 @@ import { requireMaster } from '@/lib/contracts/plugin';
 
 export const maxDuration = 60;
 
-/** Actions from the admin page: retry | cancel | check. */
+/** Actions from the admin page: retry | cancel | goal | check. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const ctx = await requireMaster();
@@ -26,7 +27,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         ? await cancelContract(db, id)
         : body.action === 'retry'
           ? await retryContract(db, id)
-          : await syncContract(db, id);
+          : body.action === 'goal'
+            ? await confirmGoal(db, id)
+            : await syncContract(db, id);
     return NextResponse.json({ contract: publicContract(contract) });
   } catch (error) {
     if (error instanceof ContractError) return NextResponse.json({ error: error.message }, { status: error.status });

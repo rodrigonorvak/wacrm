@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, FileSignature, RefreshCw } from "lucide-react";
-import { STATUS_LABELS, formatBrl, type ContractStatus } from "@/lib/contracts/types";
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { whatsappShareUrl } from "./contract-terms-dialog";
+import { STATUS_LABELS, describeLength, formatBrl, type ContractStatus, type ContractTerms } from "@/lib/contracts/types";
 import { cn } from "@/lib/utils";
 
 interface LeadContract {
@@ -12,7 +14,8 @@ interface LeadContract {
   status: ContractStatus;
   paid_amount: number | null;
   model_name: string;
-  terms: { monthly_value: number; months: number };
+  asaas_subscription_id: string | null;
+  terms: ContractTerms;
   form_link: string | null;
   client_sign_link: string | null;
   contractor_sign_link: string | null;
@@ -71,6 +74,27 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
   }, [load, refreshKey]);
 
   if (!contract) return null;
+  const { goal } = contract.terms;
+  const current = goal && !goal.reached_at ? goal.value : contract.terms.monthly_value;
+
+  const reachGoal = async () => {
+    if (!goal) return;
+    const ok = await confirmAction({
+      title: "A meta foi atingida?",
+      description: `${goal.text}. O Asaas passa a cobrar ${formatBrl(contract.terms.monthly_value)} por mês, inclusive nas cobranças que ainda vão vencer.`,
+      confirmLabel: "Sim, mudar o valor",
+    });
+    if (!ok) return;
+    const response = await fetch(`/api/contracts/${contract.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "goal" }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) toast.error(data.error ?? "Não foi possível mudar o valor.");
+    else toast.success("Mensalidade atualizada no Asaas");
+    await load();
+  };
 
   return (
     <section className="rounded-2xl border border-indigo-500/20 bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
@@ -82,7 +106,7 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
           <p className="text-sm font-semibold text-foreground">Contrato</p>
           <p className="text-xs text-muted-foreground">
             {contract.model_name && `${contract.model_name}: `}
-            {formatBrl(contract.terms.monthly_value)}/mês · {contract.terms.months} meses
+            {formatBrl(current)}/mês · {describeLength(contract.terms)}
           </p>
         </div>
         <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONE[contract.status])}>
@@ -93,7 +117,33 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
         </button>
       </div>
       <div className="mt-3 space-y-2.5 border-t border-border pt-3">
-        {contract.form_link && <CopyRow label="Formulário do cliente" url={contract.form_link} />}
+        {contract.form_link && (
+          <>
+            <CopyRow label="Formulário do cliente" url={contract.form_link} />
+            <a
+              href={whatsappShareUrl(contract.form_link)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block text-xs font-medium text-primary hover:underline"
+            >
+              Enviar pelo meu WhatsApp
+            </a>
+          </>
+        )}
+        {goal && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 p-2.5">
+            <p className="text-xs text-foreground">
+              {goal.reached_at
+                ? `Meta atingida: ${goal.text}`
+                : `Meta: ${goal.text}. Depois, ${formatBrl(contract.terms.monthly_value)}/mês`}
+            </p>
+            {!goal.reached_at && contract.status === "completed" && contract.asaas_subscription_id && (
+              <button type="button" onClick={() => void reachGoal()} className="text-xs font-semibold text-primary hover:underline">
+                Meta atingida
+              </button>
+            )}
+          </div>
+        )}
         {contract.client_sign_link && (
           <CopyRow label={`Assinatura do cliente${contract.client_signed_at ? " (assinou)" : ""}`} url={contract.client_sign_link} />
         )}

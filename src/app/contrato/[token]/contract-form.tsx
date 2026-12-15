@@ -15,6 +15,7 @@ const EMPTY = {
   person_type: "PF" as "PF" | "PJ",
   name: "",
   document: "",
+  rg: "",
   legal_rep_name: "",
   legal_rep_cpf: "",
   email: "",
@@ -213,6 +214,9 @@ export function ContractForm({ token }: { token: string }) {
               </Field>
             </>
           )}
+          <Field label={pj ? "RG do responsável (opcional)" : "RG (opcional)"} wide>
+            <input className={inputClass} value={form.rg} maxLength={40} onChange={(e) => set("rg", e.target.value)} placeholder="Número e órgão emissor" />
+          </Field>
           <Field label="E-mail (onde você vai assinar e receber o acesso)" wide>
             <input className={inputClass} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required />
           </Field>

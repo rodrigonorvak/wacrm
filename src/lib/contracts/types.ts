@@ -1,3 +1,5 @@
+import { addDays, todayIso } from './money';
+
 export const BILLING_TYPES = ['UNDEFINED', 'BOLETO', 'PIX', 'CREDIT_CARD'] as const;
 export type BillingType = (typeof BILLING_TYPES)[number];
 
@@ -21,16 +23,29 @@ export interface FirstPayment {
   charge: boolean;
 }
 
+export interface PriceGoal {
+  value: number;
+  text: string;
+  /** Set when the seller confirms it: the full fee applies from then on. */
+  reached_at?: string | null;
+}
+
 /** What the seller types after moving the card to "Pago". */
 export interface ContractTerms {
   monthly_value: number;
-  /** Contract length in months (total charges, intro ones included). */
+  /** Contract length in months (total charges, intro ones included). Ignored when open_ended. */
   months: number;
+  /** No end date: charged every month until someone ends it. */
+  open_ended?: boolean;
+  /** First day of the contract. */
+  start_date?: string;
   /** Due date of the first monthly fee still to be charged. The day repeats. */
   first_due_date: string;
   billing_type: BillingType;
   /** Optional different first installments (e.g. 3x de R$ 500). */
   intro: { count: number; value: number } | null;
+  /** Lower fee until the client reaches a goal (e.g. "20 matrículas"). */
+  goal?: PriceGoal | null;
   first_payment?: FirstPayment | null;
   notes: string;
 }
@@ -40,6 +55,8 @@ export interface ClientData {
   person_type: 'PF' | 'PJ';
   name: string;
   document: string;
+  /** Of the person, or of the company's legal representative. Optional. */
+  rg?: string;
   legal_rep_name: string;
   legal_rep_cpf: string;
   email: string;
@@ -110,6 +127,11 @@ function str(value: unknown, max = 200): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+/** Client answers are one line each, so nobody can add clauses to the contract. */
+function line(value: unknown, max = 200): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
 function num(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(String(value ?? '').replace(',', '.'));
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
@@ -128,7 +150,12 @@ const MIN_CHARGE_ERROR = 'O Asaas só aceita cobranças a partir de R$ 5,00.';
 export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: string } {
   const input = (raw ?? {}) as Record<string, unknown>;
   const monthly = num(input.monthly_value);
-  const months = Math.trunc(Number(input.months));
+  const openEnded = input.open_ended === true;
+  const rawIntro = input.intro as Record<string, unknown> | null | undefined;
+  const months = openEnded
+    ? (rawIntro ? Math.trunc(Number(rawIntro.count)) || 0 : 0) + 1
+    : Math.trunc(Number(input.months));
+  const start = input.start_date ? str(input.start_date, 10) : todayIso();
   const first = str(input.first_due_date, 10);
   const billing = BILLING_TYPES.includes(input.billing_type as BillingType)
     ? (input.billing_type as BillingType)
@@ -137,8 +164,8 @@ export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: strin
   if (monthly < MIN_CHARGE) return { error: MIN_CHARGE_ERROR };
   if (!(months >= 1 && months <= 120)) return { error: 'O prazo deve ser de 1 a 120 meses.' };
   if (!isIsoDate(first)) return { error: 'Informe a data do próximo vencimento.' };
+  if (!isIsoDate(start)) return { error: 'Informe a data de início do contrato.' };
   let intro: ContractTerms['intro'] = null;
-  const rawIntro = input.intro as Record<string, unknown> | null | undefined;
   if (rawIntro) {
     const count = Math.trunc(Number(rawIntro.count));
     const value = num(rawIntro.value);
@@ -149,6 +176,18 @@ export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: strin
     if (!(value > 0)) return { error: 'Informe o valor das parcelas especiais.' };
     if (value < MIN_CHARGE) return { error: MIN_CHARGE_ERROR };
     intro = { count, value };
+  }
+  let goal: PriceGoal | null = null;
+  const rawGoal = input.goal as Record<string, unknown> | null | undefined;
+  if (rawGoal) {
+    if (intro) return { error: 'Escolha desconto por meses ou até bater a meta, não os dois.' };
+    const value = num(rawGoal.value);
+    const text = line(rawGoal.text, 200).replace(/\.+$/, '');
+    if (!(value > 0)) return { error: 'Informe o valor até bater a meta.' };
+    if (value < MIN_CHARGE) return { error: MIN_CHARGE_ERROR };
+    if (value === monthly) return { error: 'O valor até a meta deve ser diferente da mensalidade normal.' };
+    if (!text) return { error: 'Informe a meta para o valor mudar (ex.: 20 matrículas).' };
+    goal = { value, text, reached_at: null };
   }
   let firstPayment: FirstPayment | null = null;
   const rawFirst = input.first_payment as Record<string, unknown> | null | undefined;
@@ -173,7 +212,18 @@ export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: strin
     firstPayment = { amount, counts_as_first: rawFirst.counts_as_first === true, due_date: due, second, charge };
   }
   return {
-    terms: { monthly_value: monthly, months, first_due_date: first, billing_type: billing, intro, first_payment: firstPayment, notes: str(input.notes, 2000) },
+    terms: {
+      monthly_value: monthly,
+      months,
+      open_ended: openEnded,
+      start_date: start,
+      first_due_date: first,
+      billing_type: billing,
+      intro,
+      goal,
+      first_payment: firstPayment,
+      notes: str(input.notes, 2000),
+    },
   };
 }
 
@@ -182,18 +232,19 @@ export function parseClientData(raw: unknown): { data?: ClientData; error?: stri
   const personType = input.person_type === 'PJ' ? 'PJ' : 'PF';
   const data: ClientData = {
     person_type: personType,
-    name: str(input.name),
+    name: line(input.name),
     document: onlyDigits(str(input.document, 30)),
-    legal_rep_name: str(input.legal_rep_name),
+    rg: line(input.rg, 40),
+    legal_rep_name: line(input.legal_rep_name),
     legal_rep_cpf: onlyDigits(str(input.legal_rep_cpf, 20)),
     email: str(input.email).toLowerCase(),
     phone: onlyDigits(str(input.phone, 30)),
     postal_code: onlyDigits(str(input.postal_code, 12)),
-    address: str(input.address),
-    address_number: str(input.address_number, 20),
-    complement: str(input.complement, 100),
-    province: str(input.province, 100),
-    city: str(input.city, 100),
+    address: line(input.address),
+    address_number: line(input.address_number, 20),
+    complement: line(input.complement, 100),
+    province: line(input.province, 100),
+    city: line(input.city, 100),
     state: str(input.state, 2).toUpperCase(),
   };
   if (data.name.length < 3) return { error: personType === 'PJ' ? 'Informe a razão social.' : 'Informe o nome completo.' };
@@ -236,10 +287,12 @@ export function addMonths(iso: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-export function describeSpecialConditions(terms: ContractTerms): string {
-  if (!terms.intro) return 'Não há condições especiais de início.';
-  if (terms.intro.count === 1) {
-    return `A 1ª parcela será de ${formatBrl(terms.intro.value)}; a partir da 2ª, ${formatBrl(terms.monthly_value)} por mês.`;
-  }
-  return `As ${terms.intro.count} primeiras parcelas serão de ${formatBrl(terms.intro.value)} cada; a partir da ${terms.intro.count + 1}ª, ${formatBrl(terms.monthly_value)} por mês.`;
+/** "6 meses" or "prazo indeterminado". */
+export function describeLength(terms: Pick<ContractTerms, 'months' | 'open_ended'>): string {
+  return terms.open_ended ? 'prazo indeterminado' : `${terms.months} ${terms.months === 1 ? 'mês' : 'meses'}`;
+}
+
+/** Last day of a fixed-term contract (27/07 + 6 months = 26/01). */
+export function endDate(start: string, months: number): string {
+  return addDays(addMonths(start, months), -1);
 }

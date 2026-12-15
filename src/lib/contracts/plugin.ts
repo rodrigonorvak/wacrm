@@ -17,6 +17,10 @@ export interface ContractPluginRow {
   contractor_email: string;
   contractor_phone: string;
   contractor_document: string;
+  /** Only inside contractor_enc. */
+  contractor_rg?: string;
+  contractor_cpf?: string;
+  contractor_address?: string;
   contractor_enc: string | null;
   email_sender_id: string | null;
   contract_title: string;
@@ -63,14 +67,29 @@ export async function loadPlugin(db: SupabaseClient, accountId: string): Promise
 
 export type ContractorData = Pick<
   ContractPluginRow,
-  'contractor_name' | 'contractor_email' | 'contractor_phone' | 'contractor_document'
+  | 'contractor_name'
+  | 'contractor_email'
+  | 'contractor_phone'
+  | 'contractor_document'
+  | 'contractor_rg'
+  | 'contractor_cpf'
+  | 'contractor_address'
 >;
 
 /** Columns to save: everything encrypted, the plain ones emptied. */
 export function lockedContractor(data: ContractorData): ContractorData & { contractor_enc: string } {
   const { contractor_name, contractor_email, contractor_phone, contractor_document } = data;
+  const { contractor_rg = '', contractor_cpf = '', contractor_address = '' } = data;
   return {
-    contractor_enc: encryptJson({ contractor_name, contractor_email, contractor_phone, contractor_document }),
+    contractor_enc: encryptJson({
+      contractor_name,
+      contractor_email,
+      contractor_phone,
+      contractor_document,
+      contractor_rg,
+      contractor_cpf,
+      contractor_address,
+    }),
     contractor_name: '',
     contractor_email: '',
     contractor_phone: '',

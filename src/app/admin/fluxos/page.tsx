@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm-dialog";
-import { STATUS_LABELS, formatBrl, type ContractEvent, type ContractStatus } from "@/lib/contracts/types";
+import { STATUS_LABELS, describeLength, formatBrl, type ContractEvent, type ContractStatus } from "@/lib/contracts/types";
 
 interface AdminContract {
   id: string;
@@ -32,7 +32,7 @@ interface AdminContract {
   lead_name: string;
   model_name: string;
   paid_amount: number | null;
-  terms: { monthly_value: number; months: number; first_due_date: string; intro: { count: number; value: number } | null };
+  terms: { monthly_value: number; months: number; open_ended?: boolean; first_due_date: string; intro: { count: number; value: number } | null };
   form_link: string | null;
   client_sign_link: string | null;
   contractor_sign_link: string | null;
@@ -201,7 +201,7 @@ export default function MasterFlowsPage() {
                         <p className="truncate text-sm font-medium text-[#1d2327]">{contract.lead_name}</p>
                         <p className="text-xs text-[#646970]">
                           {contract.model_name && `${contract.model_name}: `}
-                          {formatBrl(contract.terms.monthly_value)}/mês · {contract.terms.months} meses ·{" "}
+                          {formatBrl(contract.terms.monthly_value)}/mês · {describeLength(contract.terms)} ·{" "}
                           {new Date(contract.created_at).toLocaleDateString("pt-BR")}
                         </p>
                       </button>

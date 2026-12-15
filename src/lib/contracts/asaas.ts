@@ -99,7 +99,7 @@ export async function createPayment(
 export async function createSubscription(
   env: AsaasEnv,
   apiKey: string,
-  input: { customer: string; billingType: BillingType; value: number; nextDueDate: string; maxPayments: number; description: string; externalReference: string },
+  input: { customer: string; billingType: BillingType; value: number; nextDueDate: string; maxPayments: number | null; description: string; externalReference: string },
 ): Promise<string> {
   const result = await call<{ id: string }>(env, apiKey, 'POST', '/subscriptions', {
     customer: input.customer,
@@ -107,9 +107,14 @@ export async function createSubscription(
     value: input.value,
     nextDueDate: input.nextDueDate,
     cycle: 'MONTHLY',
-    maxPayments: input.maxPayments,
+    ...(input.maxPayments ? { maxPayments: input.maxPayments } : {}),
     description: input.description,
     externalReference: input.externalReference,
   });
   return result.id;
+}
+
+/** New monthly value, also for charges already issued and not yet due. */
+export async function updateSubscriptionValue(env: AsaasEnv, apiKey: string, id: string, value: number): Promise<void> {
+  await call(env, apiKey, 'PUT', `/subscriptions/${encodeURIComponent(id)}`, { value, updatePendingPayments: true });
 }

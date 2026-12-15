@@ -13,13 +13,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { AppSelect } from '@/components/ui/app-select';
 import type { ContractModel, ModelDefaults } from '@/lib/contracts/models';
 import { moneyInput, parseMoney } from '@/lib/contracts/money';
-import { BILLING_LABELS, BILLING_TYPES, formatBrl, type BillingType } from '@/lib/contracts/types';
+import { BILLING_LABELS, BILLING_TYPES, describeLength, formatBrl, type BillingType } from '@/lib/contracts/types';
 
 function summary(d: ModelDefaults): string {
   const parts = [];
-  if (d.intro) parts.push(`${d.intro.count}x ${formatBrl(d.intro.value)}, depois ${d.monthly_value ? formatBrl(d.monthly_value) : 'o valor combinado'}`);
+  const normal = d.monthly_value ? formatBrl(d.monthly_value) : 'o valor combinado';
+  if (d.intro) parts.push(`${d.intro.count}x ${formatBrl(d.intro.value)}, depois ${normal}`);
+  else if (d.goal) parts.push(`${formatBrl(d.goal.value)} até ${d.goal.text}, depois ${normal}`);
   else parts.push(d.monthly_value ? `${formatBrl(d.monthly_value)} por mês` : 'Valor definido na venda');
-  parts.push(`${d.months} ${d.months === 1 ? 'mês' : 'meses'}`);
+  parts.push(describeLength(d));
   if (d.split_days) parts.push(`1º pagamento em 2x (${d.split_days} dias)`);
   return parts.join(' · ');
 }
@@ -84,7 +86,7 @@ export function ContractModels({ mainText }: { mainText: string }) {
         <Plus className="size-4" /> Adicionar modelo
       </Button>
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto *:min-w-0 sm:max-w-lg">
           {editing && (
             <ModelForm
               key={editing === 'new' ? 'new' : editing.id}
@@ -119,9 +121,11 @@ function ModelForm({
   const [monthly, setMonthly] = useState(moneyInput(d?.monthly_value));
   const [months, setMonths] = useState(String(d?.months ?? 12));
   const [billing, setBilling] = useState<BillingType>(d?.billing_type ?? 'UNDEFINED');
-  const [special, setSpecial] = useState(!!d?.intro);
+  const [openEnded, setOpenEnded] = useState(d?.open_ended === true);
+  const [mode, setMode] = useState(d?.intro ? 'months' : d?.goal ? 'goal' : 'same');
+  const [goalText, setGoalText] = useState(d?.goal?.text ?? '');
   const [introCount, setIntroCount] = useState(String(d?.intro?.count ?? 3));
-  const [introValue, setIntroValue] = useState(moneyInput(d?.intro?.value));
+  const [introValue, setIntroValue] = useState(moneyInput(d?.intro?.value ?? d?.goal?.value));
   const [split, setSplit] = useState(!!d?.split_days);
   const [splitDays, setSplitDays] = useState(String(d?.split_days ?? 15));
   const [notes, setNotes] = useState(d?.notes ?? '');
@@ -150,7 +154,9 @@ function ModelForm({
             monthly_value: monthly.trim() ? parseMoney(monthly) : null,
             months: Number(months),
             billing_type: billing,
-            intro: special ? { count: Number(introCount), value: parseMoney(introValue) } : null,
+            open_ended: openEnded,
+            intro: mode === 'months' ? { count: Number(introCount), value: parseMoney(introValue) } : null,
+            goal: mode === 'goal' ? { value: parseMoney(introValue), text: goalText } : null,
             split_days: split ? Number(splitDays) : null,
             notes,
           },
@@ -182,15 +188,24 @@ function ModelForm({
         <Label htmlFor="cm-name">Nome</Label>
         <Input id="cm-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: 3 meses com desconto" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="cm-monthly">Mensalidade (R$)</Label>
+          <Label htmlFor="cm-monthly">{mode === 'same' ? 'Mensalidade (R$)' : 'Valor normal (R$)'}</Label>
           <Input id="cm-monthly" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="Em branco: define na venda" />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="cm-months">Prazo total (meses)</Label>
-          <Input id="cm-months" inputMode="numeric" value={months} onChange={(e) => setMonths(digits(e.target.value))} />
+          <Label>Duração</Label>
+          <AppSelect value={openEnded ? 'open' : 'fixed'} onChange={(value) => setOpenEnded(value === 'open')}>
+            <option value="fixed">Prazo determinado</option>
+            <option value="open">Prazo indeterminado</option>
+          </AppSelect>
         </div>
+        {!openEnded && (
+          <div className="space-y-1.5">
+            <Label htmlFor="cm-months">Quantos meses</Label>
+            <Input id="cm-months" inputMode="numeric" value={months} onChange={(e) => setMonths(digits(e.target.value))} />
+          </div>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label>Forma de pagamento</Label>
@@ -202,18 +217,29 @@ function ModelForm({
           ))}
         </AppSelect>
       </div>
-      <label className="flex items-center gap-2.5 text-sm">
-        <Checkbox checked={special} onCheckedChange={(checked) => setSpecial(checked === true)} />
-        Valor diferente nos primeiros meses
-      </label>
-      {special && (
-        <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label>Valor da mensalidade</Label>
+        <AppSelect value={mode} onChange={setMode}>
+          <option value="same">O mesmo em todos os meses</option>
+          <option value="months">Menor nos primeiros meses, depois o normal</option>
+          <option value="goal">Menor até bater uma meta, depois o normal</option>
+        </AppSelect>
+      </div>
+      {mode !== 'same' && (
+        <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
+          {mode === 'months' ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="cm-intro-count">Quantos meses com desconto</Label>
+              <Input id="cm-intro-count" inputMode="numeric" value={introCount} onChange={(e) => setIntroCount(digits(e.target.value))} />
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="cm-goal">Meta para o valor subir</Label>
+              <Input id="cm-goal" value={goalText} onChange={(e) => setGoalText(e.target.value)} placeholder="Ex.: 20 matrículas" />
+            </div>
+          )}
           <div className="space-y-1.5">
-            <Label htmlFor="cm-intro-count">Quantos meses</Label>
-            <Input id="cm-intro-count" inputMode="numeric" value={introCount} onChange={(e) => setIntroCount(digits(e.target.value))} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cm-intro-value">Valor por mês (R$)</Label>
+            <Label htmlFor="cm-intro-value">{mode === 'goal' ? 'Valor até a meta (R$)' : 'Valor com desconto (R$)'}</Label>
             <Input id="cm-intro-value" inputMode="decimal" value={introValue} onChange={(e) => setIntroValue(e.target.value)} />
           </div>
         </div>

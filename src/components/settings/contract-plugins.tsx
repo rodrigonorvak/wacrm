@@ -22,6 +22,9 @@ export interface ContractPluginState {
   contractor_email: string;
   contractor_phone: string;
   contractor_document: string;
+  contractor_rg: string;
+  contractor_cpf: string;
+  contractor_address: string;
   email_sender_id: string | null;
   contract_title: string;
   contract_template: string;
@@ -30,6 +33,7 @@ export interface ContractPluginState {
   webhook_url: string;
   senders: { id: string; name: string; from_email: string }[];
   variables: { key: string; label: string }[];
+  conditions: { key: string; label: string }[];
   missing: string[];
 }
 
@@ -260,6 +264,18 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
               <Label>WhatsApp com DDD</Label>
               <Input value={value('contractor_phone')} onChange={(event) => set('contractor_phone', event.target.value)} placeholder="11999999999" />
             </div>
+            <div className="space-y-1.5">
+              <Label>RG (opcional)</Label>
+              <Input value={value('contractor_rg')} onChange={(event) => set('contractor_rg', event.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>CPF (se acima for CNPJ)</Label>
+              <Input value={value('contractor_cpf')} onChange={(event) => set('contractor_cpf', event.target.value)} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Endereço comercial (aparece no contrato)</Label>
+              <Input value={value('contractor_address')} onChange={(event) => set('contractor_address', event.target.value)} />
+            </div>
           </div>
         </Section>
 
@@ -294,7 +310,7 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
           <ContractModels mainText={value('contract_template')} />
         </Section>
 
-        <Section title="Texto do contrato" description="Cole o seu contrato e use as variáveis abaixo onde entram os dados. Linhas começando com # viram títulos.">
+        <Section title="Texto do contrato" description="Cole o seu contrato e use as variáveis abaixo onde entram os dados. Linhas começando com # viram títulos, e com - viram cláusulas numeradas.">
           <div className="space-y-1.5">
             <Label>Título do documento</Label>
             <Input value={value('contract_title')} onChange={(event) => set('contract_title', event.target.value)} />
@@ -318,6 +334,22 @@ export function AutentiquePlugin({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           <p className="text-xs text-muted-foreground">Clique numa variável para copiar. Passe o mouse para ver o que ela vira.</p>
+          <div className="rounded-xl bg-muted/60 p-3.5 text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">Cláusulas que só entram em alguns casos</p>
+            <p className="mt-1">
+              Coloque o texto entre uma linha <code>[se …]</code> e uma linha <code>[fim]</code>. Ele só aparece quando a condição foi escolhida na venda.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {state.conditions.map((condition) => (
+                <li key={condition.key}>
+                  <button type="button" onClick={() => copy(`[se ${condition.key}]\n\n[fim]`)} className="font-mono text-foreground hover:underline">
+                    [se {condition.key}]
+                  </button>{' '}
+                  {condition.label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </Section>
 
         <div className="sticky bottom-0 flex flex-wrap gap-2 bg-background/90 py-3 backdrop-blur">

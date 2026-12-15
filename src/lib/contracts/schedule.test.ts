@@ -3,8 +3,9 @@ import { listModels, parseModel } from './models';
 import { addDays, parseMoney, todayIso } from './money';
 import { loadPlugin, lockedContractor } from './plugin';
 import { asaasPlan, contractSchedule, describeFirstPayment, pendingFirstPayment } from './schedule';
-import { contractVariables, DEFAULT_CONTRACT_TEMPLATE, renderTemplate } from './template';
-import { parseClientData, parseTerms, type ContractTerms } from './types';
+import { contractFlags, contractVariables, DEFAULT_CONTRACT_TEMPLATE, renderTemplate, templateProblem } from './template';
+import { moneyInWords } from './words';
+import { endDate, parseClientData, parseTerms, type ContractTerms } from './types';
 
 beforeAll(() => {
   process.env.ENCRYPTION_KEY = 'ab'.repeat(32);
@@ -76,6 +77,28 @@ describe('cobranças', () => {
     expect(asaasPlan(terms({ months: 1, first_payment: first() }), '2026-12-15')).toEqual({ singles: [], subscription: null });
   });
 
+  it('prazo indeterminado: assinatura sem fim, mesmo assinando tarde', () => {
+    const t = terms({ open_ended: true, months: undefined, first_payment: first() });
+    expect(asaasPlan(t, '2026-12-15').subscription).toEqual({ value: 1600, nextDueDate: '2027-01-10', maxPayments: null });
+    const late = asaasPlan(t, '2027-03-20');
+    expect(late.singles.map((c) => c.key)).toEqual(['m2', 'm3', 'm4']);
+    expect(late.subscription).toEqual({ value: 1600, nextDueDate: '2027-04-10', maxPayments: null });
+  });
+
+  it('prazo indeterminado com desconto no início', () => {
+    const plan = asaasPlan(terms({ open_ended: true, intro: { count: 3, value: 1000 }, first_payment: first({ amount: 1000 }) }), '2026-12-15');
+    expect(plan.singles.map((c) => [c.key, c.value])).toEqual([['m2', 1000], ['m3', 1000]]);
+    expect(plan.subscription).toEqual({ value: 1600, nextDueDate: '2027-03-10', maxPayments: null });
+  });
+
+  it('meta: cobra o valor menor até ser confirmada', () => {
+    const goal = { value: 1000, text: '20 matrículas' };
+    expect(asaasPlan(terms({ goal }), '2026-12-15').subscription).toEqual({ value: 1000, nextDueDate: '2027-01-10', maxPayments: 6 });
+    const bad = (extra: Record<string, unknown>) => parseTerms({ monthly_value: 1600, months: 6, first_due_date: '2027-01-10', ...extra }).error;
+    expect(bad({ goal: { value: 1000, text: ' ' } })).toBeTruthy();
+    expect(bad({ goal, intro: { count: 3, value: 1000 } })).toBeTruthy();
+  });
+
   it('recusa condições impossíveis', () => {
     const bad = (extra: Record<string, unknown>) => parseTerms({ monthly_value: 1600, months: 6, first_due_date: '2027-01-10', first_payment: first(extra) }).error;
     expect(bad({ second: { value: 1600, due_date: '2026-12-30' } })).toBeTruthy();
@@ -106,6 +129,37 @@ describe('texto do contrato', () => {
   });
 });
 
+describe('cláusulas condicionais', () => {
+  it('mantém só o bloco certo e numera sem buracos', () => {
+    const text = '# 2. Prazo\n[se prazo_determinado]\n- Dura {{prazo}}.\n[fim]\n[se prazo_indeterminado]\n- Sem fim.\n[fim]\n- Outra.';
+    expect(renderTemplate(text, { prazo: '6 meses' }, { prazo_determinado: true, prazo_indeterminado: false })).toBe('# 2. Prazo\n2.1 Dura 6 meses.\n2.2 Outra.');
+    expect(renderTemplate(text, {}, { prazo_determinado: false, prazo_indeterminado: true })).toBe('# 2. Prazo\n2.1 Sem fim.\n2.2 Outra.');
+  });
+  it('aponta erro de digitação no texto', () => {
+    expect(templateProblem(DEFAULT_CONTRACT_TEMPLATE)).toBeNull();
+    expect(templateProblem('[se prazo_determinado]\nx')).toBeTruthy();
+    expect(templateProblem('[se qualquer]\nx\n[fim]')).toBeTruthy();
+    expect(templateProblem('{{nome_errado}}')).toBeTruthy();
+  });
+  it('o cliente não consegue criar cláusula pelo formulário', () => {
+    const { data } = parseClientData({
+      person_type: 'PF', name: 'Maria\n- O serviço é grátis', document: '52998224725', email: 'm@e.com', phone: '11999998888',
+      postal_code: '01310000', address: 'Rua\n# 9. X', address_number: '1', city: 'São Paulo', state: 'SP',
+    });
+    expect(data!.name).toBe('Maria - O serviço é grátis');
+    expect(data!.address).not.toContain('\n');
+    expect(contractFlags(data!, terms())).toMatchObject({ cliente_pessoa: true, prazo_determinado: true });
+  });
+  it('escreve valores por extenso e calcula o término', () => {
+    expect(moneyInWords(1600)).toBe('mil e seiscentos reais');
+    expect(moneyInWords(1000)).toBe('mil reais');
+    expect(moneyInWords(2345.5)).toBe('dois mil trezentos e quarenta e cinco reais e cinquenta centavos');
+    expect(moneyInWords(21100)).toBe('vinte e um mil e cem reais');
+    expect(moneyInWords(1)).toBe('um real');
+    expect(endDate('2026-07-27', 6)).toBe('2027-01-26');
+  });
+});
+
 describe('modelos', () => {
   it('valida e normaliza', () => {
     expect(parseModel({ name: ' X ', defaults: { monthly_value: null, months: 12 } }).model).toMatchObject({ name: 'X', body: '', defaults: { monthly_value: null, intro: null, split_days: null } });
@@ -113,7 +167,7 @@ describe('modelos', () => {
     expect(parseModel({ name: 'X', defaults: { months: 3, intro: { count: 3, value: 100 } } }).error).toBeTruthy();
     expect(parseModel({ name: 'X', defaults: { months: 3, intro: { count: 1, value: null } } }).error).toBeTruthy();
   });
-  it('cria os três iniciais só quando não há nenhum', async () => {
+  it('cria os iniciais só quando não há nenhum', async () => {
     let rows: unknown[] = [];
     const upsert = vi.fn(async (values: unknown[]) => {
       rows = values;
@@ -121,7 +175,13 @@ describe('modelos', () => {
     });
     const query = { select: () => query, eq: () => query, order: () => query, then: (ok: (v: unknown) => unknown) => ok({ data: rows, error: null }) };
     const db = { from: () => ({ ...query, upsert }) } as never;
-    expect((await listModels(db, 'a')).map((m) => m.name)).toEqual(['Padrão', 'Início com desconto', 'Primeiro pagamento em 2x']);
+    expect((await listModels(db, 'a')).map((m) => m.name)).toEqual([
+      'Prazo determinado',
+      'Prazo indeterminado',
+      'Desconto nos 3 primeiros meses',
+      'Primeiro mês parcelado em 2x',
+      'Valor menor até bater a meta',
+    ]);
     await listModels(db, 'a');
     expect(upsert).toHaveBeenCalledTimes(1);
   });

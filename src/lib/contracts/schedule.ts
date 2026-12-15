@@ -1,4 +1,5 @@
 import { addMonths, formatBrl, formatDateBr, type ContractTerms } from './types';
+import { moneyInWords, numberInWords } from './words';
 
 export interface ScheduledCharge {
   /** Stable id used to never create the same charge twice. */
@@ -13,8 +14,8 @@ export interface ScheduledCharge {
   recurring: boolean;
 }
 
-/** Every payment of the contract, in order. */
-export function contractSchedule(terms: ContractTerms): ScheduledCharge[] {
+/** Every payment of the contract, in order. Open-ended ones stop at `horizon`. */
+export function contractSchedule(terms: ContractTerms, horizon = 0): ScheduledCharge[] {
   const charges: ScheduledCharge[] = [];
   const first = terms.first_payment ?? null;
   const counts = first?.counts_as_first === true;
@@ -42,12 +43,14 @@ export function contractSchedule(terms: ContractTerms): ScheduledCharge[] {
     }
   }
   const start = counts ? 2 : 1;
-  for (let month = start; month <= terms.months; month++) {
+  const last = terms.open_ended ? Math.max(start, (terms.intro?.count ?? 0) + 1, horizon) : terms.months;
+  const full = terms.goal && !terms.goal.reached_at ? terms.goal.value : terms.monthly_value;
+  for (let month = start; month <= last; month++) {
     const special = !!terms.intro && month <= terms.intro.count;
     charges.push({
       key: `m${month}`,
       label: `${month}ª mensalidade`,
-      value: special ? terms.intro!.value : terms.monthly_value,
+      value: special ? terms.intro!.value : full,
       due_date: addMonths(terms.first_due_date, month - start),
       asaas: true,
       recurring: !special,
@@ -58,7 +61,7 @@ export function contractSchedule(terms: ContractTerms): ScheduledCharge[] {
 
 export interface AsaasPlan {
   singles: { key: string; label: string; value: number; dueDate: string }[];
-  subscription: { value: number; nextDueDate: string; maxPayments: number } | null;
+  subscription: { value: number; nextDueDate: string; maxPayments: number | null } | null;
 }
 
 /**
@@ -68,7 +71,11 @@ export interface AsaasPlan {
 export function asaasPlan(terms: ContractTerms, today: string): AsaasPlan {
   const plan: AsaasPlan = { singles: [], subscription: null };
   const recurring: { value: number; due: string }[] = [];
-  for (const charge of contractSchedule(terms)) {
+  // Far enough to find the next monthly fee even if signing took months.
+  const [y1, m1] = terms.first_due_date.split('-').map(Number);
+  const [y2, m2] = today.split('-').map(Number);
+  const late = Math.max(0, (y2 - y1) * 12 + m2 - m1);
+  for (const charge of contractSchedule(terms, late + 3)) {
     if (!charge.asaas || !charge.due_date) continue;
     if (charge.recurring && charge.due_date >= today) {
       recurring.push({ value: charge.value, due: charge.due_date });
@@ -82,7 +89,7 @@ export function asaasPlan(terms: ContractTerms, today: string): AsaasPlan {
     });
   }
   if (recurring.length) {
-    plan.subscription = { value: recurring[0].value, nextDueDate: recurring[0].due, maxPayments: recurring.length };
+    plan.subscription = { value: recurring[0].value, nextDueDate: recurring[0].due, maxPayments: terms.open_ended ? null : recurring.length };
   }
   return plan;
 }
@@ -106,4 +113,24 @@ export function describeFirstPayment(terms: ContractTerms): string {
   return first.due_date
     ? `O primeiro pagamento, de ${formatBrl(first.amount)}${what}, será feito até ${formatDateBr(first.due_date)}.`
     : `Valor já pago na contratação: ${formatBrl(first.amount)}${what}.`;
+}
+
+export function moneyText(value: number): string {
+  return `${formatBrl(value)} (${moneyInWords(value)})`;
+}
+
+/** Contract sentence about a fee that changes over time. */
+export function describeSpecialConditions(terms: ContractTerms): string {
+  if (terms.goal) {
+    return `O valor da mensalidade será de ${moneyText(terms.goal.value)} até que o CONTRATANTE alcance a seguinte meta: ${terms.goal.text}. Alcançada a meta, o valor passará a ser de ${moneyText(terms.monthly_value)} por mês, a partir da primeira mensalidade com vencimento após a comunicação entre as partes.`;
+  }
+  if (!terms.intro) return 'Não há condições especiais de início.';
+  const { count, value } = terms.intro;
+  const next = contractSchedule(terms).find((charge) => charge.key === `m${count + 1}`);
+  const when = next?.due_date ? `, com vencimento em ${formatDateBr(next.due_date)}` : '';
+  const start =
+    count === 1
+      ? `A 1ª mensalidade terá o valor promocional de ${moneyText(value)}.`
+      : `As ${count} (${numberInWords(count).replace(/um$/, 'uma').replace(/dois$/, 'duas')}) primeiras mensalidades terão o valor promocional de ${moneyText(value)} cada.`;
+  return `${start} A partir da ${count + 1}ª mensalidade${when}, o valor será de ${moneyText(terms.monthly_value)} por mês.`;
 }

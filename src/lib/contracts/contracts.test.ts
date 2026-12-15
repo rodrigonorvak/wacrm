@@ -69,7 +69,7 @@ describe('contrato', () => {
     expect(body).toContain('Maria da Silva');
     expect(body).toContain('529.982.247-25');
     expect(body).toContain('todo dia 10');
-    expect(body).toContain('As 2 primeiras parcelas');
+    expect(body).toContain('As 2 (duas) primeiras mensalidades');
     expect(body).not.toMatch(/\{\{/);
     const pdf = await contractPdf('Contrato – teste ✓', body + '\nEmoji 🚀 e ção');
     const loaded = await PDFDocument.load(pdf);

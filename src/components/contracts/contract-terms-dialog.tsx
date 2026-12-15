@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, FileSignature, Loader2 } from "lucide-react";
+import { Check, Copy, FileSignature, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,10 +17,12 @@ import {
   addMonths,
   BILLING_LABELS,
   BILLING_TYPES,
+  endDate,
   formatBrl,
   formatDateBr,
   parseTerms,
   type BillingType,
+  type ContractTerms,
 } from "@/lib/contracts/types";
 
 export interface ContractTermsTarget {
@@ -29,6 +31,13 @@ export interface ContractTermsTarget {
   paidAmount: number | null;
   /** Agreed for later; null = already paid. */
   paymentDueDate: string | null;
+}
+
+type PriceMode = "same" | "months" | "goal";
+
+/** Opens WhatsApp with the message ready; the person picks the contact. */
+export function whatsappShareUrl(link: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`Olá! Para gerarmos o seu contrato, preencha seus dados neste link seguro:\n${link}`)}`;
 }
 
 /**
@@ -46,7 +55,7 @@ export function ContractTermsDialog({
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto *:min-w-0 sm:max-w-lg">
         {target && <TermsForm key={target.dealId} target={target} onClose={onClose} onStarted={onStarted} />}
       </DialogContent>
     </Dialog>
@@ -68,34 +77,49 @@ function groupCharges(charges: ScheduledCharge[]) {
   return groups;
 }
 
-function SchedulePreview({ charges }: { charges: ScheduledCharge[] }) {
+function SchedulePreview({ terms }: { terms: ContractTerms }) {
+  const charges = contractSchedule(terms);
+  const groups = groupCharges(charges);
   const total = charges.reduce((sum, charge) => sum + charge.value, 0);
   return (
     <div className="rounded-xl bg-muted/60 p-3">
       <p className="text-xs font-semibold text-foreground">O que fica combinado</p>
       <ul className="mt-2 space-y-1.5 text-xs">
-        {groupCharges(charges).map(({ from, to, count }) => (
+        {groups.map(({ from, to, count }, index) => {
+          const endless = terms.open_ended && index === groups.length - 1;
+          return (
           <li key={from.key} className="flex items-start justify-between gap-3">
             <span className="text-muted-foreground">
-              {count > 1 ? `${from.label.split(" ")[0]} a ${to.label}` : from.label}
+              {endless ? `${from.label} em diante` : count > 1 ? `${from.label.split(" ")[0]} a ${to.label}` : from.label}
               {from.due_date === null
                 ? ": já pago"
-                : count > 1
+                : endless
+                  ? `, todo mês a partir de ${formatDateBr(from.due_date)}`
+                  : count > 1
                   ? `, de ${formatDateBr(from.due_date)} a ${formatDateBr(to.due_date!)}`
                   : `, em ${formatDateBr(from.due_date)}`}
               {from.due_date !== null && !from.asaas && " (você cobra)"}
             </span>
             <span className="shrink-0 font-medium tabular-nums text-foreground">
-              {count > 1 && `${count}x `}
+              {!endless && count > 1 && `${count}x `}
               {formatBrl(from.value)}
+              {endless && "/mês"}
             </span>
           </li>
-        ))}
+          );
+        })}
       </ul>
-      <p className="mt-2 flex justify-between border-t border-border pt-2 text-xs font-semibold text-foreground">
-        <span>Total do contrato</span>
-        <span className="tabular-nums">{formatBrl(total)}</span>
-      </p>
+      {terms.goal && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Quando bater a meta ({terms.goal.text}), passa para {formatBrl(terms.monthly_value)} por mês. Você confirma no lead.
+        </p>
+      )}
+      {!terms.open_ended && (
+        <p className="mt-2 flex justify-between border-t border-border pt-2 text-xs font-semibold text-foreground">
+          <span>{terms.goal ? "Total sem bater a meta" : "Total do contrato"}</span>
+          <span className="tabular-nums">{formatBrl(total)}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -111,13 +135,17 @@ function TermsForm({
 }) {
   const amount = target.paidAmount;
   const baseDate = target.paymentDueDate ?? todayIso();
+  const [firstDate, setFirstDate] = useState(target.paymentDueDate ?? "");
   const [models, setModels] = useState<ContractModel[] | null>(null);
   const [modelId, setModelId] = useState("");
   const [monthly, setMonthly] = useState("");
   const [months, setMonths] = useState("12");
   const [firstDue, setFirstDue] = useState(() => addMonths(baseDate, 1));
   const [billing, setBilling] = useState<BillingType>("UNDEFINED");
-  const [special, setSpecial] = useState(false);
+  const [openEnded, setOpenEnded] = useState(false);
+  const [startDate, setStartDate] = useState(() => todayIso());
+  const [mode, setMode] = useState<PriceMode>("same");
+  const [goalText, setGoalText] = useState("");
   const [introCount, setIntroCount] = useState("3");
   const [introValue, setIntroValue] = useState("");
   const [counts, setCounts] = useState(true);
@@ -135,9 +163,11 @@ function TermsForm({
     setMonthly(moneyInput(d.monthly_value));
     setMonths(String(d.months));
     setBilling(d.billing_type);
-    setSpecial(d.intro !== null);
+    setOpenEnded(d.open_ended === true);
+    setMode(d.intro ? "months" : d.goal ? "goal" : "same");
+    setGoalText(d.goal?.text ?? "");
     setIntroCount(String(d.intro?.count ?? 3));
-    setIntroValue(moneyInput(d.intro?.value));
+    setIntroValue(moneyInput(d.intro?.value ?? d.goal?.value));
     setSplit(d.split_days !== null);
     setPartTwoDate(addDays(baseDate, d.split_days ?? 15));
     setNotes(d.notes);
@@ -159,20 +189,23 @@ function TermsForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per opened lead
   }, []);
 
-  const pending = amount !== null && (target.paymentDueDate !== null || split);
+  const pending = amount !== null && (firstDate !== "" || split);
   const partTwo = amount !== null ? Math.round((amount - parseMoney(partOne)) * 100) / 100 : NaN;
   const rawTerms = {
     monthly_value: parseMoney(monthly),
     months: Number(months),
+    open_ended: openEnded,
+    start_date: startDate,
     first_due_date: firstDue,
     billing_type: billing,
-    intro: special ? { count: Number(introCount), value: parseMoney(introValue) } : null,
+    intro: mode === "months" ? { count: Number(introCount), value: parseMoney(introValue) } : null,
+    goal: mode === "goal" ? { value: parseMoney(introValue), text: goalText } : null,
     first_payment:
       amount !== null
         ? {
             amount,
             counts_as_first: counts,
-            due_date: target.paymentDueDate,
+            due_date: firstDate || null,
             second: split ? { value: partTwo, due_date: partTwoDate } : null,
             charge,
           }
@@ -230,6 +263,14 @@ function TermsForm({
             <Copy className="size-4" /> Copiar
           </Button>
         </div>
+        <a
+          href={whatsappShareUrl(link)}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted"
+        >
+          <MessageCircle className="size-4" /> Enviar pelo meu WhatsApp
+        </a>
         <Button onClick={onClose} className="w-full">
           <Check className="size-4" /> Pronto
         </Button>
@@ -253,7 +294,7 @@ function TermsForm({
       <DialogHeader>
         <DialogTitle>Condições do contrato</DialogTitle>
         <DialogDescription>
-          {target.dealTitle}: escolha o que foi fechado e ajuste os números se precisar.
+          {target.dealTitle}: escolha o que foi fechado. Os dados do cliente ele mesmo preenche depois.
         </DialogDescription>
       </DialogHeader>
 
@@ -281,7 +322,7 @@ function TermsForm({
           <p className="text-sm font-medium text-foreground">
             Primeiro pagamento: {formatBrl(amount)}
             <span className="font-normal text-muted-foreground">
-              {target.paymentDueDate ? `, combinado para ${formatDateBr(target.paymentDueDate)}` : split ? "" : ", já pago"}
+              {firstDate ? (split ? "" : `, combinado para ${formatDateBr(firstDate)}`) : split ? "" : ", já pago"}
             </span>
           </p>
           <label className="flex items-center gap-2.5 text-sm">
@@ -293,18 +334,25 @@ function TermsForm({
             Dividido em 2x
           </label>
           {split && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="ct-part-one">1ª parte (R$)</Label>
                 <Input id="ct-part-one" inputMode="decimal" value={partOne} onChange={(e) => setPartOne(e.target.value)} />
-                <p className="text-[11px] text-muted-foreground">
-                  {target.paymentDueDate ? `Paga em ${formatDateBr(target.paymentDueDate)}` : "Já paga"}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ct-part-one-date">1ª parte, em</Label>
+                <Input id="ct-part-one-date" type="date" value={firstDate} onChange={(e) => setFirstDate(e.target.value)} />
+                <p className="text-[11px] text-muted-foreground">{firstDate ? "Ainda vai pagar" : "Em branco: já paga"}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>2ª parte (R$)</Label>
+                <p className="flex h-9 items-center text-sm tabular-nums text-foreground">
+                  {partTwo > 0 ? formatBrl(partTwo) : "Confira a 1ª parte"}
                 </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-part-two">2ª parte, em</Label>
                 <Input id="ct-part-two" type="date" value={partTwoDate} onChange={(e) => setPartTwoDate(e.target.value)} />
-                <p className="text-[11px] text-muted-foreground">{partTwo > 0 ? formatBrl(partTwo) : "Confira a 1ª parte"}</p>
               </div>
             </div>
           )}
@@ -317,19 +365,65 @@ function TermsForm({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="ct-monthly">Mensalidade (R$)</Label>
-          <Input id="ct-monthly" inputMode="decimal" placeholder="1.600,00" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+          <Label>Duração</Label>
+          <AppSelect value={openEnded ? "open" : "fixed"} onChange={(value) => setOpenEnded(value === "open")}>
+            <option value="fixed">Prazo determinado</option>
+            <option value="open">Prazo indeterminado</option>
+          </AppSelect>
         </div>
+        {!openEnded && (
+          <div className="space-y-1.5">
+            <Label htmlFor="ct-months">Quantos meses</Label>
+            <Input id="ct-months" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
+          </div>
+        )}
         <div className="space-y-1.5">
-          <Label htmlFor="ct-months">Prazo total (meses)</Label>
-          <Input id="ct-months" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
+          <Label htmlFor="ct-start">Início do contrato</Label>
+          <Input id="ct-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          {parsed.terms && !openEnded && (
+            <p className="text-[11px] text-muted-foreground">Termina em {formatDateBr(endDate(startDate, parsed.terms.months))}.</p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ct-first">Vencimento da {amount !== null && counts ? "2ª" : "1ª"} mensalidade</Label>
           <Input id="ct-first" type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
           <p className="text-[11px] text-muted-foreground">O dia se repete todo mês.</p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 border-t border-border pt-4 *:min-w-0 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label>Valor da mensalidade</Label>
+          <AppSelect value={mode} onChange={(value) => setMode(value as PriceMode)}>
+            <option value="same">O mesmo em todos os meses</option>
+            <option value="months">Menor nos primeiros meses, depois o normal</option>
+            <option value="goal">Menor até bater uma meta, depois o normal</option>
+          </AppSelect>
+        </div>
+        {mode === "months" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="ct-intro-count">Quantos meses com desconto</Label>
+            <Input id="ct-intro-count" inputMode="numeric" value={introCount} onChange={(e) => setIntroCount(e.target.value.replace(/\D/g, ""))} />
+            {amount !== null && counts && <p className="text-[11px] text-muted-foreground">Já contando a 1ª mensalidade.</p>}
+          </div>
+        )}
+        {mode === "goal" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="ct-goal">Meta para o valor subir</Label>
+            <Input id="ct-goal" value={goalText} onChange={(e) => setGoalText(e.target.value)} placeholder="Ex.: 20 matrículas" />
+          </div>
+        )}
+        {mode !== "same" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="ct-intro-value">{mode === "goal" ? "Valor até a meta (R$)" : "Valor com desconto (R$)"}</Label>
+            <Input id="ct-intro-value" inputMode="decimal" placeholder="1.000,00" value={introValue} onChange={(e) => setIntroValue(e.target.value)} />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="ct-monthly">{mode === "same" ? "Mensalidade (R$)" : "Valor normal (R$)"}</Label>
+          <Input id="ct-monthly" inputMode="decimal" placeholder="1.600,00" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
         </div>
         <div className="space-y-1.5">
           <Label>Forma de pagamento</Label>
@@ -343,31 +437,20 @@ function TermsForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2.5 text-sm">
-        <Checkbox checked={special} onCheckedChange={(checked) => setSpecial(checked === true)} />
-        Valor diferente nos primeiros meses
-      </label>
-      {special && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ct-intro-count">Quantos meses</Label>
-            <Input id="ct-intro-count" inputMode="numeric" value={introCount} onChange={(e) => setIntroCount(e.target.value.replace(/\D/g, ""))} />
-            {amount !== null && counts && <p className="text-[11px] text-muted-foreground">Já contando a 1ª mensalidade.</p>}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ct-intro-value">Valor por mês (R$)</Label>
-            <Input id="ct-intro-value" inputMode="decimal" placeholder="1.000,00" value={introValue} onChange={(e) => setIntroValue(e.target.value)} />
-          </div>
-        </div>
-      )}
-
       <div className="space-y-1.5">
         <Label htmlFor="ct-notes">Observações no contrato (opcional)</Label>
         <Textarea id="ct-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: inclui 2 campanhas por mês" />
       </div>
 
+      {mode !== "same" && amount !== null && counts && parseMoney(introValue) > 0 && parseMoney(introValue) !== amount && (
+        <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800">
+          O primeiro pagamento ({formatBrl(amount)}) é diferente do valor com desconto ({formatBrl(parseMoney(introValue))}). Confira se
+          é isso mesmo, porque os dois aparecem no contrato.
+        </p>
+      )}
+
       {parsed.terms ? (
-        <SchedulePreview charges={contractSchedule(parsed.terms)} />
+        <SchedulePreview terms={parsed.terms} />
       ) : (
         <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800">{parsed.error}</p>
       )}

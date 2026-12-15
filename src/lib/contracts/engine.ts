@@ -4,6 +4,7 @@ import {
   createCustomer,
   createPayment,
   createSubscription,
+  updateSubscriptionValue,
 } from './asaas';
 import { createDocument, documentStatus, signatureLink } from './autentique';
 import {
@@ -29,8 +30,9 @@ import {
   type ContractPluginRow,
 } from './plugin';
 import { asaasPlan, pendingFirstPayment } from './schedule';
-import { contractVariables, renderTemplate } from './template';
+import { contractFlags, contractVariables, renderTemplate } from './template';
 import {
+  describeLength,
   formatBrl,
   formatDateBr,
   type ClientData,
@@ -182,7 +184,7 @@ export async function startContract(
       form_token_hash: hashToken(token),
       form_token_enc: encryptText(token),
       form_expires_at: new Date(Date.now() + FORM_TTL_DAYS * 86_400_000).toISOString(),
-      events: [event('Contrato iniciado', true, `Mensalidade ${formatBrl(input.terms.monthly_value)} por ${input.terms.months} meses${model ? ` (modelo ${model.name})` : ''}`)],
+      events: [event('Contrato iniciado', true, `Mensalidade ${formatBrl(input.terms.monthly_value)}, ${describeLength(input.terms)}${model ? ` (modelo ${model.name})` : ''}`)],
     })
     .select(CONTRACT_COLUMNS)
     .single();
@@ -228,7 +230,7 @@ export async function startContract(
       input.accountId,
       contact.phone,
       leadName,
-      `Olá, ${firstName}! Para gerarmos o seu contrato, preencha seus dados neste link seguro:\n${link}`,
+      `Olá, ${firstName}! Para gerarmos o seu contrato, preciso de alguns dados: nome ou razão social, CPF ou CNPJ, endereço, e-mail e WhatsApp.\n\nÉ só preencher neste link seguro:\n${link}\n\nDepois disso, o contrato chega no seu e-mail para assinar.`,
     );
     outcomes.push(event('Link do formulário por WhatsApp', result.ok, result.detail));
   }
@@ -294,9 +296,15 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
     client,
     terms: contract.terms,
     paidAmount: contract.paid_amount,
-    contractor: { name: plugin.contractor_name, document: plugin.contractor_document },
+    contractor: {
+      name: plugin.contractor_name,
+      document: plugin.contractor_document,
+      rg: plugin.contractor_rg,
+      cpf: plugin.contractor_cpf,
+      address: plugin.contractor_address,
+    },
   });
-  const body = renderTemplate(contract.contract_body || pluginTemplate(plugin), vars);
+  const body = renderTemplate(contract.contract_body || pluginTemplate(plugin), vars, contractFlags(client, contract.terms));
   const title = `${plugin.contract_title} - ${client.name}`;
   const pdf = await contractPdf(title, body);
 
@@ -473,7 +481,7 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
           db,
           contract,
           { asaas_subscription_id: subscriptionId },
-          event(step, true, `${maxPayments}x ${formatBrl(value)} a partir de ${formatDateBr(nextDueDate)}`),
+          event(step, true, `${maxPayments ? `${maxPayments}x` : 'todo mês,'} ${formatBrl(value)} a partir de ${formatDateBr(nextDueDate)}`),
         );
       }
     }
@@ -659,6 +667,32 @@ export async function cancelContract(db: SupabaseClient, contractId: string): Pr
   const contract = await loadContract(db, contractId);
   if (contract.status === 'completed' || contract.status === 'canceled') return contract;
   return update(db, contract, { status: 'canceled', client_data_enc: null }, event('Cancelado', true, 'dados do cliente apagados'));
+}
+
+/** The client reached the agreed goal: Asaas charges the full fee from the next due date. */
+export async function confirmGoal(db: SupabaseClient, contractId: string): Promise<ContractRow> {
+  const contract = await loadContract(db, contractId);
+  const goal = contract.terms.goal;
+  if (!goal) throw new ContractError('Este contrato não tem meta combinada.');
+  if (goal.reached_at) return contract;
+  if (contract.status !== 'completed' || !contract.asaas_subscription_id) {
+    throw new ContractError('A meta só pode ser confirmada depois que o contrato estiver concluído.');
+  }
+  const plugin = await loadPlugin(db, contract.account_id);
+  const key = plugin ? asaasKey(plugin) : null;
+  if (!plugin || !key) throw new ContractError('Chave do Asaas ausente.');
+  const { monthly_value } = contract.terms;
+  try {
+    await updateSubscriptionValue(plugin.asaas_env, key, contract.asaas_subscription_id, monthly_value);
+  } catch (error) {
+    throw new ContractError(`O Asaas não mudou o valor: ${error instanceof Error ? error.message : 'erro'}`, 502);
+  }
+  return update(
+    db,
+    contract,
+    { terms: { ...contract.terms, goal: { ...goal, reached_at: new Date().toISOString() } } },
+    event('Meta atingida', true, `${goal.text}: mensalidade passou para ${formatBrl(monthly_value)}`),
+  );
 }
 
 /** "Tentar de novo" from the admin page. */

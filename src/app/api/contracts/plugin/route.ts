@@ -5,7 +5,7 @@ import { asaasPing, type AsaasEnv } from '@/lib/contracts/asaas';
 import { autentiquePing } from '@/lib/contracts/autentique';
 import { encryptText } from '@/lib/contracts/crypto';
 import { asaasKey, autentiqueKey, loadPlugin, lockedContractor, pluginMissing, requireMaster, siteUrl, type ContractorData } from '@/lib/contracts/plugin';
-import { DEFAULT_CONTRACT_TEMPLATE, TEMPLATE_VARIABLES } from '@/lib/contracts/template';
+import { DEFAULT_CONTRACT_TEMPLATE, TEMPLATE_CONDITIONS, TEMPLATE_VARIABLES, templateProblem } from '@/lib/contracts/template';
 
 function text(value: unknown, max = 300): string | undefined {
   return typeof value === 'string' ? value.trim().slice(0, max) : undefined;
@@ -32,6 +32,9 @@ export async function GET() {
       contractor_email: plugin?.contractor_email ?? '',
       contractor_phone: plugin?.contractor_phone ?? '',
       contractor_document: plugin?.contractor_document ?? '',
+      contractor_rg: plugin?.contractor_rg ?? '',
+      contractor_cpf: plugin?.contractor_cpf ?? '',
+      contractor_address: plugin?.contractor_address ?? '',
       email_sender_id: plugin?.email_sender_id ?? null,
       contract_title: plugin?.contract_title ?? 'Contrato de prestação de serviços',
       contract_template: plugin?.contract_template || DEFAULT_CONTRACT_TEMPLATE,
@@ -40,6 +43,7 @@ export async function GET() {
       webhook_url: `${siteUrl()}/api/contracts/autentique-webhook`,
       senders: senders ?? [],
       variables: TEMPLATE_VARIABLES,
+      conditions: TEMPLATE_CONDITIONS,
       missing: pluginMissing(plugin),
     });
   } catch (error) {
@@ -83,11 +87,13 @@ export async function PUT(request: Request) {
       if (value !== undefined) update[field] = value;
     }
     const contractor: Partial<ContractorData> = {};
-    for (const field of ['contractor_name', 'contractor_email', 'contractor_phone', 'contractor_document'] as const) {
+    for (const field of ['contractor_name', 'contractor_email', 'contractor_phone', 'contractor_document', 'contractor_rg', 'contractor_cpf', 'contractor_address'] as const) {
       const value = text(body[field]);
       if (value !== undefined) contractor[field] = field === 'contractor_email' ? value.toLowerCase() : value;
     }
     const template = text(body.contract_template, 40_000);
+    const problem = template ? templateProblem(template) : null;
+    if (problem) return NextResponse.json({ error: `Texto do contrato: ${problem}` }, { status: 400 });
     if (template !== undefined) update.contract_template = template === DEFAULT_CONTRACT_TEMPLATE ? '' : template;
     if (body.email_sender_id === null || typeof body.email_sender_id === 'string') {
       update.email_sender_id = body.email_sender_id || null;
@@ -104,6 +110,9 @@ export async function PUT(request: Request) {
           contractor_email: saved?.contractor_email ?? '',
           contractor_phone: saved?.contractor_phone ?? '',
           contractor_document: saved?.contractor_document ?? '',
+          contractor_rg: saved?.contractor_rg ?? '',
+          contractor_cpf: saved?.contractor_cpf ?? '',
+          contractor_address: saved?.contractor_address ?? '',
           ...contractor,
         }),
       );
