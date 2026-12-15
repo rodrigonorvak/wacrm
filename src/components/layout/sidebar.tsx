@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { warmRouteData } from "@/lib/route-warm";
+import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -22,7 +23,6 @@ import {
   LockKeyhole,
   LogOut,
   MessageSquare,
-  MoreHorizontal,
   Radio,
   Settings,
   Shield,
@@ -86,7 +86,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface NavItem {
+export interface NavItem {
   href: string;
   labelKey: string;
   icon: typeof LayoutDashboard;
@@ -102,7 +102,7 @@ interface NavItem {
   live?: boolean;
 }
 
-const navItems: NavItem[] = [
+export const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/calendar", labelKey: "calendar", icon: CalendarDays },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
@@ -121,9 +121,6 @@ const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
 ];
 
-const mobileNavItems = navItems.filter((item) =>
-  ["/dashboard", "/inbox", "/notifications", "/pipelines", "/calendar"].includes(item.href),
-);
 
 interface SidebarProps {
   /** Controlled on mobile by the Header's hamburger button. Ignored on lg+. */
@@ -175,8 +172,6 @@ export function Sidebar({
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const onCampaignsRoute = pathname.startsWith("/broadcasts");
   const emailActive = pathname.startsWith("/broadcasts/email");
-  const settingsActive =
-    pathname === "/settings" || pathname.startsWith("/settings/");
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -247,76 +242,13 @@ export function Sidebar({
         )}
       />
 
-      <nav
-        onPointerOver={warmFromEvent}
-        onTouchStart={warmFromEvent}
-        aria-label="Primary mobile"
-        className={cn(
-          "crm-sidebar fixed inset-x-0 bottom-0 z-50 flex h-16 items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-4px_20px_rgb(0_0_0_/_20%)] lg:hidden",
-          hideMobileNav && "max-lg:hidden",
-        )}
-      >
-        {mobileNavItems.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const badge =
-            item.href === "/notifications" && unreadNotifications > 0;
-          const supportLocked = isSupportSession && supportLockedPaths.has(item.href);
-          const itemClassName = cn(
-            "relative flex h-11 w-14 items-center justify-center rounded-2xl transition-colors",
-            active
-              ? "crm-mobile-tab-active bg-white text-[#e10073] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
-              : "text-white/75 active:bg-white/10",
-            supportLocked && "text-white/40",
-          );
-          const itemBody = (
-            <>
-              <item.icon className="h-5 w-5" />
-              {supportLocked && <LockKeyhole className="absolute -right-0.5 bottom-0.5 size-3.5 rounded-full bg-[#1c2340] p-0.5" />}
-              {badge && !supportLocked && (
-                <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-white ring-2 ring-[#e10073]" />
-              )}
-            </>
-          );
-          if (supportLocked) {
-            return (
-              <button
-                key={item.href}
-                type="button"
-                aria-label={`${t(item.labelKey as string)} — dados protegidos`}
-                aria-disabled="true"
-                onClick={() => toast.info("Acesso bloqueado para proteger os dados do cliente")}
-                className={itemClassName}
-              >
-                {itemBody}
-              </button>
-            );
-          }
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-label={t(item.labelKey as string)}
-              aria-current={active ? "page" : undefined}
-              className={itemClassName}
-            >
-              {itemBody}
-            </Link>
-          );
-        })}
-        <Link
-            href="/settings"
-            aria-label={t("settings")}
-            aria-current={settingsActive ? "page" : undefined}
-            className={cn(
-              "flex h-11 w-14 items-center justify-center rounded-2xl transition-colors",
-              settingsActive
-                ? "crm-mobile-tab-active bg-white text-[#e10073] shadow-[0_4px_14px_rgb(0_0_0_/_25%)]"
-                : "text-white/75 active:bg-white/10",
-            )}
-          >
-            <MoreHorizontal className="h-5 w-5" />
-        </Link>
-      </nav>
+      <MobileTabBar
+        hidden={hideMobileNav}
+        unreadInbox={totalUnread}
+        unreadNotifications={unreadNotifications}
+        isSupportSession={isSupportSession}
+        supportLockedPaths={supportLockedPaths}
+      />
 
       <aside
         onPointerOver={warmFromEvent}

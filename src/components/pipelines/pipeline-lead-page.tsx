@@ -755,7 +755,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
           <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-              <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
                 <ArrowLeft className="size-4" /> Voltar
               </Link>
               <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -886,13 +886,13 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
   return (
     <div data-lead-page>
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-16">
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-16 max-lg:space-y-4 max-lg:pb-[calc(80px+env(safe-area-inset-bottom))]">
       <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
             <ArrowLeft className="size-4" /> Voltar
           </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-3 max-lg:mt-0">
             <h1 className="truncate text-2xl font-bold text-foreground sm:text-3xl">{displayName}</h1>
             <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
               ID: {deal.id.slice(0, 8).toUpperCase()}
@@ -1416,7 +1416,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       />
 
       {contact && (
-        <div className="fixed bottom-4 left-4 z-40">
+        <div className="fixed bottom-4 left-4 z-40 max-lg:hidden">
           <ScheduledMessageDialog key={contact.id} contactId={contact.id} contactName={contact.name} />
         </div>
       )}

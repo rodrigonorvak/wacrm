@@ -6,7 +6,7 @@ export const RESERVED_FORM_SLUGS = new Set([
   "account-denied", "account-pending", "account-status", "admin", "agents", "api", "apple-icon",
   "auth", "automations", "broadcasts", "calendar", "change-password", "contacts", "dashboard",
   "email", "f", "favicon", "flows", "forgot-password", "forms", "icon", "inbox", "join", "login",
-  "logout", "monitor", "notifications", "pipelines", "politica-de-privacidade", "politica-de-servico",
+  "logout", "monitor", "more", "celular", "notifications", "pipelines", "politica-de-privacidade", "politica-de-servico",
   "robots", "settings", "signup", "sitemap", "static", "www", "crm", "malybo", "suporte", "help",
 ]);
 

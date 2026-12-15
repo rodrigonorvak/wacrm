@@ -171,9 +171,9 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="space-y-6 max-lg:space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold text-foreground">Notificações</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Avisos da equipe, leads aguardando resposta e mensagens da administração aparecem aqui.
@@ -182,6 +182,7 @@ export default function NotificationsPage() {
         <Button
           variant="outline"
           size="sm"
+          className="max-lg:ml-auto max-lg:rounded-full"
           disabled={unreadIds.length === 0 || markingAll}
           onClick={markAllRead}
         >

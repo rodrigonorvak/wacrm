@@ -1297,3 +1297,19 @@ html.crm-theme-switching * {
 @media (prefers-reduced-motion: reduce) {
   .form-step-in, .form-q-in-up, .form-q-in-down, .form-error-in, .form-option-active, .form-plane, .form-field-enter { animation: none; }
 }
+
+/* mobile-app-feel: phone gets native-app touch behaviour. */
+@media (max-width: 1023px) {
+  html,
+  body {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  a,
+  button {
+    touch-action: manipulation;
+  }
+  .pipeline-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+}

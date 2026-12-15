@@ -25,6 +25,7 @@ import {
 import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { PIPELINE_STAGE_COLOR_OPTIONS, PIPELINE_STAGE_NO_COLOR } from "@/lib/pipelines/stage-colors";
 import { DealCard } from "./deal-card";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   BadgeDollarSign,
@@ -100,6 +101,12 @@ export function PipelineBoard({
   onDismissAttention,
 }: PipelineBoardProps) {
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const [mobileIndex, setMobileIndex] = useState(0);
+  const [coarsePointer] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches,
+  );
   const scheduledContacts = useScheduledContacts();
 
   const sortedStages = useMemo(
@@ -147,13 +154,37 @@ export function PipelineBoard({
   }, [sortedStages, deals]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(PointerSensor, {
+      // Touch: long-press to drag, so a sideways swipe changes stage instead.
+      activationConstraint: coarsePointer ? { delay: 350, tolerance: 8 } : { distance: 5 },
+    }),
     useSensor(KeyboardSensor),
   );
 
   const activeDeal = activeDealId
     ? deals.find((deal) => deal.id === activeDealId) ?? null
     : null;
+
+  // Phone: each stage is one full-width page; the tabs follow the swipe.
+  function handleBoardScroll() {
+    const el = scrollRef.current;
+    if (!el || window.matchMedia("(min-width: 1024px)").matches) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const page = first ? first.offsetWidth + 12 : el.clientWidth;
+    const index = Math.max(0, Math.min(sortedStages.length - 1, Math.round(el.scrollLeft / page)));
+    if (index !== mobileIndex) {
+      setMobileIndex(index);
+      const tab = tabsRef.current?.children[index] as HTMLElement | undefined;
+      tab?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }
+
+  function goToStage(index: number) {
+    const el = scrollRef.current;
+    const column = el?.children[index] as HTMLElement | undefined;
+    if (!el || !column) return;
+    el.scrollTo({ left: column.offsetLeft - el.offsetLeft, behavior: "smooth" });
+  }
 
   function handleDragStart(event: DragStartEvent) {
     setActiveDealId(String(event.active.id));
@@ -183,7 +214,41 @@ export function PipelineBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="pipeline-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 lg:snap-none">
+      <div
+        ref={tabsRef}
+        role="tablist"
+        aria-label="Etapas"
+        className="pipeline-scroll -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 sm:-mx-6 sm:px-6 lg:hidden"
+      >
+        {sortedStages.map((stage, index) => {
+          const count = dealsByStage.get(stage.id)?.length ?? 0;
+          const active = index === mobileIndex;
+          return (
+            <button
+              key={stage.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => goToStage(index)}
+              className={cn(
+                "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors [-webkit-tap-highlight-color:transparent]",
+                active
+                  ? "bg-foreground text-background"
+                  : "bg-white text-muted-foreground ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ backgroundColor: stage.color || "#94a3b8" }} />
+              {stage.name}
+              <span className={cn("tabular-nums", active ? "opacity-70" : "opacity-60")}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        ref={scrollRef}
+        onScroll={handleBoardScroll}
+        className="pipeline-scroll -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:snap-none lg:px-0"
+      >
         {sortedStages.map((stage) => (
           <StageColumn
             key={stage.id}
@@ -302,7 +367,7 @@ function StageColumn({
   const isLeadColumn = currentType === "lead";
 
   return (
-    <section className="flex w-[84vw] min-w-[250px] max-w-[320px] shrink-0 snap-start flex-col rounded-2xl bg-white/70 p-3 sm:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
+    <section className="flex w-[calc(100vw-32px)] shrink-0 snap-start snap-always flex-col rounded-2xl bg-white/70 p-3 sm:w-[calc(100vw-48px)] sm:p-4 md:w-[360px] lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
       <header
         className="-mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 rounded-t-xl border-b border-border px-3 py-3 sm:-mx-4 sm:-mt-4 sm:px-4"
         style={stage.color ? { backgroundColor: `${stage.color}14` } : undefined}

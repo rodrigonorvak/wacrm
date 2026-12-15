@@ -36,6 +36,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const mobileConversationOpen =
     pathname === "/inbox" && searchParams.has("c");
+  // Full-screen inner screens on the phone: no tab bar.
+  const mobileDetailScreen =
+    mobileConversationOpen ||
+    /^\/(pipelines|forms|flows|automations|broadcasts)\/[^/]+/.test(pathname);
   const supportRouteAllowed = pathname === "/automations"
     || pathname === "/automations/new"
     || /^\/automations\/[^/]+\/edit$/.test(pathname);
@@ -82,7 +86,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <Sidebar
         open={sidebarOpen}
         onClose={closeSidebar}
-        hideMobileNav={mobileConversationOpen}
+        hideMobileNav={mobileDetailScreen}
       />
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className={mobileConversationOpen ? "max-lg:hidden" : undefined}>
@@ -91,7 +95,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main
           className={cn(
-            "app-canvas min-h-0 flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-24 lg:pb-6",
+            "app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(84px+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(92px+env(safe-area-inset-bottom))] lg:p-6",
+            mobileDetailScreen && !mobileConversationOpen && "max-lg:pb-[calc(24px+env(safe-area-inset-bottom))]",
             mobileConversationOpen && "max-lg:!overflow-hidden max-lg:!p-0 max-lg:!pb-0",
           )}
         >

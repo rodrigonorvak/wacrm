@@ -4,32 +4,7 @@ import { useEffect, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-
-function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-async function saveSubscription(sub: PushSubscription) {
-  const json = sub.toJSON();
-  await fetch("/api/push/subscribe", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
-  });
-}
-
-async function subscribe(registration: ServiceWorkerRegistration): Promise<PushSubscription> {
-  const existing = await registration.pushManager.getSubscription();
-  if (existing) return existing;
-  const response = await fetch("/api/push/key");
-  if (!response.ok) throw new Error("push key unavailable");
-  const { publicKey } = (await response.json()) as { publicKey: string };
-  return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-}
+import { enablePush, isInstalledApp, pushSupported, registerWorker, rememberInstalledApp, sendTestPush, syncSubscription } from "@/lib/push/client";
 
 const DISMISS_KEY = "crm:push-card-dismissed";
 
@@ -42,19 +17,16 @@ export function PushSetup() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (!pushSupported()) return;
+    rememberInstalledApp();
     let alive = true;
-    navigator.serviceWorker
-      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+    registerWorker()
       .then(async (registration) => {
         if (Notification.permission === "granted") {
-          const sub = await subscribe(registration);
-          await saveSubscription(sub);
+          await syncSubscription(registration);
           return;
         }
-        const installed =
-          window.matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://");
-        if (alive && Notification.permission === "default" && installed && sessionStorage.getItem(DISMISS_KEY) !== "1") {
+        if (alive && Notification.permission === "default" && isInstalledApp() && sessionStorage.getItem(DISMISS_KEY) !== "1") {
           setShowCard(true);
         }
       })
@@ -67,17 +39,13 @@ export function PushSetup() {
   const enable = async () => {
     setBusy(true);
     try {
-      const permission = await Notification.requestPermission();
+      const permission = await enablePush();
+      setShowCard(false);
       if (permission !== "granted") {
         toast.error("Notificações bloqueadas. Libere nas configurações do celular.");
-        setShowCard(false);
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
-      const sub = await subscribe(registration);
-      await saveSubscription(sub);
-      setShowCard(false);
-      await fetch("/api/push/test", { method: "POST" });
+      await sendTestPush();
       toast.success("Pronto! Você vai receber um aviso a cada lead novo.");
     } catch (error) {
       console.error("[push] enable failed:", error);
@@ -89,7 +57,7 @@ export function PushSetup() {
 
   if (!showCard) return null;
   return (
-    <div className="crm-page-enter fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-xl border border-border bg-card p-4 shadow-xl sm:right-4 sm:left-auto sm:mx-0">
+    <div className="crm-page-enter fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-50 lg:bottom-3 mx-auto max-w-md rounded-xl border border-border bg-card p-4 shadow-xl sm:right-4 sm:left-auto sm:mx-0">
       <button
         type="button"
         aria-label="Fechar"

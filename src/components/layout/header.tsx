@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import { ChevronLeft, LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -31,6 +31,7 @@ const pageTitles: Record<string, string> = {
   "/flows": "flows",
   "/monitor": "monitor",
   "/agents": "agents",
+  "/more": "more",
   "/settings": "settings",
 };
 
@@ -55,6 +56,16 @@ export function Header({ onOpenSidebar }: HeaderProps) {
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // Inner screens get a back arrow on the phone (lists live in the tab bar).
+  const depth = pathname.split("/").filter(Boolean).length;
+  const settingsTab = pathname === "/settings" ? searchParams.get("tab") : null;
+  const showBack = depth > 1 || (settingsTab !== null && settingsTab !== "overview");
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push(depth > 1 ? `/${pathname.split("/")[1]}` : "/more");
+  };
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
@@ -62,25 +73,37 @@ export function Header({ onOpenSidebar }: HeaderProps) {
     "U";
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-3 bg-transparent px-4 lg:px-8">
-      <div className="flex min-w-0 items-center gap-2.5">
-        {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 bg-transparent px-4 pt-[env(safe-area-inset-top)] lg:h-16 lg:px-8 lg:pt-0">
+      <div className="flex min-w-0 items-center gap-1.5 lg:gap-2.5">
+        {showBack && (
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Voltar"
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-black/5 lg:hidden"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+        )}
+        {/* Drawer button: tablets only (the phone has the tab bar's "Mais"). */}
         <button
           type="button"
           onClick={onOpenSidebar}
           aria-label={t("openMenu")}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white hover:text-foreground lg:hidden"
+          className="hidden h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white hover:text-foreground md:flex lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <h1 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+        <h1 className="truncate text-[22px] font-bold tracking-tight text-foreground sm:text-2xl lg:text-2xl lg:font-semibold">
           {t(titleKey as string)}
         </h1>
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
-        <ThemeToggle />
-        <div className="lg:hidden">
+        <div className="max-lg:hidden">
+          <ThemeToggle />
+        </div>
+        <div className="hidden md:block lg:hidden">
         <DropdownMenu>
         <DropdownMenuTrigger
           className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-muted/70 focus:bg-muted/70 focus:outline-none data-popup-open:bg-muted/70 sm:gap-3 sm:pl-1 sm:pr-3"

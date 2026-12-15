@@ -440,16 +440,16 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 max-md:gap-0">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <h1 className="text-2xl font-bold text-foreground max-lg:hidden">{t('title')}</h1>
+          <p className="text-sm text-muted-foreground mt-1 max-lg:mt-0">
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:hidden">
           {canEditSettings && (
             <Button
               variant="outline"
@@ -485,7 +485,7 @@ export default function ContactsPage() {
       {/* Search + tag filter */}
       <div className="space-y-2">
         <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative w-full max-w-sm">
+          <div className="relative w-full max-w-sm max-md:max-w-none">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               value={search}
@@ -496,7 +496,7 @@ export default function ContactsPage() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground"
+              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-11 max-md:rounded-full max-md:pl-9 max-md:text-[16px]"
             />
           </div>
 
@@ -637,8 +637,81 @@ export default function ContactsPage() {
         </div>
       )}
 
+      {/* Phone: contact list */}
+      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(0_0_0_/_4%)] md:hidden dark:bg-card">
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="size-6 animate-spin text-primary" />
+          </div>
+        ) : contacts.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <Users className="size-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              {hasActiveFilters ? t('noContactsMatch') : t('noContactsYet')}
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {contacts.map((contact) => {
+              const name = contact.name || contact.email || t('unnamed');
+              const pipeline = contact.pipelines?.[0];
+              return (
+                <li key={contact.id}>
+                  <button
+                    type="button"
+                    onClick={() => openDetail(contact.id)}
+                    className="flex min-h-[68px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-muted/70 [-webkit-tap-highlight-color:transparent]"
+                  >
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-semibold text-primary">
+                      {name.trim().charAt(0).toUpperCase() || '?'}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-foreground">{name}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">
+                        {contact.phone || contact.email || '—'}
+                        {contact.company ? ` · ${contact.company}` : ''}
+                      </span>
+                      {(pipeline || (contact.tags?.length ?? 0) > 0) && (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {pipeline && (
+                            <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-400">
+                              {pipeline.stage ? `${pipeline.name} · ${pipeline.stage}` : pipeline.name}
+                            </span>
+                          )}
+                          {(contact.tags ?? []).slice(0, 2).map((tag) => (
+                            <span
+                              key={tag.id}
+                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
+                              style={{ backgroundColor: tag.color + '20', color: tag.color }}
+                            >
+                              {tag.name}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* Phone: new contact */}
+      {canEdit && (
+        <button
+          type="button"
+          aria-label={t('addContactBtn')}
+          onClick={openAddForm}
+          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-2xl shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 md:hidden"
+        >
+          <Plus className="size-6" />
+        </button>
+      )}
+
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)] max-md:hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">

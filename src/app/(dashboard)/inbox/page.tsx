@@ -599,7 +599,10 @@ function InboxPageInner() {
     <div
       className={cn(
         "flex h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]",
-        hasActiveConv && "max-lg:h-full max-lg:rounded-none max-lg:shadow-none",
+        hasActiveConv
+          ? "max-lg:h-full max-lg:rounded-none max-lg:shadow-none"
+          : // Phone list: edge to edge, exactly between the header and the tab bar.
+            "max-lg:rounded-none max-lg:shadow-none max-sm:-mx-4 max-sm:-mt-4 max-sm:-mb-6 max-sm:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:-mt-6 sm:max-lg:-mb-8 sm:max-lg:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]",
       )}
     >
       {/* WhatsApp connection banner — in the flex column, not absolute,

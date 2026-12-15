@@ -1050,13 +1050,13 @@ export default function PipelinesPage() {
   const boardReady = !selectedPipelineId || boardLoadedFor === selectedPipelineId;
 
   return (
-    <div data-pipeline-board className="space-y-6">
+    <div data-pipeline-board className="space-y-3 lg:space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#e6ebf2] bg-white p-3 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 max-lg:-mt-1 lg:rounded-2xl lg:border lg:border-[#e6ebf2] lg:bg-white lg:p-3 lg:shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between">
+        <div className="pipeline-toolbar flex min-w-0 items-center gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] sm:max-lg:-mx-6 sm:max-lg:px-6 lg:flex-wrap">
           {/* Pipeline selector dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors">
+            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:rounded-full">
               <GitBranch className="text-primary h-4 w-4" />
               <span className="font-semibold">
                 {selectedPipeline?.name ?? t('selectPipeline')}
@@ -1201,7 +1201,7 @@ export default function PipelinesPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+        <div className="hidden flex-wrap items-center gap-2 sm:flex xl:justify-end">
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
@@ -1663,6 +1663,18 @@ export default function PipelinesPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Phone: floating "new lead" button above the tab bar. */}
+      {canCreateDeals && selectedPipelineId && stages.length > 0 && (
+        <button
+          type="button"
+          aria-label={t('addDeal')}
+          onClick={() => handleAddDeal()}
+          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-2xl shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 sm:hidden"
+        >
+          <Plus className="size-6" />
+        </button>
+      )}
 
       {/* Pipeline Settings */}
       {selectedPipeline && (

@@ -20,6 +20,7 @@ import {
   CircleCheck,
   Trash2,
   X,
+  MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -132,17 +133,34 @@ export function LeadQuickActions({
 
   return (
     <>
-    <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-h-[calc(100dvh-2rem)] flex-col items-end gap-2 sm:right-6 sm:bottom-6">
+    {/* Phone: app-style action bar fixed at the bottom. */}
+    <MobileActionBar
+      whatsappHref={whatsappHref}
+      callHref={cleanPhone ? `tel:${cleanPhone}` : undefined}
+      canManageLead={canManageLead}
+      onChangeStage={onChangeStage}
+      onAddNote={onAddNote}
+      onMore={() => setExpanded(true)}
+    />
+    {expanded && (
+      <button
+        type="button"
+        aria-label="Fechar ações do lead"
+        onClick={() => setExpanded(false)}
+        className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+      />
+    )}
+    <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-h-[calc(100dvh-2rem)] flex-col items-end gap-2 sm:right-6 sm:bottom-6 max-lg:inset-x-0 max-lg:right-0 max-lg:bottom-0 max-lg:items-stretch">
       {expanded && (
         <nav
           id="lead-quick-actions-list"
           aria-label="Ações do lead"
-          className="flex max-h-[calc(100dvh-6rem)] flex-col items-end gap-2 overflow-y-auto p-1"
+          className="flex max-h-[calc(100dvh-6rem)] flex-col items-end gap-2 overflow-y-auto p-1 max-lg:max-h-[75dvh] max-lg:items-stretch max-lg:gap-0 max-lg:rounded-t-3xl max-lg:bg-background max-lg:px-2 max-lg:pt-3 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:shadow-[0_-8px_30px_rgb(0_0_0_/_15%)]"
         >
           {actions.map((action) => {
             const Icon = action.icon;
-            const className = `inline-flex min-h-10 max-w-[min(21rem,calc(100vw-5rem))] items-center gap-2.5 rounded-full border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${action.disabled ? "pointer-events-none opacity-45" : ""}`;
-            const content = <><span className="truncate">{action.label}</span><Icon className={`size-4 shrink-0 ${action.color}`} /></>;
+            const className = `inline-flex min-h-10 max-w-[min(21rem,calc(100vw-5rem))] items-center gap-2.5 rounded-full border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-[52px] max-lg:max-w-none max-lg:flex-row-reverse max-lg:justify-end max-lg:gap-3.5 max-lg:rounded-xl max-lg:border-0 max-lg:px-4 max-lg:text-[15px] max-lg:font-medium max-lg:shadow-none max-lg:active:bg-muted ${action.disabled ? "pointer-events-none opacity-45" : ""}`;
+            const content = <><span className="truncate">{action.label}</span><Icon className={`size-4 shrink-0 max-lg:size-5 ${action.color}`} /></>;
 
             if (action.href && !action.disabled) {
               if (action.external) {
@@ -194,7 +212,7 @@ export function LeadQuickActions({
         aria-controls="lead-quick-actions-list"
         title={expanded ? "Fechar" : "Ações do lead"}
         onClick={() => setExpanded((current) => !current)}
-        className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+        className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none max-lg:hidden"
       >
         {expanded ? <X className="size-5" /> : <Plus className="size-5" />}
       </button>
@@ -238,5 +256,59 @@ export function LeadQuickActions({
       </DialogContent>
     </Dialog>
     </>
+  );
+}
+function MobileActionBar({
+  whatsappHref,
+  callHref,
+  canManageLead,
+  onChangeStage,
+  onAddNote,
+  onMore,
+}: {
+  whatsappHref?: string;
+  callHref?: string;
+  canManageLead: boolean;
+  onChangeStage: () => void;
+  onAddNote: () => void;
+  onMore: () => void;
+}) {
+  const item =
+    "flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium text-foreground active:bg-muted [-webkit-tap-highlight-color:transparent]";
+  const off = "pointer-events-none opacity-40";
+  const whatsappExternal = Boolean(whatsappHref?.startsWith("https://"));
+  return (
+    <nav
+      aria-label="Ações rápidas"
+      className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-black/[0.06] bg-white/95 px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden dark:border-white/10 dark:bg-card/95"
+    >
+      {whatsappHref && !whatsappExternal ? (
+        <Link href={whatsappHref} className={item}>
+          <MessageCircle className="size-[22px] text-[#25d366]" />
+          WhatsApp
+        </Link>
+      ) : (
+        <a href={whatsappHref} target="_blank" rel="noreferrer" className={`${item} ${whatsappHref ? "" : off}`}>
+          <MessageCircle className="size-[22px] text-[#25d366]" />
+          WhatsApp
+        </a>
+      )}
+      <a href={callHref} className={`${item} ${callHref ? "" : off}`}>
+        <Phone className="size-[22px] text-sky-600" />
+        Ligar
+      </a>
+      <button type="button" onClick={onChangeStage} disabled={!canManageLead} className={`${item} disabled:opacity-40`}>
+        <CircleCheck className="size-[22px] text-emerald-600" />
+        Etapa
+      </button>
+      <button type="button" onClick={onAddNote} disabled={!canManageLead} className={`${item} disabled:opacity-40`}>
+        <SquarePen className="size-[22px] text-violet-600" />
+        Nota
+      </button>
+      <button type="button" onClick={onMore} className={item}>
+        <MoreHorizontal className="size-[22px] text-muted-foreground" />
+        Mais
+      </button>
+    </nav>
   );
 }

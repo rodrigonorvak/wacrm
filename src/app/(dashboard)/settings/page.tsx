@@ -11,6 +11,7 @@ import { SettingsOverview } from '@/components/settings/settings-overview';
 import { ProfileForm } from '@/components/settings/profile-form';
 import { SecurityPanel } from '@/components/settings/security-panel';
 import { AppearancePanel } from '@/components/settings/appearance-panel';
+import { MobilePanel } from '@/components/settings/mobile-panel';
 import { WhatsAppConfig } from '@/components/settings/whatsapp-config';
 import { MetaIntegrations } from '@/components/settings/meta-integrations';
 import { IntegrationsOverview } from '@/components/settings/integrations-overview';
@@ -106,6 +107,7 @@ function SettingsPageInner() {
     profile: <ProfileForm />,
     security: <SecurityPanel />,
     appearance: <AppearancePanel />,
+    mobile: <MobilePanel />,
     whatsapp: <WhatsAppConfig />,
     integrations: integration === 'meta' ? (
       <MetaIntegrations onBack={() => go('integrations')} />
