@@ -28,6 +28,7 @@ import type {
   ResponseTimeSummary,
 } from '@/lib/dashboard/types'
 
+import { MobileHome } from '@/components/dashboard/mobile-home'
 import { MetricCard } from '@/components/dashboard/metric-card'
 import { SkeletonCard } from '@/components/dashboard/skeleton'
 import { QuickActions } from '@/components/dashboard/quick-actions'
@@ -131,7 +132,18 @@ export default function DashboardPage() {
   )
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-3 lg:space-y-6">
+      <MobileHome
+        name={profile?.full_name?.trim() || 'Olá!'}
+        metrics={metricsLoading ? null : metrics}
+        pipeline={pipeline}
+        series={series[range]}
+        range={range}
+        onRangeChange={handleRangeChange}
+        currency={defaultCurrency}
+      />
+
+      <div className="space-y-6 max-lg:hidden">
       {/* Greeting + date */}
       <div className="flex flex-col gap-0.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0">
@@ -259,6 +271,8 @@ export default function DashboardPage() {
             currency={defaultCurrency}
           />
         </div>
+      </div>
+
       </div>
 
       {/* Response time */}

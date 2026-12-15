@@ -2,80 +2,58 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, LockKeyhole, LogOut, Settings, Smartphone, type LucideIcon } from "lucide-react";
+import { ChevronRight, LockKeyhole, LogOut, Moon, Settings, Smartphone, Sun, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlatformFeatureAccess } from "@/components/platform/feature-access-provider";
+import { useDarkMode } from "@/components/layout/mobile-header";
 import { navItems } from "@/components/layout/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 // The tab bar already holds these.
-const IN_TAB_BAR = new Set(["/pipelines", "/inbox", "/contacts", "/notifications"]);
+const IN_TAB_BAR = new Set(["/dashboard", "/pipelines", "/inbox", "/contacts"]);
 
-const TONES: Record<string, string> = {
-  "/dashboard": "bg-sky-500",
-  "/calendar": "bg-orange-500",
-  "/monitor": "bg-emerald-500",
-  "/agents": "bg-violet-500",
-  "/broadcasts": "bg-rose-500",
-  "/forms": "bg-pink-500",
-  "/automations": "bg-amber-500",
-  "/flows": "bg-indigo-500",
-};
-
-function Row({
-  href,
-  icon: Icon,
-  label,
-  tone,
-  locked,
-  onClick,
-}: {
-  href?: string;
-  icon: LucideIcon;
-  label: string;
-  tone: string;
-  locked?: boolean;
-  onClick?: () => void;
-}) {
+function Tile({ href, icon: Icon, label, locked }: { href: string; icon: LucideIcon; label: string; locked: boolean }) {
+  const className = "flex min-h-[116px] flex-col justify-between rounded-[28px] bg-card p-4 transition-transform";
   const body = (
     <>
-      <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-[9px] text-white", tone)}>
-        <Icon className="size-[18px]" strokeWidth={2} />
+      <span className="flex items-start justify-between">
+        <span className="flex size-11 items-center justify-center rounded-full bg-muted text-foreground">
+          <Icon className="size-5" strokeWidth={1.9} />
+        </span>
+        {locked && <LockKeyhole className="size-4 text-muted-foreground" aria-label="Bloqueado" />}
       </span>
-      <span className="flex-1 text-[15px] font-medium text-foreground">{label}</span>
-      {locked ? (
-        <LockKeyhole className="size-4 text-muted-foreground" />
-      ) : (
-        <ChevronRight className="size-4 text-muted-foreground/60" />
-      )}
+      <span className="text-[15px] leading-tight font-semibold text-foreground">{label}</span>
     </>
   );
-  const className =
-    "flex min-h-[52px] w-full items-center gap-3 px-4 text-left transition-colors active:bg-muted/70 [-webkit-tap-highlight-color:transparent]";
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} className={className}>
-        {body}
-      </button>
-    );
-  }
-  if (locked || !href) return <div className={cn(className, "opacity-50")}>{body}</div>;
-  return (
-    <Link href={href} className={className}>
+  return locked ? (
+    <div className={cn(className, "opacity-55")}>{body}</div>
+  ) : (
+    <Link href={href} className={cn(className, "active:scale-[0.98]")}>
       {body}
     </Link>
   );
 }
 
-function Group({ title, children }: { title?: string; children: React.ReactNode }) {
-  return (
-    <section>
-      {title && <h2 className="mb-1.5 px-4 text-[13px] font-medium text-muted-foreground">{title}</h2>}
-      <div className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgb(0_0_0_/_4%)]">
-        {children}
-      </div>
-    </section>
+function Row({ href, icon: Icon, label, onClick }: { href?: string; icon: LucideIcon; label: string; onClick?: () => void }) {
+  const className = "flex min-h-[60px] w-full items-center gap-3 px-3 text-left active:opacity-70 [-webkit-tap-highlight-color:transparent]";
+  const body = (
+    <>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+        <Icon className="size-[18px]" strokeWidth={1.9} />
+      </span>
+      <span className="flex-1 text-[15px] font-medium text-foreground">{label}</span>
+      {href && <ChevronRight className="size-4 text-muted-foreground" />}
+    </>
+  );
+  return href ? (
+    <Link href={href} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
+    </button>
   );
 }
 
@@ -84,51 +62,45 @@ export default function MorePage() {
   const t = useTranslations("Sidebar");
   const { profile, account, signOut } = useAuth();
   const { features, loading } = usePlatformFeatureAccess();
+  const { dark, toggle } = useDarkMode();
   const name = profile?.full_name || profile?.email || "Usuário";
-  const initial = name.charAt(0).toUpperCase();
-
-  const items = navItems.filter((item) => !IN_TAB_BAR.has(item.href));
-  const sections = [...new Set(items.map((item) => item.section ?? "Geral"))];
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 pb-4">
-      <Link
-        href="/settings?tab=profile"
-        className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgb(0_0_0_/_4%)] active:bg-muted/70"
-      >
+    <div className="mx-auto max-w-lg space-y-3">
+      <Link href="/settings?tab=profile" className="flex items-center gap-3.5 rounded-[28px] bg-primary p-4 text-white transition-transform active:scale-[0.99]">
         <Avatar className="size-14">
           {profile?.avatar_url ? <AvatarImage src={profile.avatar_url} alt={name} /> : null}
-          <AvatarFallback className="bg-primary/10 text-lg font-semibold text-primary">{initial}</AvatarFallback>
+          <AvatarFallback className="bg-[#fff] text-lg font-semibold text-[#c90067]">{name.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-semibold text-foreground">{name}</p>
-          <p className="truncate text-[13px] text-muted-foreground">{account?.name ?? profile?.email}</p>
-        </div>
-        <ChevronRight className="size-4 text-muted-foreground/60" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[18px] font-semibold">{name}</span>
+          <span className="block truncate text-[13px] text-white/85">{account?.name ?? profile?.email}</span>
+        </span>
+        <span className="flex size-11 items-center justify-center rounded-full bg-[#fff] text-[#121214]">
+          <ChevronRight className="size-5" />
+        </span>
       </Link>
 
-      {sections.map((section) => (
-        <Group key={section} title={section === "Geral" ? undefined : section}>
-          {items
-            .filter((item) => (item.section ?? "Geral") === section)
-            .map((item) => (
-              <Row
-                key={item.href}
-                href={item.href}
-                icon={item.icon}
-                label={t(item.labelKey as string)}
-                tone={TONES[item.href] ?? "bg-slate-500"}
-                locked={Boolean(item.feature && (loading || !features[item.feature]))}
-              />
-            ))}
-        </Group>
-      ))}
+      <div className="grid grid-cols-2 gap-3">
+        {navItems
+          .filter((item) => !IN_TAB_BAR.has(item.href))
+          .map((item) => (
+            <Tile
+              key={item.href}
+              href={item.href}
+              icon={item.icon}
+              label={t(item.labelKey as string)}
+              locked={Boolean(item.feature && (loading || !features[item.feature]))}
+            />
+          ))}
+      </div>
 
-      <Group title="Conta">
-        <Row href="/settings?tab=mobile" icon={Smartphone} label="Celular e notificações" tone="bg-primary" />
-        <Row href="/settings" icon={Settings} label={t("settings")} tone="bg-slate-500" />
-        <Row icon={LogOut} label="Sair" tone="bg-red-500" onClick={signOut} />
-      </Group>
+      <section className="rounded-[28px] bg-card p-2">
+        <Row href="/settings" icon={Settings} label={t("settings")} />
+        <Row href="/settings?tab=mobile" icon={Smartphone} label="Celular e notificações" />
+        <Row icon={dark ? Sun : Moon} label={dark ? "Usar modo claro" : "Usar modo escuro"} onClick={toggle} />
+        <Row icon={LogOut} label="Sair" onClick={signOut} />
+      </section>
     </div>
   );
 }

@@ -245,7 +245,6 @@ export function Sidebar({
       <MobileTabBar
         hidden={hideMobileNav}
         unreadInbox={totalUnread}
-        unreadNotifications={unreadNotifications}
         isSupportSession={isSupportSession}
         supportLockedPaths={supportLockedPaths}
       />

@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import type { Notification } from "@/types";
 import { AlarmClock, Bell, CalendarClock, CheckCheck, Loader2, Megaphone, MessageCircle, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -182,7 +183,7 @@ export default function NotificationsPage() {
         <Button
           variant="outline"
           size="sm"
-          className="max-lg:ml-auto max-lg:rounded-full"
+          className="max-lg:ml-auto max-lg:h-11 max-lg:border-0 max-lg:!bg-[var(--m-tile)] max-lg:px-4"
           disabled={unreadIds.length === 0 || markingAll}
           onClick={markAllRead}
         >
@@ -196,7 +197,7 @@ export default function NotificationsPage() {
       </div>
 
       {notifications.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40">
+        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 max-lg:rounded-[28px] max-lg:border-0 max-lg:bg-[var(--m-tile)]">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
             <Bell className="h-6 w-6 text-primary" />
           </div>
@@ -208,7 +209,7 @@ export default function NotificationsPage() {
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2 max-lg:space-y-2.5">
           {notifications.map((n) => {
             const Icon = TYPE_ICON[n.type] ?? Bell;
             const isUnread = !n.read_at;
@@ -218,7 +219,7 @@ export default function NotificationsPage() {
                   type="button"
                   onClick={() => handleClick(n)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors",
+                    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors max-lg:rounded-[26px] max-lg:border-0 max-lg:bg-[var(--m-tile)]",
                     isUnread
                       ? "border-primary/30 bg-primary/5 hover:border-primary/50"
                       : "border-border bg-card hover:border-border/70",
@@ -226,15 +227,15 @@ export default function NotificationsPage() {
                 >
                   <div
                     className={cn(
-                      "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg",
-                      isUnread ? "bg-primary/15" : "bg-muted",
+                      "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg max-lg:size-12 max-lg:rounded-full",
+                      isUnread ? "bg-primary/15 max-lg:bg-primary" : "bg-muted max-lg:bg-[var(--m-inner)]",
                     )}
                     aria-hidden
                   >
                     <Icon
                       className={cn(
                         "h-5 w-5",
-                        isUnread ? "text-primary" : "text-muted-foreground",
+                        isUnread ? "text-primary max-lg:!text-white" : "text-muted-foreground",
                       )}
                     />
                   </div>
@@ -256,13 +257,14 @@ export default function NotificationsPage() {
                       )}
                     </div>
                     {n.body && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground max-lg:line-clamp-2 max-lg:text-[13px] max-lg:whitespace-normal">
                         {n.body}
                       </p>
                     )}
                     <p className="mt-1 text-[11px] text-muted-foreground/70">
                       {formatDistanceToNow(new Date(n.created_at), {
                         addSuffix: true,
+                        locale: ptBR,
                       })}
                     </p>
                   </div>

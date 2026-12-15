@@ -1313,3 +1313,137 @@ html.crm-theme-switching * {
     display: none;
   }
 }
+
+/* ===== CELULAR: VISUAL DE APP =====
+ * Fundo, folha arredondada, cartões e barra flutuante. O computador não usa
+ * nada daqui. Claro: branco, cinza e rosa. Escuro: preto, grafite e rosa. */
+@media (max-width: 1023px) {
+  :root {
+    --background: #f0f0f2;
+    --foreground: #121214;
+    --card: #ffffff;
+    --card-2: #f5f5f7;
+    --card-foreground: #121214;
+    --popover-foreground: #121214;
+    --secondary: #f3f3f5;
+    --muted: #f0f0f2;
+    --muted-foreground: #6c6c74;
+    --accent: #f3f3f5;
+    --border: #e9e9ed;
+    --input: #e4e4e9;
+    --m-sheet: #ffffff;
+    --m-tile: #f3f3f5;
+    --m-tile-alt: #fce4f0;
+    --m-tile-alt-foreground: #121214;
+    --m-tile-alt-muted: #7c5568;
+    --m-round: #ffffff;
+    --m-inner: #ffffff;
+    --m-bar: rgb(255 255 255 / 92%);
+    --m-bar-item: #f0f0f2;
+    --m-bar-icon: #55555d;
+    --m-pink-text: #c90067;
+  }
+
+  html[data-visual="glass"] {
+    --background: #0a0a0b;
+    --foreground: #ffffff;
+    --card: #202022;
+    --card-2: #2b2b2e;
+    --card-foreground: #ffffff;
+    --popover: #262628;
+    --secondary: #2b2b2e;
+    --muted: #2b2b2e;
+    --muted-foreground: #a3a3ab;
+    --accent: #343437;
+    --border: rgb(255 255 255 / 9%);
+    --input: rgb(255 255 255 / 14%);
+    --m-sheet: #151517;
+    --m-tile: #262628;
+    --m-tile-alt: #f4f4f5;
+    --m-tile-alt-foreground: #121214;
+    --m-tile-alt-muted: #5f5f67;
+    --m-round: #262628;
+    --m-inner: #3a3a3d;
+    --m-bar: rgb(38 38 40 / 92%);
+    --m-bar-item: #4a4a4d;
+    --m-bar-icon: #ffffff;
+    --m-pink-text: #ff6bae;
+  }
+
+  html[data-visual="glass"] body {
+    background-color: var(--background);
+  }
+  html[data-visual="glass"] body::before {
+    display: none;
+  }
+
+  .app-canvas,
+  html[data-visual="glass"] .app-canvas {
+    background: var(--background);
+  }
+  .app-canvas.m-sheet,
+  html[data-visual="glass"] .app-canvas.m-sheet {
+    border-radius: 32px 32px 0 0;
+    background: var(--m-sheet);
+  }
+
+  html[data-visual="glass"] .text-primary {
+    color: var(--m-pink-text);
+  }
+
+  /* Painéis e cartões das outras telas: redondos e sem borda. */
+  .app-canvas .dash-panel,
+  .app-canvas [data-slot="card"] {
+    border: 0;
+    border-radius: 26px;
+    background-color: var(--card);
+    box-shadow: none;
+  }
+  .app-canvas .dash-panel::after {
+    display: none;
+  }
+  .app-canvas [data-slot="button"] {
+    border-radius: 999px;
+  }
+  .app-canvas :is([data-slot="input"], [data-slot="select-trigger"]) {
+    border-radius: 16px;
+  }
+  [data-slot="dialog-content"] {
+    border-radius: 28px;
+  }
+  .settings-workspace {
+    --foreground: #121214;
+    --muted-foreground: #6c6c74;
+    --border: #e9e9ed;
+    --input: #e4e4e9;
+  }
+  html[data-visual="glass"] .settings-workspace {
+    --muted-foreground: #a3a3ab;
+    --border: rgb(255 255 255 / 9%);
+    --input: rgb(255 255 255 / 14%);
+  }
+  html[data-visual="glass"] .settings-workspace > div > aside {
+    border-color: transparent;
+    background: var(--card);
+  }
+  html[data-visual="glass"] .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
+    background-color: var(--card-2);
+  }
+
+  /* Cartão principal: roxo escuro virando rosa. */
+  .m-hero {
+    background: linear-gradient(125deg, #4d0a3d 0%, #a0075d 48%, #e10073 100%);
+    color: #ffffff;
+  }
+
+  /* A lista some aos poucos atrás da barra flutuante. */
+  .m-bar-fade {
+    background: linear-gradient(to top, var(--m-fade, var(--background)) 35%, transparent);
+  }
+  .m-scroll-x {
+    scrollbar-width: none;
+  }
+  .m-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+}

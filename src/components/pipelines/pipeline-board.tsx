@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, ViewTransition } from "react";
+import { useMemo, useRef, useState, ViewTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { prefetchLead } from "@/lib/pipelines/lead-prefetch";
 import { useAuth } from "@/hooks/use-auth";
@@ -8,7 +8,9 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MouseSensor,
   PointerSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   useDroppable,
@@ -25,6 +27,9 @@ import {
 import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { PIPELINE_STAGE_COLOR_OPTIONS, PIPELINE_STAGE_NO_COLOR } from "@/lib/pipelines/stage-colors";
 import { DealCard } from "./deal-card";
+import { MobileDealCard } from "./mobile-deal-card";
+import { useIsPhone } from "@/hooks/use-is-phone";
+import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { isPaidStageName } from "@/lib/pipelines/paid-stage";
 import { FileSignature } from "lucide-react";
@@ -159,12 +164,18 @@ export function PipelineBoard({
     return map;
   }, [sortedStages, deals]);
 
+  const isPhone = useIsPhone();
+  const Card = isPhone ? MobileDealCard : DealCard;
+
+  const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
+  const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 5 } });
+  // Touch: long-press to drag, so scrolling and swiping between stages still work.
+  const touchSensor = useSensor(TouchSensor, { activationConstraint: { delay: 350, tolerance: 8 } });
+  const keyboardSensor = useSensor(KeyboardSensor);
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      // Touch: long-press to drag, so a sideways swipe changes stage instead.
-      activationConstraint: coarsePointer ? { delay: 350, tolerance: 8 } : { distance: 5 },
-    }),
-    useSensor(KeyboardSensor),
+    coarsePointer ? mouseSensor : pointerSensor,
+    coarsePointer ? touchSensor : null,
+    keyboardSensor,
   );
 
   const activeDeal = activeDealId
@@ -224,7 +235,7 @@ export function PipelineBoard({
         ref={tabsRef}
         role="tablist"
         aria-label="Etapas"
-        className="pipeline-scroll -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 sm:-mx-6 sm:px-6 lg:hidden"
+        className="m-scroll-x -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden"
       >
         {sortedStages.map((stage, index) => {
           const count = dealsByStage.get(stage.id)?.length ?? 0;
@@ -237,15 +248,14 @@ export function PipelineBoard({
               aria-selected={active}
               onClick={() => goToStage(index)}
               className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors [-webkit-tap-highlight-color:transparent]",
+                "flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-[14px] font-medium whitespace-nowrap transition-colors [-webkit-tap-highlight-color:transparent]",
                 active
-                  ? "bg-foreground text-background"
-                  : "bg-white text-muted-foreground ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10",
+                  ? "bg-primary text-white"
+                  : "bg-[var(--m-tile)] text-foreground",
               )}
             >
-              <span className="size-2 rounded-full" style={{ backgroundColor: stage.color || "#94a3b8" }} />
               {stage.name}
-              <span className={cn("tabular-nums", active ? "opacity-70" : "opacity-60")}>{count}</span>
+              <span className={cn("tabular-nums", "opacity-70")}>{count}</span>
             </button>
           );
         })}
@@ -280,7 +290,7 @@ export function PipelineBoard({
       <DragOverlay dropAnimation={null}>
         {activeDeal ? (
           <div className="opacity-90">
-            <DealCard
+            <Card
               deal={activeDeal}
               visibleFields={visibleCardFields}
               onEdit={() => {}}
@@ -377,14 +387,20 @@ function StageColumn({
   const visibleDeals = deals.slice(0, visibleCount);
   const hiddenCount = deals.length - visibleDeals.length;
   const isLeadColumn = currentType === "lead";
+  const total = deals.reduce((sum, deal) => sum + (deal.value ?? 0), 0);
 
   return (
-    <section className="flex w-[calc(100vw-32px)] shrink-0 snap-start snap-always flex-col rounded-2xl bg-white/70 p-3 sm:w-[calc(100vw-48px)] sm:p-4 md:w-[360px] lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
+    <section className="flex w-[calc(100vw-32px)] shrink-0 snap-start snap-always flex-col sm:w-[calc(100vw-48px)] md:w-[360px] lg:rounded-2xl lg:bg-white/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
       <header
-        className="-mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 rounded-t-xl border-b border-border px-3 py-3 sm:-mx-4 sm:-mt-4 sm:px-4"
-        style={stage.color ? { backgroundColor: `${stage.color}14` } : undefined}
+        className="mb-3 flex items-center justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"
+        style={{ "--stage-tint": stage.color ? `${stage.color}14` : "transparent" } as CSSProperties}
       >
-        <div className="flex min-w-0 items-center gap-2">
+        {/* The tabs already name the stage on the phone. */}
+        <p className="text-[14px] text-muted-foreground tabular-nums lg:hidden">
+          {deals.length} {deals.length === 1 ? "lead" : "leads"}
+          {total > 0 && ` · ${formatCurrency(total, deals[0]?.currency || "BRL")}`}
+        </p>
+        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
           <span
             aria-hidden="true"
             className="size-2.5 shrink-0 rounded-full border border-black/10"
@@ -412,14 +428,14 @@ function StageColumn({
               <FileSignature className="size-3" />
             </span>
           )}
-          <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground max-lg:hidden">
             {deals.length}
           </span>
           {canEditStageColors && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t("columnSettings", { stage: stage.name })}
-                className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground max-lg:size-10 max-lg:rounded-full max-lg:bg-[var(--m-tile)]"
               >
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
@@ -566,13 +582,14 @@ function StageColumn({
 
       <div
         ref={setNodeRef}
-        className={`mt-3 flex flex-1 flex-col gap-2 rounded-lg transition-colors ${
+        className={`flex flex-col gap-2.5 rounded-lg transition-colors lg:mt-3 lg:flex-1 lg:gap-2 ${
           isOver ? "bg-primary/5 outline outline-2 outline-dashed outline-primary outline-offset-2" : ""
         }`}
       >
         {deals.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border py-8 text-xs text-muted-foreground">
-            {t("dropDealHere")}
+          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border py-8 text-xs text-muted-foreground max-lg:rounded-[28px] max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:py-14 max-lg:text-sm">
+            <span className="lg:hidden">Nenhum lead nesta etapa</span>
+            <span className="max-lg:hidden">{t("dropDealHere")}</span>
           </div>
         ) : (
           visibleDeals.map((deal) => (
@@ -599,7 +616,7 @@ function StageColumn({
             <button
               type="button"
               onClick={() => setVisibleCount((count) => count + DEALS_PER_REVEAL)}
-              className="min-w-0 truncate text-left font-medium text-primary hover:underline"
+              className="min-w-0 truncate text-left font-medium text-primary hover:underline max-lg:min-h-11 max-lg:text-sm"
             >
               {t("showMore", { count: hiddenCount })}
             </button>
@@ -620,7 +637,7 @@ function StageColumn({
         variant="ghost"
         size="sm"
         onClick={() => onAddDeal(stage.id)}
-        className="mt-2 w-full justify-start border border-dashed border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="mt-2 w-full justify-start border border-dashed border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-lg:hidden"
       >
         <Plus className="mr-1 h-3 w-3" />
         {t("addDeal")}
@@ -656,6 +673,8 @@ function DraggableDealCard({
     id: deal.id,
   });
   const router = useRouter();
+  const isPhone = useIsPhone();
+  const Card = isPhone ? MobileDealCard : DealCard;
   const { accountId } = useAuth();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -677,12 +696,12 @@ function DraggableDealCard({
       ref={setNodeRef}
       {...listeners}
       {...attributes}
-      style={{ opacity: isDragging ? 0.3 : 1, touchAction: "none" }}
+      style={{ opacity: isDragging ? 0.3 : 1, touchAction: isPhone ? "manipulation" : "none" }}
     >
       {/* Same name as the lead page: the card grows into it and shrinks back. */}
       <ViewTransition name={`deal-${deal.id}`} share="deal-morph" default="none">
         <div onPointerEnter={warmLead} onPointerLeave={coolLead} onFocus={warmLead}>
-          <DealCard
+          <Card
             deal={deal}
             visibleFields={visibleCardFields}
             onEdit={onEdit}

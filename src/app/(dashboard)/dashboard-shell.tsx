@@ -1,7 +1,7 @@
 "use client";
 
 import { AppShellSkeleton } from "@/components/layout/app-shell-skeleton";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useGlassTheme } from "@/hooks/use-glass-theme";
@@ -40,14 +40,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const mobileDetailScreen =
     mobileConversationOpen ||
     /^\/(pipelines|forms|flows|automations|broadcasts)\/[^/]+/.test(pathname);
+  // Lists and the lead sit on a rounded sheet under the title.
+  const mobileSheet =
+    ["/pipelines", "/inbox", "/contacts", "/notifications"].includes(pathname) ||
+    /^\/pipelines\/[^/]+/.test(pathname);
+  const mobileInboxList = pathname === "/inbox" && !mobileConversationOpen;
   const supportRouteAllowed = pathname === "/automations"
     || pathname === "/automations/new"
     || /^\/automations\/[^/]+\/edit$/.test(pathname);
-
-  // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
-  // always visible and this stays at `false` (ignored by the component).
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   useEffect(() => {
     applyGlassState(accountId ? glassTheme : DEFAULT_GLASS_STATE);
@@ -83,19 +83,17 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <HoverWarm />
       {!supportSession && <PushSetup />}
       <NotificationRise />
-      <Sidebar
-        open={sidebarOpen}
-        onClose={closeSidebar}
-        hideMobileNav={mobileDetailScreen}
-      />
+      <Sidebar hideMobileNav={mobileDetailScreen} />
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className={mobileConversationOpen ? "max-lg:hidden" : undefined}>
-          <Header onOpenSidebar={() => setSidebarOpen(true)} />
+          <Header />
         </div>
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main
           className={cn(
-            "app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(84px+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(92px+env(safe-area-inset-bottom))] lg:p-6",
+            "app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 max-lg:pt-1 max-lg:pb-[calc(104px+env(safe-area-inset-bottom))] sm:p-6 lg:p-6",
+            mobileSheet && !mobileConversationOpen && "m-sheet max-lg:pt-4",
+            mobileInboxList && "max-lg:!overflow-hidden max-lg:!p-0",
             mobileDetailScreen && !mobileConversationOpen && "max-lg:pb-[calc(24px+env(safe-area-inset-bottom))]",
             mobileConversationOpen && "max-lg:!overflow-hidden max-lg:!p-0 max-lg:!pb-0",
           )}
@@ -116,7 +114,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               {/* Keyed by route so every page change replays the entrance. */}
               <div
                 key={pathname}
-                className={cn("crm-page-enter", mobileConversationOpen ? "h-full" : "min-h-full")}
+                className={cn("crm-page-enter", mobileConversationOpen ? "h-full" : mobileInboxList ? "min-h-full max-lg:h-full" : "min-h-full")}
               >
                 <PlatformFeatureRouteGuard>{children}</PlatformFeatureRouteGuard>
               </div>

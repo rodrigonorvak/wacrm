@@ -21,6 +21,7 @@ import { ContactForm } from "@/components/contacts/contact-form";
 import { LeadQuickActions } from "@/components/pipelines/lead-quick-actions";
 import { ScheduledMessageDialog } from "@/components/inbox/scheduled-message-dialog";
 import { DealForm } from "@/components/pipelines/deal-form";
+import { MobileLeadHero } from "@/components/pipelines/mobile-lead-hero";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -783,7 +784,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     return (
       <div data-lead-page>
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
-          <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="lead-reveal-soft flex flex-col gap-4 max-lg:hidden sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
                 <ArrowLeft className="size-4" /> Voltar
@@ -831,7 +832,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
             <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
-<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
+<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] max-lg:rounded-[28px] max-lg:!bg-[var(--m-tile)] max-lg:shadow-none sm:p-5">
               <div className="flex items-center gap-3">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
                   {((cached?.contact?.name || cached?.title || "").trim().charAt(0) || " ").toUpperCase()}
@@ -854,7 +855,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 {cached?.source && (
                   <div>
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">Origem</p>
-                    <div className="rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">{cached.source}</div>
+                    <div className="rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">{cached.source}</div>
                   </div>
                 )}
                 {([
@@ -864,7 +865,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 ] as const).map(([label, Icon, value]) => (
                   <div key={label}>
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</p>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                    <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">
                       <Icon className="size-4 shrink-0 text-muted-foreground" />
                       {cached ? (value || "-") : <span className="crm-skeleton inline-block h-3.5 w-28 rounded" />}
                     </div>
@@ -874,7 +875,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
             </aside>
 </ViewTransition>
 
-            <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+            <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)] max-lg:rounded-[28px] max-lg:!bg-[var(--m-tile)] max-lg:shadow-none">
               <div className="flex gap-1 overflow-x-auto px-3 pt-3 sm:px-4">
                 {([
                   ["WhatsApp", MessageCircle],
@@ -913,11 +914,26 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const customRows = customValues.filter((item) => item.value?.trim() && item.custom_field?.field_name);
   const selectedStage = stages.find((stage) => stage.id === selectedStageId);
   const pendingServiceSteps = serviceSteps.filter((step) => !step.completed_at).length;
+  const openStageDialog = () => {
+    setSelectedStageId(deal.stage_id);
+    setPaidAmount(String(deal.value ?? ""));
+    setPaidDueDate(deal.payment_due_date ?? null);
+    setStageDialogOpen(true);
+  };
 
   return (
     <div data-lead-page>
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-16 max-lg:space-y-4 max-lg:pb-[calc(80px+env(safe-area-inset-bottom))]">
-      <header className="lead-reveal-soft flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-16 max-lg:space-y-4 max-lg:pb-[calc(88px+env(safe-area-inset-bottom))]">
+      <MobileLeadHero
+        deal={deal}
+        name={displayName}
+        stages={stages}
+        canManage={canManageLead}
+        onChangeStage={openStageDialog}
+        onEdit={() => setDealFormOpen(true)}
+        onMarkAsPaid={() => void markAsPaid()}
+      />
+      <header className="lead-reveal-soft flex flex-col gap-4 max-lg:hidden sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
             <ArrowLeft className="size-4" /> Voltar
@@ -980,9 +996,9 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
         <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
-<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:p-5">
+<aside className="overflow-hidden rounded-2xl bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] max-lg:rounded-[28px] max-lg:!bg-[var(--m-tile)] max-lg:shadow-none sm:p-5">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-lg:hidden">
               <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
                 {(displayName.trim().charAt(0) || "?").toUpperCase()}
               </span>
@@ -994,31 +1010,31 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
               </div>
             </div>
 
-            <div className="mt-5 space-y-3">
-              <p className="text-sm font-semibold text-foreground">Informações do lead</p>
+            <div className="mt-5 space-y-3 max-lg:mt-0">
+              <p className="text-sm font-semibold text-foreground max-lg:text-[17px]">Informações do lead</p>
               {deal.source && (
                 <div>
                   <p className="mb-1.5 text-xs font-medium text-muted-foreground">Origem</p>
-                  <div className="rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">{deal.source}</div>
+                  <div className="rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">{deal.source}</div>
                 </div>
               )}
               <div>
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                   {deal.pipeline?.pipeline_type === "standard" ? "Telefone informado manualmente" : "Telefone"}
                 </p>
-                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">
                   <Phone className="size-4 text-muted-foreground" /> {contact?.phone || "-"}
                 </div>
               </div>
               <div>
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">Empresa</p>
-                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">
                   <Building2 className="size-4 text-muted-foreground" /> {contact?.company || "-"}
                 </div>
               </div>
               <div>
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">E-mail</p>
-                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm break-all text-foreground">
+                <div className="flex items-center gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 break-all text-foreground">
                   <Mail className="size-4 shrink-0 text-muted-foreground" /> {contact?.email || "-"}
                 </div>
               </div>
@@ -1029,7 +1045,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 return (
                   <div key={`${fieldName}-${index}`} className="lead-field-enter">
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{fieldName}</p>
-                    <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                    <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">
                       <FieldIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                       <span className="break-words">{item.value}</span>
                     </div>
@@ -1041,7 +1057,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 .map((item) => (
                   <div key={item.field_id} className="lead-field-enter">
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{item.field?.field_name}</p>
-                    <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm text-foreground">
+                    <div className="flex items-start gap-2 rounded-xl border border-[#e6ebf2] bg-[#f7f9fc] px-3 py-2.5 text-sm max-lg:rounded-2xl max-lg:border-transparent max-lg:!bg-[var(--m-inner)] max-lg:py-3 text-foreground">
                       <StickyNote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                       <span className="break-words">{item.value}</span>
                     </div>
@@ -1052,8 +1068,8 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         </aside>
 </ViewTransition>
 
-        <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
-          <div className="flex gap-1 overflow-x-auto px-3 pt-3 sm:px-4" role="tablist" aria-label="Detalhes do lead">
+        <section className="lead-reveal min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)] max-lg:rounded-[28px] max-lg:!bg-[var(--m-tile)] max-lg:shadow-none">
+          <div className="m-scroll-x flex gap-1 overflow-x-auto px-3 pt-3 max-lg:gap-2 max-lg:px-4 max-lg:pt-4 sm:px-4" role="tablist" aria-label="Detalhes do lead">
             {([
               ["whatsapp", "WhatsApp", MessageCircle],
               ["notes", "Notas Internas", StickyNote],
@@ -1065,7 +1081,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
                 role="tab"
                 aria-selected={tab === value}
                 onClick={() => setTab(value)}
-                className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold ${tab === value ? "bg-primary text-white" : "bg-[#f4f7fb] text-muted-foreground hover:text-foreground"}`}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold max-lg:min-h-11 max-lg:px-4 max-lg:text-[13px] ${tab === value ? "bg-primary text-white" : "bg-[#f4f7fb] text-muted-foreground hover:text-foreground max-lg:!bg-[var(--m-inner)]"}`}
               >
                 <Icon className="size-4" /> {label}
               </button>
@@ -1489,12 +1505,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           requestAnimationFrame(() => document.getElementById("lead-note-input")?.focus());
         }}
         onScheduleAlert={() => void openReminderDialog()}
-        onChangeStage={() => {
-          setSelectedStageId(deal.stage_id);
-          setPaidAmount(String(deal.value ?? ""));
-          setPaidDueDate(deal.payment_due_date ?? null);
-          setStageDialogOpen(true);
-        }}
+        onChangeStage={openStageDialog}
         onEditInformation={() => {
           if (!contact) {
             toast.error("Este lead não tem um contato vinculado para editar");

@@ -484,9 +484,9 @@ export default function ContactsPage() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex gap-2">
           <div className="relative w-full max-w-sm max-md:max-w-none">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground max-md:left-4 max-md:size-[18px]" />
             <Input
               value={search}
               onChange={(e) => {
@@ -496,7 +496,7 @@ export default function ContactsPage() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-11 max-md:rounded-full max-md:pl-9 max-md:text-[16px]"
+              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-12 max-md:rounded-full max-md:border-0 max-md:bg-[var(--m-tile)] max-md:pl-11 max-md:text-[16px]"
             />
           </div>
 
@@ -505,14 +505,15 @@ export default function ContactsPage() {
               render={
                 <Button
                   variant="outline"
-                  className="border-border text-muted-foreground hover:bg-muted shrink-0"
+                  aria-label={t('filterByTags')}
+                  className="border-border text-muted-foreground hover:bg-muted relative shrink-0 max-md:size-12 max-md:rounded-full max-md:border-0 max-md:bg-[var(--m-tile)] max-md:p-0 max-md:text-foreground"
                 />
               }
             >
-              <Filter className="size-4" />
-              {t('filterByTags')}
+              <Filter className="size-4 max-md:size-[19px]" />
+              <span className="max-md:hidden">{t('filterByTags')}</span>
               {selectedTagIds.length > 0 && (
-                <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+                <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground max-md:absolute max-md:top-0 max-md:right-0 max-md:ml-0">
                   {selectedTagIds.length}
                 </span>
               )}
@@ -638,7 +639,7 @@ export default function ContactsPage() {
       )}
 
       {/* Phone: contact list */}
-      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(0_0_0_/_4%)] md:hidden dark:bg-card">
+      <div className="md:hidden">
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="size-6 animate-spin text-primary" />
@@ -651,7 +652,7 @@ export default function ContactsPage() {
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-border/70">
+          <ul className="space-y-2.5">
             {contacts.map((contact) => {
               const name = contact.name || contact.email || t('unnamed');
               const pipeline = contact.pipelines?.[0];
@@ -660,13 +661,13 @@ export default function ContactsPage() {
                   <button
                     type="button"
                     onClick={() => openDetail(contact.id)}
-                    className="flex min-h-[68px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-muted/70 [-webkit-tap-highlight-color:transparent]"
+                    className="flex min-h-[76px] w-full items-center gap-3 rounded-[26px] bg-[var(--m-tile)] p-3.5 text-left transition-transform active:scale-[0.99] [-webkit-tap-highlight-color:transparent]"
                   >
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-semibold text-primary">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[17px] font-semibold text-primary">
                       {name.trim().charAt(0).toUpperCase() || '?'}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-foreground">{name}</span>
+                      <span className="block truncate text-[16px] font-semibold text-foreground">{name}</span>
                       <span className="block truncate text-[13px] text-muted-foreground">
                         {contact.phone || contact.email || '—'}
                         {contact.company ? ` · ${contact.company}` : ''}
@@ -674,7 +675,7 @@ export default function ContactsPage() {
                       {(pipeline || (contact.tags?.length ?? 0) > 0) && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {pipeline && (
-                            <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-400">
+                            <span className="inline-flex items-center rounded-full bg-[var(--m-inner)] px-2.5 py-1 text-[11px] font-medium text-foreground">
                               {pipeline.stage ? `${pipeline.name} · ${pipeline.stage}` : pipeline.name}
                             </span>
                           )}
@@ -704,7 +705,7 @@ export default function ContactsPage() {
           type="button"
           aria-label={t('addContactBtn')}
           onClick={openAddForm}
-          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-2xl shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 md:hidden"
+          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 md:hidden"
         >
           <Plus className="size-6" />
         </button>

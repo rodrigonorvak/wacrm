@@ -107,6 +107,10 @@ export function applyGlassState(state: GlassThemeState) {
     delete root.dataset.visual;
     root.style.removeProperty("--glass-wallpaper");
   }
+  // Phone status bar follows the app background.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", state.installed && state.active ? "#0a0a0b" : "#f0f0f2");
 }
 
 /** Throws if the browser refuses to store the value (e.g. quota exceeded). */

@@ -17,7 +17,7 @@ import {
 
 export type DealCardField = "company" | "phone" | "email" | "assignee";
 
-interface DealCardProps {
+export interface DealCardProps {
   deal: Deal;
   visibleFields?: DealCardField[];
   onEdit: (deal: Deal) => void;

@@ -1108,10 +1108,10 @@ export default function PipelinesPage() {
     <div data-pipeline-board className="space-y-3 lg:space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 max-lg:-mt-1 lg:rounded-2xl lg:border lg:border-[#e6ebf2] lg:bg-white lg:p-3 lg:shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between">
-        <div className="pipeline-toolbar flex min-w-0 items-center gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] sm:max-lg:-mx-6 sm:max-lg:px-6 lg:flex-wrap">
+        <div className="m-scroll-x flex min-w-0 items-center gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:flex-wrap">
           {/* Pipeline selector dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:rounded-full">
+            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:mr-auto max-lg:h-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-4">
               <GitBranch className="text-primary h-4 w-4" />
               <span className="font-semibold">
                 {selectedPipeline?.name ?? t('selectPipeline')}
@@ -1174,15 +1174,15 @@ export default function PipelinesPage() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label="Filtrar por etapa"
-                  className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 items-center gap-2 rounded-lg border px-3 text-sm transition-colors"
+                  className={`border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:size-11 max-lg:justify-center max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-0 ${viewMode === 'kanban' ? 'max-lg:hidden' : ''}`}
                 >
                   <Filter className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden truncate sm:inline">
+                  <span className="hidden truncate lg:inline">
                     {stageFilter === 'all'
                       ? 'Todas as etapas'
                       : stages.find((stage) => stage.id === stageFilter)?.name}
                   </span>
-                  <ChevronDown className="text-muted-foreground hidden size-4 shrink-0 sm:block" />
+                  <ChevronDown className="text-muted-foreground hidden size-4 shrink-0 lg:block" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-60 p-1.5">
                   <DropdownMenuItem
@@ -1229,7 +1229,7 @@ export default function PipelinesPage() {
           <div
             role="group"
             aria-label={tBoard('viewOptions')}
-            className="border-border bg-background inline-flex h-9 shrink-0 items-center rounded-lg border p-0.5"
+            className="border-border bg-background inline-flex h-9 shrink-0 items-center rounded-lg border p-0.5 max-lg:h-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:p-1 max-lg:[&>button]:size-9"
           >
             <Button
               type="button"
@@ -1256,7 +1256,7 @@ export default function PipelinesPage() {
           </div>
         </div>
 
-        <div className="hidden flex-wrap items-center gap-2 sm:flex xl:justify-end">
+        <div className="hidden flex-wrap items-center gap-2 lg:flex xl:justify-end">
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
@@ -1737,7 +1737,7 @@ export default function PipelinesPage() {
           type="button"
           aria-label={t('addDeal')}
           onClick={() => handleAddDeal()}
-          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-2xl shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 sm:hidden"
+          className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 lg:hidden"
         >
           <Plus className="size-6" />
         </button>
@@ -1907,18 +1907,18 @@ function PipelineDateFilter({
               ? `${dateLabel(draftStart)}${draftEnd ? ` - ${dateLabel(draftEnd)}` : ''}`
               : DATE_FILTER_LABELS[draftFilter]
           }`}
-          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 w-9 items-center justify-center rounded-lg border text-sm shadow-sm sm:w-auto sm:min-w-44 sm:justify-between sm:gap-2 sm:px-3"
+          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 w-9 items-center justify-center rounded-lg border text-sm shadow-sm max-lg:size-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:shadow-none lg:w-auto lg:min-w-44 lg:justify-between lg:gap-2 lg:px-3"
         >
           <span className="flex items-center gap-2">
             <CalendarDays className="text-muted-foreground size-4" />
-            <span className="hidden sm:inline">
+            <span className="hidden lg:inline">
               <span className="text-muted-foreground">Período:</span>{' '}
               {draftFilter === 'custom' && draftStart
                 ? `${dateLabel(draftStart)}${draftEnd ? ` - ${dateLabel(draftEnd)}` : ''}`
                 : DATE_FILTER_LABELS[draftFilter]}
             </span>
           </span>
-          <ChevronDown className="text-muted-foreground hidden size-4 sm:block" />
+          <ChevronDown className="text-muted-foreground hidden size-4 lg:block" />
         </PopoverTrigger>
         <PopoverContent
           align="start"

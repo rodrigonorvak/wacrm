@@ -601,8 +601,8 @@ function InboxPageInner() {
         "flex h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgb(15_23_42_/_4%)]",
         hasActiveConv
           ? "max-lg:h-full max-lg:rounded-none max-lg:shadow-none"
-          : // Phone list: edge to edge, exactly between the header and the tab bar.
-            "max-lg:rounded-none max-lg:shadow-none max-sm:-mx-4 max-sm:-mt-4 max-sm:-mb-6 max-sm:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:-mt-6 sm:max-lg:-mb-8 sm:max-lg:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]",
+          : // Phone list: fills the rounded sheet and scrolls under the tab bar.
+            "max-lg:h-full max-lg:rounded-none max-lg:!bg-transparent max-lg:shadow-none",
       )}
     >
       {/* WhatsApp connection banner — in the flex column, not absolute,
@@ -622,7 +622,7 @@ function InboxPageInner() {
             thread can occupy the full width. Always visible on lg+. */}
         <div
           className={cn(
-            "flex h-full flex-1 lg:flex-none",
+            "flex h-full min-w-0 flex-1 lg:flex-none",
             hasActiveConv ? "hidden lg:flex" : "flex",
           )}
         >
@@ -706,7 +706,13 @@ function InboxPageInner() {
             setScriptsOpen(true);
             setContactPanelOpen(true);
           }}
-          className="fixed bottom-6 left-6 z-30 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90"
+          className={cn(
+            "fixed bottom-6 left-6 z-30 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 max-lg:right-4 max-lg:left-auto",
+            // Phone: above the composer in a thread, above the tab bar in the list.
+            hasActiveConv
+              ? "max-lg:bottom-[calc(132px+env(safe-area-inset-bottom))]"
+              : "max-lg:bottom-[calc(88px+env(safe-area-inset-bottom))]",
+          )}
         >
           <BookOpenText className="size-4" />
           SCRIPT

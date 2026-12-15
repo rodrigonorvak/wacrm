@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { ScheduledMessageDialog } from "@/components/inbox/scheduled-message-dia
 import type { LucideIcon } from "lucide-react";
 import {
   AlarmClock,
+  ArrowRight,
   BookOpenText,
   CalendarClock,
   ClipboardList,
@@ -22,6 +23,7 @@ import {
   X,
   MoreHorizontal,
 } from "lucide-react";
+import { OPEN_LEAD_ACTIONS_EVENT } from "@/components/layout/mobile-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -82,6 +84,12 @@ export function LeadQuickActions({
   const [expanded, setExpanded] = useState(false);
   const [scheduledMessageOpen, setScheduledMessageOpen] = useState(false);
   const [scriptDialogOpen, setScriptDialogOpen] = useState(false);
+  // The phone's top bar has a "more" button that opens this same list.
+  useEffect(() => {
+    const open = () => setExpanded(true);
+    window.addEventListener(OPEN_LEAD_ACTIONS_EVENT, open);
+    return () => window.removeEventListener(OPEN_LEAD_ACTIONS_EVENT, open);
+  }, []);
   const cleanPhone = phone ? phoneDigits(phone) : "";
   const whatsappHref = conversationId
     ? `/inbox?c=${conversationId}`
@@ -147,7 +155,7 @@ export function LeadQuickActions({
         type="button"
         aria-label="Fechar ações do lead"
         onClick={() => setExpanded(false)}
-        className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+        className="fixed inset-0 z-40 bg-black/50 lg:hidden"
       />
     )}
     <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-h-[calc(100dvh-2rem)] flex-col items-end gap-2 sm:right-6 sm:bottom-6 max-lg:inset-x-0 max-lg:right-0 max-lg:bottom-0 max-lg:items-stretch">
@@ -155,7 +163,7 @@ export function LeadQuickActions({
         <nav
           id="lead-quick-actions-list"
           aria-label="Ações do lead"
-          className="flex max-h-[calc(100dvh-6rem)] flex-col items-end gap-2 overflow-y-auto p-1 max-lg:max-h-[75dvh] max-lg:items-stretch max-lg:gap-0 max-lg:rounded-t-3xl max-lg:bg-background max-lg:px-2 max-lg:pt-3 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:shadow-[0_-8px_30px_rgb(0_0_0_/_15%)]"
+          className="flex max-h-[calc(100dvh-6rem)] flex-col items-end gap-2 overflow-y-auto p-1 max-lg:max-h-[75dvh] max-lg:items-stretch max-lg:gap-0 max-lg:rounded-t-[32px] max-lg:bg-card max-lg:px-3 max-lg:pt-3 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:shadow-[0_-8px_30px_rgb(0_0_0_/_15%)]"
         >
           {actions.map((action) => {
             const Icon = action.icon;
@@ -273,42 +281,44 @@ function MobileActionBar({
   onAddNote: () => void;
   onMore: () => void;
 }) {
-  const item =
-    "flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium text-foreground active:bg-muted [-webkit-tap-highlight-color:transparent]";
+  const circle =
+    "flex size-[52px] shrink-0 items-center justify-center rounded-full bg-[var(--m-bar-item)] text-[var(--m-bar-icon)] transition-transform active:scale-95 disabled:opacity-40 [-webkit-tap-highlight-color:transparent]";
   const off = "pointer-events-none opacity-40";
   const whatsappExternal = Boolean(whatsappHref?.startsWith("https://"));
   return (
     <nav
       aria-label="Ações rápidas"
-      className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-black/[0.06] bg-white/95 px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden dark:border-white/10 dark:bg-card/95"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pt-8 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden"
     >
-      {whatsappHref && !whatsappExternal ? (
-        <Link href={whatsappHref} className={item}>
-          <MessageCircle className="size-[22px] text-[#25d366]" />
-          WhatsApp
-        </Link>
-      ) : (
-        <a href={whatsappHref} target="_blank" rel="noreferrer" className={`${item} ${whatsappHref ? "" : off}`}>
-          <MessageCircle className="size-[22px] text-[#25d366]" />
-          WhatsApp
+      <span aria-hidden="true" className="m-bar-fade absolute inset-0 -z-10 [--m-fade:var(--m-sheet)]" />
+      <div className="pointer-events-auto mx-auto flex h-16 max-w-md items-center gap-1.5 rounded-full bg-[var(--m-bar)] p-1.5 shadow-[0_12px_32px_rgb(0_0_0_/_16%)] backdrop-blur-xl">
+        {whatsappHref && !whatsappExternal ? (
+          <Link href={whatsappHref} aria-label="Abrir conversa" className={circle}>
+            <MessageCircle className="size-[21px]" strokeWidth={1.9} />
+          </Link>
+        ) : (
+          <a href={whatsappHref} target="_blank" rel="noreferrer" aria-label="WhatsApp" className={`${circle} ${whatsappHref ? "" : off}`}>
+            <MessageCircle className="size-[21px]" strokeWidth={1.9} />
+          </a>
+        )}
+        <a href={callHref} aria-label="Ligar" className={`${circle} ${callHref ? "" : off}`}>
+          <Phone className="size-[21px]" strokeWidth={1.9} />
         </a>
-      )}
-      <a href={callHref} className={`${item} ${callHref ? "" : off}`}>
-        <Phone className="size-[22px] text-sky-600" />
-        Ligar
-      </a>
-      <button type="button" onClick={onChangeStage} disabled={!canManageLead} className={`${item} disabled:opacity-40`}>
-        <CircleCheck className="size-[22px] text-emerald-600" />
-        Etapa
-      </button>
-      <button type="button" onClick={onAddNote} disabled={!canManageLead} className={`${item} disabled:opacity-40`}>
-        <SquarePen className="size-[22px] text-violet-600" />
-        Nota
-      </button>
-      <button type="button" onClick={onMore} className={item}>
-        <MoreHorizontal className="size-[22px] text-muted-foreground" />
-        Mais
-      </button>
+        <button type="button" onClick={onAddNote} disabled={!canManageLead} aria-label="Adicionar nota" className={circle}>
+          <SquarePen className="size-[21px]" strokeWidth={1.9} />
+        </button>
+        <button type="button" onClick={onMore} aria-label="Mais ações" className={circle}>
+          <MoreHorizontal className="size-[21px]" strokeWidth={1.9} />
+        </button>
+        <button
+          type="button"
+          onClick={onChangeStage}
+          disabled={!canManageLead}
+          className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-3 text-[14px] font-semibold whitespace-nowrap text-white transition-transform active:scale-95 disabled:opacity-40"
+        >
+          Etapa <ArrowRight className="size-[18px]" />
+        </button>
+      </div>
     </nav>
   );
 }
