@@ -81,7 +81,10 @@ function SettingsPageInner() {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', next);
     params.delete('integration');
-    router.replace(`/settings?${params.toString()}`, { scroll: false });
+    const url = `/settings?${params.toString()}`;
+    // Phone: each section is a screen of its own, so "back" returns to the list.
+    if (section === 'overview' && window.matchMedia('(max-width: 1023px)').matches) router.push(url);
+    else router.replace(url, { scroll: false });
   };
 
   const openMetaIntegration = () => {
@@ -103,7 +106,7 @@ function SettingsPageInner() {
   );
 
   const panel: Record<SettingsSection, ReactNode> = {
-    overview: <SettingsOverview onSelect={go} />,
+    overview: <SettingsOverview onSelect={go} isSuperAdmin={isSuperAdmin} />,
     profile: <ProfileForm />,
     security: <SecurityPanel />,
     appearance: <AppearancePanel />,
@@ -126,15 +129,15 @@ function SettingsPageInner() {
 
   return (
     <div className="settings-workspace grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+        <aside className="min-w-0 rounded-2xl bg-white p-3 max-lg:hidden shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
           <div className="lg:sticky lg:top-0">
             <SettingsRail active={section} onSelect={go} hints={hints} isSuperAdmin={isSuperAdmin} />
           </div>
         </aside>
 
-        <div className="min-h-[420px] min-w-0 rounded-2xl bg-white px-4 py-5 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:px-6 sm:py-6">
+        <div className={`min-h-[420px] min-w-0 rounded-2xl bg-white px-4 py-5 shadow-[0_8px_24px_rgb(15_23_42_/_4%)] sm:px-6 sm:py-6 ${section === 'overview' ? 'settings-home' : 'settings-panel'}`}>
           {section === 'overview' && (
-            <div className="mb-6 border-b border-border pb-4">
+            <div className="mb-6 border-b border-border pb-4 max-lg:hidden">
               <h1 className="text-lg font-semibold text-foreground">
                 {t('pageTitle')}
               </h1>

@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 
 // The tab bar already holds these.
 const IN_TAB_BAR = new Set(["/dashboard", "/pipelines", "/inbox", "/contacts"]);
+// Building forms, flows, automations and campaigns is computer work.
+const COMPUTER_ONLY = new Set(["/forms", "/flows", "/automations", "/broadcasts"]);
 
 function Tile({ href, icon: Icon, label, locked }: { href: string; icon: LucideIcon; label: string; locked: boolean }) {
   const className = "flex min-h-[116px] flex-col justify-between rounded-[28px] bg-card p-4 transition-transform";
@@ -81,9 +83,9 @@ export default function MorePage() {
         </span>
       </Link>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="crm-stagger grid grid-cols-2 gap-3">
         {navItems
-          .filter((item) => !IN_TAB_BAR.has(item.href))
+          .filter((item) => !IN_TAB_BAR.has(item.href) && !COMPUTER_ONLY.has(item.href))
           .map((item) => (
             <Tile
               key={item.href}

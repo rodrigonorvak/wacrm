@@ -12,11 +12,14 @@ export function SettingsPanelHead({
   description,
   action,
   className,
+  keepTitle = false,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** The phone header already names the section; keep it only for inner screens. */
+  keepTitle?: boolean;
 }) {
   return (
     <div
@@ -26,7 +29,7 @@ export function SettingsPanelHead({
       )}
     >
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+        <h2 className={cn('text-lg font-semibold tracking-tight text-foreground', !keepTitle && 'max-lg:sr-only')}>
           {title}
         </h2>
         {description ? (
@@ -35,7 +38,7 @@ export function SettingsPanelHead({
           </p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="shrink-0 max-lg:[&>div]:flex-wrap">{action}</div> : null}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { useGlassTheme } from '@/hooks/use-glass-theme';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 
-import { SECTION_META, type SettingsSection } from './settings-sections';
+import { PLATFORM_ADMIN_SECTIONS, SECTION_META, type SettingsSection } from './settings-sections';
 import { SettingsChip, StatusDot } from './settings-chip';
 import { ROLE_META } from './role-meta';
 
@@ -33,9 +33,22 @@ interface MetaStatus {
   connected: boolean;
 }
 
+/** Sections without live status; only the phone lists them here (no side rail). */
+const PHONE_SECTIONS: { section: SettingsSection; subtitle: string; first?: boolean }[] = [
+  { section: 'profile', subtitle: 'Nome, foto e e-mail', first: true },
+  { section: 'security', subtitle: 'Senha e aparelhos conectados', first: true },
+  { section: 'mobile', subtitle: 'Avisos e som de lead novo', first: true },
+  { section: 'quick-replies', subtitle: 'Textos prontos para as conversas' },
+  { section: 'plugins', subtitle: 'Contratos e outros extras' },
+  { section: 'api', subtitle: 'Chaves para integrações' },
+  { section: 'apps', subtitle: 'Apps da plataforma' },
+];
+
 export function SettingsOverview({
   onSelect,
+  isSuperAdmin = false,
 }: {
+  isSuperAdmin?: boolean;
   onSelect: (section: SettingsSection) => void;
 }) {
   const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
@@ -255,8 +268,17 @@ export function SettingsOverview({
     },
   ];
 
+  const phoneRows = PHONE_SECTIONS.filter(
+    ({ section }) => isSuperAdmin || !PLATFORM_ADMIN_SECTIONS.includes(section),
+  ).map((row) => ({ ...row, loading: false, phoneOnly: true }));
+  const rows = [
+    ...phoneRows.filter((row) => row.first),
+    ...tiles.map((tile) => ({ ...tile, phoneOnly: false })),
+    ...phoneRows.filter((row) => !row.first),
+  ];
+
   return (
-    <section className="animate-in fade-in-50 space-y-7 duration-200">
+    <section className="animate-in fade-in-50 space-y-7 duration-200 max-lg:space-y-2">
       {/* Identity */}
       <div className="flex flex-wrap items-center gap-4 border-b border-border pb-5">
         <Avatar size="lg" className="size-14">
@@ -286,8 +308,8 @@ export function SettingsOverview({
       </div>
 
       {/* Section navigation */}
-      <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-        {tiles.map(({ section, loading, subtitle }) => {
+      <div className="crm-stagger grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+        {rows.map(({ section, loading, subtitle, phoneOnly }) => {
           const meta = SECTION_META[section];
           const Icon = meta.icon;
           return (
@@ -298,17 +320,18 @@ export function SettingsOverview({
               data-warm-href={`/settings?tab=${section}`}
               className={cn(
                 'group flex min-h-20 items-start gap-3.5 border-b border-border py-4 text-left transition-colors',
-                'hover:text-primary',
+                'hover:text-primary max-lg:min-h-[72px] max-lg:items-center max-lg:py-3 max-lg:last:border-0 max-lg:active:opacity-60',
+                phoneOnly && 'lg:hidden',
               )}
             >
-              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-primary">
-                <Icon className="size-4" />
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-primary max-lg:mt-0 max-lg:size-11 max-lg:rounded-full max-lg:bg-primary/10">
+                <Icon className="size-4 max-lg:size-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
+                <span className="block text-sm max-lg:text-[16px] font-semibold text-foreground">
                   {tSections(section)}
                 </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground max-lg:text-[13px]">
                   {loading ? (
                     <>
                       <Loader2 className="size-3 animate-spin" /> {t('loading')}

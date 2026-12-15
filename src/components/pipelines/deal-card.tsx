@@ -24,6 +24,8 @@ export interface DealCardProps {
   onEditLabels?: (deal: Deal) => void;
   onEditSchedule?: (deal: Deal) => void;
   onDismissAttention?: (deal: Deal) => void;
+  /** Phone only: opens the stage picker (the computer drags the card). */
+  onChangeStage?: (deal: Deal) => void;
   isOverlay?: boolean;
   hasScheduledMessage?: boolean;
   /** Lead has a contract in the contract automation (form icon). */

@@ -59,6 +59,17 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
 
+  // Apps installed before version 1.3 still launch on the funnel: the first
+  // screen of the session goes to the home instead.
+  useEffect(() => {
+    const fromApp =
+      document.referrer.startsWith("android-app://") ||
+      window.matchMedia("(display-mode: standalone)").matches;
+    if (!fromApp || sessionStorage.getItem("wacrm.opened")) return;
+    sessionStorage.setItem("wacrm.opened", "1");
+    if (window.location.pathname === "/pipelines" && !window.location.search) router.replace("/dashboard");
+  }, [router]);
+
   // When someone enters the CRM, raise today's Follow Up notices.
   useEffect(() => {
     if (!user || supportSession) return;

@@ -9,9 +9,11 @@ import {
 } from "@/lib/inbox/conversations";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X, Clock, MessageCircle } from "lucide-react";
+import { Search, ChevronDown, X, Clock, MessageCircle, SlidersHorizontal } from "lucide-react";
 import { useScheduledContacts } from "@/hooks/use-scheduled-contacts";
 import { AdSourceBadge } from "./ad-source-badge";
+import { MobileConversationItem } from "./mobile-conversation-item";
+import { useIsPhone } from "@/hooks/use-is-phone";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { inboxDateLocale } from "@/lib/inbox/date-locale";
@@ -20,7 +22,10 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -237,6 +242,7 @@ export function ConversationList({
     [onSelect]
   );
 
+  const isPhone = useIsPhone();
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
 
   return (
@@ -246,27 +252,84 @@ export function ConversationList({
     <div className="flex h-full w-full flex-col bg-card max-lg:bg-transparent lg:w-80 lg:border-r lg:border-border">
       {/* Search + Filter */}
       <div className="space-y-2 border-b border-border p-3 max-lg:space-y-3 max-lg:border-0 max-lg:px-4 max-lg:pt-4">
-        <div className="relative">
+        <div className="flex gap-2">
+        <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground max-lg:left-4 max-lg:size-[18px]" />
           <Input
             value={search}
             onChange={handleSearchChange}
             placeholder={t("searchPlaceholder")}
-            className="rounded-full border-border bg-[#f4f7fb] pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50 max-lg:h-12 max-lg:border-transparent max-lg:!bg-[var(--m-tile)] max-lg:pl-11 max-lg:text-[16px]"
+            className="rounded-full max-lg:!rounded-full border-border bg-[#f4f7fb] pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50 max-lg:h-12 max-lg:border-transparent max-lg:!bg-[var(--m-tile)] max-lg:pl-11 max-lg:text-[16px]"
           />
         </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="Mais filtros" className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-[var(--m-tile)] text-foreground active:scale-95 lg:hidden">
+              <SlidersHorizontal className="size-[19px]" strokeWidth={1.9} />
+              {(hasContactFilters || ["scheduled", "open", "closed"].includes(filter)) && (
+                <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-[var(--m-tile)]" />
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[60dvh] w-64 rounded-2xl p-1.5">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Mostrar</DropdownMenuLabel>
+                {FILTER_OPTIONS.filter((opt) => ["open", "closed", "scheduled"].includes(opt.value)).map((opt) => (
+                  <DropdownMenuCheckboxItem
+                    key={opt.value}
+                    checked={filter === opt.value}
+                    onCheckedChange={(checked) => setFilter(checked ? opt.value : "all")}
+                    className="min-h-11 rounded-xl"
+                  >
+                    {opt.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuGroup>
+              {tags.length > 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("tags")}</DropdownMenuLabel>
+                    {tags.map((tag) => (
+                      <DropdownMenuCheckboxItem key={tag.id} checked={selectedTagIds.includes(tag.id)} onCheckedChange={() => toggleTag(tag.id)} className="min-h-11 rounded-xl">
+                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                        <span className="truncate">{tag.name}</span>
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              )}
+              {companies.length > 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("company")}</DropdownMenuLabel>
+                    {companies.map((company) => (
+                      <DropdownMenuCheckboxItem
+                        key={company}
+                        checked={selectedCompany === company}
+                        onCheckedChange={(checked) => setSelectedCompany(checked ? company : null)}
+                        className="min-h-11 rounded-xl"
+                      >
+                        <span className="truncate">{company}</span>
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-        {/* Phone: the same filters as tappable pills. */}
-        <div role="group" aria-label="Filtrar conversas" className="m-scroll-x -mx-4 flex gap-2 overflow-x-auto px-4 lg:hidden">
-          {FILTER_OPTIONS.map((opt) => (
+        {/* Phone: three main filters side by side; the rest is in the menu. */}
+        <div role="group" aria-label="Filtrar conversas" className="grid grid-cols-3 gap-1 rounded-full bg-[var(--m-tile)] p-1 lg:hidden">
+          {FILTER_OPTIONS.filter((opt) => ["all", "unread", "pending"].includes(opt.value)).map((opt) => (
             <button
               key={opt.value}
               type="button"
               aria-pressed={filter === opt.value}
               onClick={() => setFilter(opt.value)}
               className={cn(
-                "h-11 shrink-0 rounded-full px-5 text-[14px] font-medium whitespace-nowrap transition-colors",
-                filter === opt.value ? "bg-primary text-white" : "bg-[var(--m-tile)] text-foreground",
+                "h-10 min-w-0 truncate rounded-full px-2 text-[14px] font-medium transition-colors duration-200",
+                filter === opt.value ? "bg-primary text-white" : "text-foreground",
               )}
             >
               {opt.label}
@@ -274,7 +337,7 @@ export function ConversationList({
           ))}
         </div>
 
-        <div className={cn("flex flex-wrap items-center gap-1", tags.length === 0 && companies.length === 0 && "max-lg:hidden")}>
+        <div className="flex flex-wrap items-center gap-1 max-lg:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted max-lg:hidden">
                 {activeFilter?.label ?? t("filterAll")}
@@ -305,7 +368,7 @@ export function ConversationList({
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
-                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted max-lg:h-9 max-lg:px-3 max-lg:text-[13px]",
+                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
                   selectedTagIds.length > 0
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground"
@@ -347,7 +410,7 @@ export function ConversationList({
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
-                  "inline-flex max-w-40 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted max-lg:h-9 max-lg:px-3 max-lg:text-[13px]",
+                  "inline-flex max-w-40 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
                   selectedCompany
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground"
@@ -444,7 +507,7 @@ export function ConversationList({
             <p className="text-sm text-muted-foreground">{t("noConversations")}</p>
           </div>
         ) : (
-          <div className="flex flex-col max-lg:gap-2.5 max-lg:px-4 max-lg:pt-1 max-lg:pb-[calc(104px+env(safe-area-inset-bottom))]">
+          <div className={cn("flex flex-col ", isPhone && "crm-stagger") + " max-lg:pb-[calc(104px+env(safe-area-inset-bottom))]"}>
             {filtered.map((conv) => (
               <ConversationItem
                 key={conv.id}
@@ -483,6 +546,8 @@ function ConversationItem({
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
 
+  const isPhone = useIsPhone();
+
   const handleClick = useCallback(() => {
     onSelect(conversation);
   }, [onSelect, conversation]);
@@ -494,21 +559,33 @@ function ConversationItem({
       })
     : "";
 
+  if (isPhone) {
+    return (
+      <MobileConversationItem
+        conversation={conversation}
+        name={displayName}
+        emptyText={t("noMessagesYet")}
+        hasScheduledMessage={hasScheduledMessage}
+        onSelect={handleClick}
+      />
+    );
+  }
+
   return (
     <button
       onClick={handleClick}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50 max-lg:items-center max-lg:rounded-[26px] max-lg:bg-[var(--m-tile)] max-lg:p-3.5 max-lg:active:scale-[0.99] [-webkit-tap-highlight-color:transparent]",
+        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50 [-webkit-tap-highlight-color:transparent]",
         isActive && "border-l-2 border-primary bg-muted/70"
       )}
     >
       {/* Avatar */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground max-lg:h-12 max-lg:w-12 max-lg:bg-primary/15 max-lg:text-[17px] max-lg:font-semibold max-lg:text-primary">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
         {contact?.avatar_url ? (
           <img
             src={contact.avatar_url}
             alt={displayName}
-            className="h-10 w-10 rounded-full object-cover max-lg:h-12 max-lg:w-12"
+            className="h-10 w-10 rounded-full object-cover"
           />
         ) : (
           initials
@@ -518,13 +595,13 @@ function ConversationItem({
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground max-lg:text-[16px] max-lg:font-semibold">
+          <span className="truncate text-sm font-medium text-foreground">
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground max-lg:text-xs">{timeAgo}</span>
+          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground max-lg:text-[14px]">
+          <p className="truncate text-xs text-muted-foreground">
             {conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -535,7 +612,7 @@ function ConversationItem({
               </span>
             )}
             {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground max-lg:h-[22px] max-lg:min-w-[22px] max-lg:px-1.5 max-lg:text-[12px]">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                 {conversation.unread_count}
               </span>
             )}

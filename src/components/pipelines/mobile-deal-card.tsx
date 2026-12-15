@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowRight,
+  ArrowRightLeft,
   BellOff,
   CalendarClock,
   Clock,
@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { attentionCaption } from "@/lib/automations/lead-silence";
+import { formatCurrency } from "@/lib/currency";
 import { visibleLeadSource } from "@/lib/integrations/source-display";
 import { formatScheduledDate } from "@/lib/schedule-date";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,7 @@ export function MobileDealCard({
   onEditLabels,
   onEditSchedule,
   onDismissAttention,
+  onChangeStage,
   isOverlay,
   hasScheduledMessage = false,
   hasContract = false,
@@ -178,7 +180,14 @@ export function MobileDealCard({
           </p>
         )}
 
-        <div className="mt-3.5 flex items-center gap-2 [&>*]:pointer-events-auto">
+        <div className="mt-3 flex items-center gap-2 [&>*]:pointer-events-auto">
+          <p className="!pointer-events-none min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight text-foreground tabular-nums">
+            {deal.value ? (
+              formatCurrency(deal.value, deal.currency || "BRL")
+            ) : (
+              <span className="text-[13px] font-normal text-muted-foreground">Sem valor</span>
+            )}
+          </p>
           {phone && (
             <a href={`tel:+${phone}`} aria-label={`Ligar para ${name}`} className={circle}>
               <Phone className="size-[18px]" strokeWidth={1.9} />
@@ -194,15 +203,22 @@ export function MobileDealCard({
               <Mail className="size-[18px]" strokeWidth={1.9} />
             </a>
           )}
-          {!isOverlay && onEditLabels && (
+          {!isOverlay && (onEditLabels || onChangeStage) && (
             <DropdownMenu>
               <DropdownMenuTrigger aria-label={`Mais opções de ${name}`} className={circle}>
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.9} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-60 rounded-2xl p-1.5">
-                <DropdownMenuItem onClick={() => onEditLabels(deal)} className="min-h-11 rounded-xl">
-                  <Tag className="size-4" /> Editar etiquetas
-                </DropdownMenuItem>
+              <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+                {onChangeStage && (
+                  <DropdownMenuItem onClick={() => onChangeStage(deal)} className="min-h-11 rounded-xl">
+                    <ArrowRightLeft className="size-4" /> Mudar etapa
+                  </DropdownMenuItem>
+                )}
+                {onEditLabels && (
+                  <DropdownMenuItem onClick={() => onEditLabels(deal)} className="min-h-11 rounded-xl">
+                    <Tag className="size-4" /> Editar etiquetas
+                  </DropdownMenuItem>
+                )}
                 {onEditSchedule && (
                   <DropdownMenuItem onClick={() => onEditSchedule(deal)} className="min-h-11 rounded-xl">
                     <CalendarClock className="size-4" /> {scheduledLabel ? "Alterar data" : "Inserir data"}
@@ -216,13 +232,6 @@ export function MobileDealCard({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <button
-            type="button"
-            onClick={() => !isOverlay && onEdit(deal)}
-            className="ml-auto flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-[14px] font-semibold text-white transition-transform active:scale-95"
-          >
-            Ver <ArrowRight className="size-4" />
-          </button>
         </div>
       </div>
     </article>

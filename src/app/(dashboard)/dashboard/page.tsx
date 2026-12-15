@@ -29,6 +29,7 @@ import type {
 } from '@/lib/dashboard/types'
 
 import { MobileHome } from '@/components/dashboard/mobile-home'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { MetricCard } from '@/components/dashboard/metric-card'
 import { SkeletonCard } from '@/components/dashboard/skeleton'
 import { QuickActions } from '@/components/dashboard/quick-actions'
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const t = useTranslations('Dashboard.page')
   const locale = useLocale()
   const { defaultCurrency, profile } = useAuth()
+  const isPhone = useIsPhone()
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? ''
   const today = new Date().toLocaleDateString(locale, {
     weekday: 'long',
@@ -141,6 +143,8 @@ export default function DashboardPage() {
         range={range}
         onRangeChange={handleRangeChange}
         currency={defaultCurrency}
+        responseTime={isPhone ? <ResponseTimeChart data={responseTime} loading={responseTimeLoading} /> : null}
+        activity={isPhone ? <ActivityFeed items={activity} loading={activityLoading} /> : null}
       />
 
       <div className="space-y-6 max-lg:hidden">
@@ -275,11 +279,13 @@ export default function DashboardPage() {
 
       </div>
 
-      {/* Response time */}
-      <ResponseTimeChart data={responseTime} loading={responseTimeLoading} />
-
-      {/* Activity feed */}
-      <ActivityFeed items={activity} loading={activityLoading} />
+      {/* On the phone these two are blocks of MobileHome. */}
+      {!isPhone && (
+        <>
+          <ResponseTimeChart data={responseTime} loading={responseTimeLoading} />
+          <ActivityFeed items={activity} loading={activityLoading} />
+        </>
+      )}
     </div>
   )
 }

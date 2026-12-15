@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Malybo CRM",
     short_name: "Malybo CRM",
     description: "CRM da Malybo: leads, funil e conversas.",
-    start_url: "/pipelines",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

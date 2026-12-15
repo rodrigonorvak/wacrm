@@ -13,7 +13,7 @@ export const CONTACTS_PAGE_SIZE = 25;
 
 export interface ContactWithTags extends Contact {
   tags?: Tag[];
-  pipelines?: { id: string; name: string; stage?: string }[];
+  pipelines?: { id: string; name: string; stage?: string; stageColor?: string | null }[];
 }
 
 export type ContactsFirstPage = {
@@ -39,7 +39,7 @@ export async function enrichContacts(
     supabase.from("contact_tags").select("contact_id, tag_id").in("contact_id", contactIds),
     supabase
       .from("deals")
-      .select("contact_id, pipeline:pipelines(id, name), stage:pipeline_stages(name)")
+      .select("contact_id, pipeline:pipelines(id, name), stage:pipeline_stages(name, color)")
       .in("contact_id", contactIds),
   ]);
 
@@ -48,16 +48,16 @@ export async function enrichContacts(
     (tagsByContact[ct.contact_id] ??= []).push(ct.tag_id);
   });
 
-  const pipelinesByContact: Record<string, { id: string; name: string; stage?: string }[]> = {};
+  const pipelinesByContact: Record<string, NonNullable<ContactWithTags["pipelines"]>> = {};
   for (const row of (dealRows ?? []) as unknown as Array<{
     contact_id: string;
     pipeline: { id: string; name: string } | null;
-    stage: { name: string } | null;
+    stage: { name: string; color: string | null } | null;
   }>) {
     if (!row.pipeline) continue;
     const list = (pipelinesByContact[row.contact_id] ??= []);
     if (!list.some((p) => p.id === row.pipeline!.id)) {
-      list.push({ id: row.pipeline.id, name: row.pipeline.name, stage: row.stage?.name });
+      list.push({ id: row.pipeline.id, name: row.pipeline.name, stage: row.stage?.name, stageColor: row.stage?.color });
     }
   }
 

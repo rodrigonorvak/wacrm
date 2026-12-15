@@ -113,7 +113,7 @@ export function MobilePanel() {
   return (
     <div className="mx-auto max-w-xl space-y-7">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Celular e notificações</h2>
+        <h2 className="text-lg font-semibold text-foreground max-lg:sr-only">Celular e notificações</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Aviso a cada lead novo, com o som que você escolher. Vale para este aparelho.
         </p>

@@ -55,6 +55,7 @@ import {
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
+import { MobileContactList, MobileContactListSkeleton } from '@/components/contacts/mobile-contact-list';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { useCan } from '@/hooks/use-can';
@@ -445,7 +446,7 @@ export default function ContactsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 max-md:gap-0">
         <div>
           <h1 className="text-2xl font-bold text-foreground max-lg:hidden">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-lg:mt-0">
+          <p className="text-sm text-muted-foreground mt-1 max-md:hidden">
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
@@ -496,7 +497,7 @@ export default function ContactsPage() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-12 max-md:rounded-full max-md:border-0 max-md:bg-[var(--m-tile)] max-md:pl-11 max-md:text-[16px]"
+              className="max-md:!rounded-full max-md:truncate pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-12 max-md:rounded-full max-md:border-0 max-md:bg-[var(--m-tile)] max-md:pl-11 max-md:text-[16px]"
             />
           </div>
 
@@ -641,9 +642,7 @@ export default function ContactsPage() {
       {/* Phone: contact list */}
       <div className="md:hidden">
         {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="size-6 animate-spin text-primary" />
-          </div>
+          <MobileContactListSkeleton />
         ) : contacts.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
             <Users className="size-8 text-muted-foreground" />
@@ -652,50 +651,7 @@ export default function ContactsPage() {
             </p>
           </div>
         ) : (
-          <ul className="space-y-2.5">
-            {contacts.map((contact) => {
-              const name = contact.name || contact.email || t('unnamed');
-              const pipeline = contact.pipelines?.[0];
-              return (
-                <li key={contact.id}>
-                  <button
-                    type="button"
-                    onClick={() => openDetail(contact.id)}
-                    className="flex min-h-[76px] w-full items-center gap-3 rounded-[26px] bg-[var(--m-tile)] p-3.5 text-left transition-transform active:scale-[0.99] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[17px] font-semibold text-primary">
-                      {name.trim().charAt(0).toUpperCase() || '?'}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[16px] font-semibold text-foreground">{name}</span>
-                      <span className="block truncate text-[13px] text-muted-foreground">
-                        {contact.phone || contact.email || '—'}
-                        {contact.company ? ` · ${contact.company}` : ''}
-                      </span>
-                      {(pipeline || (contact.tags?.length ?? 0) > 0) && (
-                        <span className="mt-1 flex flex-wrap gap-1">
-                          {pipeline && (
-                            <span className="inline-flex items-center rounded-full bg-[var(--m-inner)] px-2.5 py-1 text-[11px] font-medium text-foreground">
-                              {pipeline.stage ? `${pipeline.name} · ${pipeline.stage}` : pipeline.name}
-                            </span>
-                          )}
-                          {(contact.tags ?? []).slice(0, 2).map((tag) => (
-                            <span
-                              key={tag.id}
-                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
-                              style={{ backgroundColor: tag.color + '20', color: tag.color }}
-                            >
-                              {tag.name}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <MobileContactList contacts={contacts} unnamed={t('unnamed')} onOpen={openDetail} />
         )}
       </div>
 

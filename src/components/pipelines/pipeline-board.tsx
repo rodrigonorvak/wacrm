@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, ViewTransition, type CSSProperties } from "react";
+import { useMemo, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { prefetchLead } from "@/lib/pipelines/lead-prefetch";
 import { useAuth } from "@/hooks/use-auth";
@@ -28,9 +28,8 @@ import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { PIPELINE_STAGE_COLOR_OPTIONS, PIPELINE_STAGE_NO_COLOR } from "@/lib/pipelines/stage-colors";
 import { DealCard } from "./deal-card";
 import { MobileDealCard } from "./mobile-deal-card";
+import { MobileFunnelStages, MobileStageHeader, MoveStageSheet } from "./mobile-funnel";
 import { useIsPhone } from "@/hooks/use-is-phone";
-import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
 import { isPaidStageName } from "@/lib/pipelines/paid-stage";
 import { FileSignature } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -89,6 +88,11 @@ interface PipelineBoardProps {
   onEditLabels?: (deal: Deal) => void;
   onEditSchedule?: (deal: Deal) => void;
   onDismissAttention?: (deal: Deal) => void;
+  /** Phone: the open stage, or null for the list of stages. */
+  openStageId?: string | null;
+  onOpenStage?: (stageId: string | null) => void;
+  /** Phone: name of the period being shown ("Hoje"). */
+  periodLabel?: string;
 }
 
 const INITIAL_VISIBLE_DEALS = 6;
@@ -110,11 +114,12 @@ export function PipelineBoard({
   onEditLabels,
   onEditSchedule,
   onDismissAttention,
+  openStageId = null,
+  onOpenStage,
+  periodLabel = "",
 }: PipelineBoardProps) {
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const tabsRef = useRef<HTMLDivElement | null>(null);
-  const [mobileIndex, setMobileIndex] = useState(0);
+  const [movingDeal, setMovingDeal] = useState<Deal | null>(null);
   const [coarsePointer] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches,
   );
@@ -182,27 +187,6 @@ export function PipelineBoard({
     ? deals.find((deal) => deal.id === activeDealId) ?? null
     : null;
 
-  // Phone: each stage is one full-width page; the tabs follow the swipe.
-  function handleBoardScroll() {
-    const el = scrollRef.current;
-    if (!el || window.matchMedia("(min-width: 1024px)").matches) return;
-    const first = el.firstElementChild as HTMLElement | null;
-    const page = first ? first.offsetWidth + 12 : el.clientWidth;
-    const index = Math.max(0, Math.min(sortedStages.length - 1, Math.round(el.scrollLeft / page)));
-    if (index !== mobileIndex) {
-      setMobileIndex(index);
-      const tab = tabsRef.current?.children[index] as HTMLElement | undefined;
-      tab?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-    }
-  }
-
-  function goToStage(index: number) {
-    const el = scrollRef.current;
-    const column = el?.children[index] as HTMLElement | undefined;
-    if (!el || !column) return;
-    el.scrollTo({ left: column.offsetLeft - el.offsetLeft, behavior: "smooth" });
-  }
-
   function handleDragStart(event: DragStartEvent) {
     setActiveDealId(String(event.active.id));
   }
@@ -223,6 +207,70 @@ export function PipelineBoard({
     setActiveDealId(null);
   }
 
+  if (isPhone) {
+    const openStage = sortedStages.find((stage) => stage.id === openStageId) ?? null;
+    const canMove = Boolean(onEditLabels);
+    return (
+      <>
+        {openStage ? (
+          <div key={openStage.id} className="crm-page-enter">
+            <StageColumn
+              stage={openStage}
+              deals={dealsByStage.get(openStage.id) ?? []}
+              visibleCardFields={visibleCardFields}
+              canEditStageColors={canEditStageColors}
+              onStageColorChange={onStageColorChange}
+              onStageTypeChange={onStageTypeChange}
+              onPaidLeadsOnlyChange={onPaidLeadsOnlyChange}
+              onContractAutomationChange={onContractAutomationChange}
+              contractDealIds={contractDealIds}
+              onAddDeal={onAddDeal}
+              onEditDeal={onEditDeal}
+              onEditLabels={onEditLabels}
+              onEditSchedule={onEditSchedule}
+              onDismissAttention={onDismissAttention}
+              onChangeStage={canMove ? setMovingDeal : undefined}
+              scheduledContacts={scheduledContacts}
+              phoneHeader={(menu) => (
+                <MobileStageHeader
+                  stages={sortedStages}
+                  stage={openStage}
+                  deals={dealsByStage.get(openStage.id) ?? []}
+                  period={periodLabel}
+                  onBack={() => onOpenStage?.(null)}
+                  onOpenStage={(id) => onOpenStage?.(id)}
+                  menu={menu}
+                />
+              )}
+            />
+          </div>
+        ) : (
+          <MobileFunnelStages
+            stages={sortedStages}
+            dealsByStage={dealsByStage}
+            onOpenStage={(id) => onOpenStage?.(id)}
+            renderDeal={(deal, stage) => (
+              <DraggableDealCard
+                deal={deal}
+                visibleCardFields={visibleCardFields}
+                onEdit={onEditDeal}
+                onEditLabels={onEditLabels}
+                onEditSchedule={onEditSchedule}
+                onDismissAttention={onDismissAttention}
+                onChangeStage={canMove ? setMovingDeal : undefined}
+                hasScheduledMessage={!!deal.contact_id && scheduledContacts.has(deal.contact_id)}
+                hasContract={contractDealIds?.has(deal.id) ?? false}
+                scheduledDue={isScheduledDateToday(deal.scheduled_date)}
+                followUpDue={isFollowUpDueToday(stage.stage_type, deal.scheduled_date)}
+              />
+            )}
+          />
+        )}
+        <MoveStageSheet deal={movingDeal} stages={sortedStages} onClose={() => setMovingDeal(null)} onMove={onDealMoved} />
+      </>
+    );
+  }
+
   return (
     <DndContext
       sensors={sensors}
@@ -232,38 +280,7 @@ export function PipelineBoard({
       onDragCancel={handleDragCancel}
     >
       <div
-        ref={tabsRef}
-        role="tablist"
-        aria-label="Etapas"
-        className="m-scroll-x -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden"
-      >
-        {sortedStages.map((stage, index) => {
-          const count = dealsByStage.get(stage.id)?.length ?? 0;
-          const active = index === mobileIndex;
-          return (
-            <button
-              key={stage.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => goToStage(index)}
-              className={cn(
-                "flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-[14px] font-medium whitespace-nowrap transition-colors [-webkit-tap-highlight-color:transparent]",
-                active
-                  ? "bg-primary text-white"
-                  : "bg-[var(--m-tile)] text-foreground",
-              )}
-            >
-              {stage.name}
-              <span className={cn("tabular-nums", "opacity-70")}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div
-        ref={scrollRef}
-        onScroll={handleBoardScroll}
-        className="pipeline-scroll -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:snap-none lg:px-0"
+        className="pipeline-scroll flex gap-3 overflow-x-auto pb-3"
       >
         {sortedStages.map((stage) => (
           <StageColumn
@@ -358,7 +375,9 @@ function StageColumn({
   onEditLabels,
   onEditSchedule,
   onDismissAttention,
+  onChangeStage,
   scheduledContacts,
+  phoneHeader,
 }: {
   stage: PipelineStage;
   deals: Deal[];
@@ -374,7 +393,10 @@ function StageColumn({
   onEditLabels?: (deal: Deal) => void;
   onEditSchedule?: (deal: Deal) => void;
   onDismissAttention?: (deal: Deal) => void;
+  onChangeStage?: (deal: Deal) => void;
   scheduledContacts: Set<string>;
+  /** Phone: replaces the column header and receives the settings menu. */
+  phoneHeader?: (menu: ReactNode) => ReactNode;
 }) {
   const t = useTranslations("Pipelines.board");
   const tStageType = useTranslations("Pipelines.stageTypes");
@@ -387,55 +409,12 @@ function StageColumn({
   const visibleDeals = deals.slice(0, visibleCount);
   const hiddenCount = deals.length - visibleDeals.length;
   const isLeadColumn = currentType === "lead";
-  const total = deals.reduce((sum, deal) => sum + (deal.value ?? 0), 0);
 
-  return (
-    <section className="flex w-[calc(100vw-32px)] shrink-0 snap-start snap-always flex-col sm:w-[calc(100vw-48px)] md:w-[360px] lg:rounded-2xl lg:bg-white/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px] lg:snap-none">
-      <header
-        className="mb-3 flex items-center justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"
-        style={{ "--stage-tint": stage.color ? `${stage.color}14` : "transparent" } as CSSProperties}
-      >
-        {/* The tabs already name the stage on the phone. */}
-        <p className="text-[14px] text-muted-foreground tabular-nums lg:hidden">
-          {deals.length} {deals.length === 1 ? "lead" : "leads"}
-          {total > 0 && ` · ${formatCurrency(total, deals[0]?.currency || "BRL")}`}
-        </p>
-        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
-          <span
-            aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full border border-black/10"
-            style={{ backgroundColor: stage.color || "transparent" }}
-          />
-          <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">
-            {stage.name}
-          </h3>
-          {currentRole && currentType !== "other" && (
-            <span
-              title={
-                currentMetaEvent
-                  ? `${tStageType(currentType)} · ${t("metaEvent", { event: currentMetaEvent })}`
-                  : tStageType(currentType)
-              }
-              className={`flex size-5 shrink-0 items-center justify-center rounded-md ${currentRole.tone}`}
-            >
-              <currentRole.icon className="size-3" />
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {stage.contract_automation && onContractAutomationChange && (
-            <span title="Automação de contrato ligada" className="flex size-5 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-600">
-              <FileSignature className="size-3" />
-            </span>
-          )}
-          <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground max-lg:hidden">
-            {deals.length}
-          </span>
-          {canEditStageColors && (
+  const menu = canEditStageColors && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t("columnSettings", { stage: stage.name })}
-                className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground max-lg:size-10 max-lg:rounded-full max-lg:bg-[var(--m-tile)]"
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground max-lg:size-11 max-lg:rounded-full max-lg:bg-[var(--m-tile)]"
               >
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
@@ -576,13 +555,53 @@ function StageColumn({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+          );
+
+  return (
+    <section className="flex w-full flex-col lg:shrink-0 lg:rounded-2xl lg:bg-white/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px]">
+      {phoneHeader?.(menu)}
+      <header
+        className="mb-3 flex items-center max-lg:hidden justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"
+        style={{ "--stage-tint": stage.color ? `${stage.color}14` : "transparent" } as CSSProperties}
+      >
+        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full border border-black/10"
+            style={{ backgroundColor: stage.color || "transparent" }}
+          />
+          <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">
+            {stage.name}
+          </h3>
+          {currentRole && currentType !== "other" && (
+            <span
+              title={
+                currentMetaEvent
+                  ? `${tStageType(currentType)} · ${t("metaEvent", { event: currentMetaEvent })}`
+                  : tStageType(currentType)
+              }
+              className={`flex size-5 shrink-0 items-center justify-center rounded-md ${currentRole.tone}`}
+            >
+              <currentRole.icon className="size-3" />
+            </span>
           )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {stage.contract_automation && onContractAutomationChange && (
+            <span title="Automação de contrato ligada" className="flex size-5 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-600">
+              <FileSignature className="size-3" />
+            </span>
+          )}
+          <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground max-lg:hidden">
+            {deals.length}
+          </span>
+          {menu}
         </div>
       </header>
 
       <div
         ref={setNodeRef}
-        className={`flex flex-col gap-2.5 rounded-lg transition-colors lg:mt-3 lg:flex-1 lg:gap-2 ${
+        className={`${phoneHeader ? "crm-stagger mt-3" : ""} flex flex-col gap-2.5 rounded-lg transition-colors lg:mt-3 lg:flex-1 lg:gap-2 ${
           isOver ? "bg-primary/5 outline outline-2 outline-dashed outline-primary outline-offset-2" : ""
         }`}
       >
@@ -601,6 +620,7 @@ function StageColumn({
               onEditLabels={onEditLabels}
               onEditSchedule={onEditSchedule}
               onDismissAttention={onDismissAttention}
+              onChangeStage={onChangeStage}
               hasScheduledMessage={!!deal.contact_id && scheduledContacts.has(deal.contact_id)}
               hasContract={contractDealIds?.has(deal.id) ?? false}
               scheduledDue={isScheduledDateToday(deal.scheduled_date)}
@@ -653,6 +673,7 @@ function DraggableDealCard({
   onEditLabels,
   onEditSchedule,
   onDismissAttention,
+  onChangeStage,
   hasScheduledMessage,
   hasContract = false,
   scheduledDue,
@@ -664,6 +685,7 @@ function DraggableDealCard({
   onEditLabels?: (deal: Deal) => void;
   onEditSchedule?: (deal: Deal) => void;
   onDismissAttention?: (deal: Deal) => void;
+  onChangeStage?: (deal: Deal) => void;
   hasScheduledMessage: boolean;
   hasContract?: boolean;
   scheduledDue: boolean;
@@ -708,6 +730,7 @@ function DraggableDealCard({
             onEditLabels={onEditLabels}
             onEditSchedule={onEditSchedule}
             onDismissAttention={onDismissAttention}
+            onChangeStage={onChangeStage}
             hasScheduledMessage={hasScheduledMessage}
             hasContract={hasContract}
             scheduledDue={scheduledDue}

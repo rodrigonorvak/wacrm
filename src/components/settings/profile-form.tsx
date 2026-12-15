@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { toast } from 'sonner';
-import { Building2, Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
+import { Camera, Building2, Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -316,10 +316,40 @@ export function ProfileForm() {
       <SettingsPanelHead
         title={t('title')}
         description={t('description')}
+        className="max-lg:hidden"
       />
       <form onSubmit={onSubmit} className="space-y-5">
+        {/* Phone: the photo is the button that changes it. */}
+        <div className="flex flex-col items-center pt-1 pb-2 text-center lg:hidden">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={saving}
+            aria-label={currentAvatar ? t('changePhoto') : t('uploadPhoto')}
+            className="relative rounded-full transition-transform active:scale-95"
+          >
+            <Avatar className="size-28">
+              {currentAvatar ? <AvatarImage src={currentAvatar} alt="" /> : null}
+              <AvatarFallback className="bg-primary text-[40px] font-medium text-white">{initial}</AvatarFallback>
+            </Avatar>
+            <span className="absolute right-0 bottom-0 flex size-10 items-center justify-center rounded-full bg-[var(--foreground)] text-[var(--background)] ring-4 ring-[var(--background)]">
+              <Camera className="size-[18px]" strokeWidth={1.9} />
+            </span>
+          </button>
+          <p className="mt-4 max-w-full truncate text-[22px] leading-tight font-semibold tracking-tight text-foreground">
+            {fullName || profile?.email}
+          </p>
+          <p className="mt-1 text-[14px] text-muted-foreground">
+            {[roleLabels[role] ?? role, account?.name].filter(Boolean).join(' · ')}
+          </p>
+          {currentAvatar && (
+            <button type="button" onClick={onRemoveAvatar} disabled={saving} className="mt-1 h-10 px-4 text-[13px] font-medium text-muted-foreground">
+              Remover foto
+            </button>
+          )}
+        </div>
         <div className="divide-y divide-border border-y border-border">
-          <div className="grid gap-3 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
+          <div className="grid gap-3 py-5 max-lg:hidden sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
             <div>
               <p className="text-sm font-medium text-foreground">{t('photoSection')}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t('photoHint')}</p>
@@ -449,7 +479,7 @@ export function ProfileForm() {
         </div>
       </form>
 
-      <div className="mt-8 border-t border-border pt-6">
+      <div className="mt-8 border-t border-border pt-6 max-lg:mt-3 max-lg:rounded-[26px] max-lg:border-0 max-lg:bg-card max-lg:p-5">
         <div className="mb-4">
           <h3 className="text-sm font-semibold text-foreground">
             {t('companyLogoTitle')}

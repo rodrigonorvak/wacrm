@@ -7,11 +7,35 @@ import { parseTerms } from '@/lib/contracts/types';
 
 export const maxDuration = 60;
 
-/** List: ?deal_id=… for the lead page, ?deal_ids=a,b for the board, nothing for the admin page. */
+/** Numbers for the home blocks. "sent" = started since the given date, canceled ones out. */
+async function summarize(accountId: string, sinceParam: string | null) {
+  const since = new Date(sinceParam ?? '');
+  const count = async (statuses: string[] | null) => {
+    let query = supabaseAdmin().from('contracts').select('id', { count: 'exact', head: true }).eq('account_id', accountId);
+    query = statuses
+      ? query.in('status', statuses)
+      : query.neq('status', 'canceled').gte('created_at', (Number.isNaN(since.getTime()) ? new Date(0) : since).toISOString());
+    const { count: total, error } = await query;
+    if (error) throw new Error(error.message);
+    return total ?? 0;
+  };
+  const [sent, awaitingForm, awaitingSignatures, completed] = await Promise.all([
+    count(null),
+    count(['awaiting_form']),
+    count(['sending_to_sign', 'awaiting_signatures']),
+    count(['completed']),
+  ]);
+  return { sent, awaiting_form: awaitingForm, awaiting_signatures: awaitingSignatures, completed };
+}
+
+/** Home: ?summary=1&since=…  List: ?deal_id=… for the lead page, ?deal_ids=a,b for the board, nothing for the admin page. */
 export async function GET(request: Request) {
   try {
     const ctx = await requireMaster();
     const url = new URL(request.url);
+    if (url.searchParams.has('summary')) {
+      return NextResponse.json({ summary: await summarize(ctx.accountId, url.searchParams.get('since')) });
+    }
     let query = supabaseAdmin()
       .from('contracts')
       .select(CONTRACT_COLUMNS)

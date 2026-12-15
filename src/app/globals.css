@@ -1447,3 +1447,105 @@ html.crm-theme-switching * {
     display: none;
   }
 }
+
+/* Blocos do Início em edição: tremem como os ícones do iPhone. */
+@keyframes m-jiggle {
+  0% { transform: rotate(-0.7deg); }
+  50% { transform: rotate(0.8deg); }
+  100% { transform: rotate(-0.7deg); }
+}
+.m-jiggle {
+  animation: m-jiggle 0.26s ease-in-out infinite;
+  will-change: transform;
+}
+.m-jiggle[data-wide="true"] {
+  animation-name: m-jiggle-wide;
+}
+@keyframes m-jiggle-wide {
+  0% { transform: rotate(-0.28deg); }
+  50% { transform: rotate(0.32deg); }
+  100% { transform: rotate(-0.28deg); }
+}
+.m-hold {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-jiggle { animation: none; }
+}
+
+/* Configurações no celular: cada seção é uma tela, com blocos como os do Início. */
+@media (max-width: 1023px) {
+  .settings-workspace .settings-home,
+  html[data-visual="glass"] .settings-workspace .settings-home {
+    border-radius: 28px;
+    background: var(--card);
+    box-shadow: none;
+  }
+  .settings-workspace .settings-panel,
+  html[data-visual="glass"] .settings-workspace .settings-panel {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .settings-panel .border-y {
+    padding-inline: 20px;
+    border-width: 0;
+    border-radius: 26px;
+    background: var(--card);
+  }
+  .settings-panel :is(.border-y, .divide-y) .border-y {
+    padding-inline: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .settings-panel :is(.rounded-xl, .rounded-2xl, .rounded-lg).border {
+    border-color: transparent;
+    border-radius: 26px;
+    background-color: var(--card);
+  }
+  .settings-panel :is(.rounded-xl, .rounded-2xl, .rounded-lg).border :is(.rounded-xl, .rounded-2xl, .rounded-lg).border {
+    border-radius: 18px;
+    background-color: var(--muted);
+  }
+  .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
+    height: 50px;
+    min-height: 50px;
+    padding-inline: 16px;
+    border-color: transparent;
+    border-radius: 18px;
+    background-color: var(--muted);
+    font-size: 16px;
+  }
+  html[data-visual="glass"] .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
+    background-color: var(--card-2);
+  }
+  .settings-panel textarea {
+    border-color: transparent;
+    border-radius: 18px;
+    background-color: var(--muted);
+    font-size: 16px;
+  }
+  /* These warnings were written for a dark card. */
+  html:not([data-visual="glass"]) .settings-panel :is(.text-amber-100\/80, .text-amber-200, .text-amber-300) {
+    color: #92400e;
+  }
+  html:not([data-visual="glass"]) .settings-panel .text-emerald-200 {
+    color: #065f46;
+  }
+  html:not([data-visual="glass"]) .settings-panel .text-red-300 {
+    color: #b91c1c;
+  }
+  .settings-panel [data-slot="button"] {
+    min-height: 44px;
+    padding-inline: 18px;
+  }
+  .settings-panel .justify-end > [data-slot="button"][type="submit"] {
+    width: 100%;
+    height: 52px;
+    font-size: 15px;
+  }
+}

@@ -84,6 +84,7 @@ import { ContractTermsDialog, type ContractTermsTarget } from '@/components/cont
 import { PaymentAgreement } from '@/components/pipelines/payment-agreement';
 import { parseMoney } from '@/lib/contracts/money';
 import { useIsMaster } from '@/hooks/use-is-master';
+import { useIsPhone } from '@/hooks/use-is-phone';
 import type { PipelineStageType } from '@/lib/pipelines/stage-type';
 import {
   getCachedBoard,
@@ -214,6 +215,8 @@ export default function PipelinesPage() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [stageFilter, setStageFilter] = useState('all');
+  // With cached data the screen paints before the link's filters are applied.
+  const [linkRead, setLinkRead] = useState(false);
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
 
   // Dialog / sheet state
@@ -255,6 +258,7 @@ export default function PipelinesPage() {
   const [paidAmountInput, setPaidAmountInput] = useState('');
   const [paidDueDate, setPaidDueDate] = useState<string | null>(null);
   const isMaster = useIsMaster();
+  const isPhone = useIsPhone();
   const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
   const [contractDealIds, setContractDealIds] = useState<Set<string>>(new Set());
 
@@ -516,16 +520,17 @@ export default function PipelinesPage() {
       }
       if (list.length > 0) {
         setSelectedPipelineId((prev) =>
-          prev && list.some((p) => p.id === prev)
-            ? prev
-            : requestedPipelineId &&
-                list.some((p) => p.id === requestedPipelineId)
-              ? requestedPipelineId
+          requestedPipelineId &&
+          list.some((p) => p.id === requestedPipelineId)
+            ? requestedPipelineId
+            : prev && list.some((p) => p.id === prev)
+              ? prev
               : list[0].id
         );
       } else {
         setSelectedPipelineId('');
       }
+      setLinkRead(true);
       setLoading(false);
     })();
     return () => {
@@ -1079,7 +1084,7 @@ export default function PipelinesPage() {
 
   const filteredDeals = boardDeals
     .filter((deal) => {
-      if (stageFilter !== 'all' && deal.stage_id !== stageFilter) return false;
+      if (!isPhone && stageFilter !== 'all' && deal.stage_id !== stageFilter) return false;
       if (dateFilter === 'max') return true;
       if (!activeBounds) return true;
       return dealMatchesDateBounds(deal, activeBounds.start, activeBounds.end);
@@ -1087,9 +1092,41 @@ export default function PipelinesPage() {
     .sort(compareBoardDeals);
 
   const filteredStages =
-    stageFilter === 'all'
+    isPhone || stageFilter === 'all'
       ? stages
       : stages.filter((stage) => stage.id === stageFilter);
+
+  // Phone: opening a stage is a step in the history, so the phone's back
+  // button returns to the list of stages.
+  const boardUrl = useCallback(
+    (stage: string | null) => {
+      const params = new URLSearchParams({ pipeline: selectedPipelineId, date: dateFilter });
+      if (stage) params.set('stage', stage);
+      if (customStartDate) params.set('start', customStartDate);
+      if (customEndDate) params.set('end', customEndDate);
+      return `/pipelines?${params.toString()}`;
+    },
+    [selectedPipelineId, dateFilter, customStartDate, customEndDate]
+  );
+  const openStageOnPhone = (stageId: string | null) => {
+    const wasOpen = stageFilter !== 'all';
+    setStageFilter(stageId ?? 'all');
+    if (stageId && !wasOpen) window.history.pushState(null, '', boardUrl(stageId));
+    else window.history.replaceState(null, '', boardUrl(stageId));
+    document.querySelector('main')?.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    if (!isPhone) return;
+    const onBack = () =>
+      setStageFilter(new URLSearchParams(window.location.search).get('stage') || 'all');
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [isPhone]);
+  // The period and funnel survive opening a lead and coming back.
+  useEffect(() => {
+    if (!isPhone || !linkRead || !selectedPipelineId) return;
+    window.history.replaceState(null, '', boardUrl(stageFilter === 'all' ? null : stageFilter));
+  }, [isPhone, linkRead, selectedPipelineId, stageFilter, boardUrl]);
 
   function clearFilters() {
     setDateFilter('max');
@@ -1107,13 +1144,13 @@ export default function PipelinesPage() {
   return (
     <div data-pipeline-board className="space-y-3 lg:space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 max-lg:-mt-1 lg:rounded-2xl lg:border lg:border-[#e6ebf2] lg:bg-white lg:p-3 lg:shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between">
-        <div className="m-scroll-x flex min-w-0 items-center gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:flex-wrap">
+      <div className={`flex flex-col gap-3 max-lg:-mt-1 ${stages.some((stage) => stage.id === stageFilter) ? 'max-lg:hidden' : ''} lg:rounded-2xl lg:border lg:border-[#e6ebf2] lg:bg-white lg:p-3 lg:shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between`}>
+        <div className="flex min-w-0 items-center gap-2 lg:flex-wrap">
           {/* Pipeline selector dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:mr-auto max-lg:h-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-4">
-              <GitBranch className="text-primary h-4 w-4" />
-              <span className="font-semibold">
+            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11 max-lg:min-w-0 max-lg:flex-1 max-lg:shrink max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-4">
+              <GitBranch className="text-primary h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate font-semibold max-lg:flex-1 max-lg:text-left">
                 {selectedPipeline?.name ?? t('selectPipeline')}
               </span>
               <ChevronDown className="text-muted-foreground h-4 w-4" />
@@ -1174,7 +1211,7 @@ export default function PipelinesPage() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label="Filtrar por etapa"
-                  className={`border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:size-11 max-lg:justify-center max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-0 ${viewMode === 'kanban' ? 'max-lg:hidden' : ''}`}
+                  className={`border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:hidden`}
                 >
                   <Filter className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
                   <span className="hidden truncate lg:inline">
@@ -1219,6 +1256,7 @@ export default function PipelinesPage() {
                   variant="ghost"
                   size="sm"
                   onClick={clearFilters}
+                  className="max-lg:hidden"
                 >
                   <X className="size-4" />
                   Limpar filtros
@@ -1229,7 +1267,7 @@ export default function PipelinesPage() {
           <div
             role="group"
             aria-label={tBoard('viewOptions')}
-            className="border-border bg-background inline-flex h-9 shrink-0 items-center rounded-lg border p-0.5 max-lg:h-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:p-1 max-lg:[&>button]:size-9"
+            className="border-border bg-background inline-flex h-9 shrink-0 items-center rounded-lg border p-0.5 max-lg:hidden"
           >
             <Button
               type="button"
@@ -1326,7 +1364,7 @@ export default function PipelinesPage() {
         <>
           {!boardReady ? (
             <PipelineBoardSkeleton />
-          ) : viewMode === 'kanban' ? (
+          ) : isPhone || viewMode === 'kanban' ? (
             <PipelineBoard
               key={filteredStages
                 .map((stage) => `${stage.id}:${stage.position}`)
@@ -1354,6 +1392,13 @@ export default function PipelinesPage() {
                   : undefined
               }
               onDismissAttention={canCreateDeals ? dismissAttention : undefined}
+              openStageId={stageFilter === 'all' ? null : stageFilter}
+              onOpenStage={openStageOnPhone}
+              periodLabel={
+                dateFilter === 'custom' && customStartDate
+                  ? `${dateLabel(customStartDate)}${customEndDate ? ` - ${dateLabel(customEndDate)}` : ''}`
+                  : DATE_FILTER_LABELS[dateFilter]
+              }
             />
           ) : (
             <PipelineList
@@ -1736,7 +1781,7 @@ export default function PipelinesPage() {
         <button
           type="button"
           aria-label={t('addDeal')}
-          onClick={() => handleAddDeal()}
+          onClick={() => handleAddDeal(stageFilter === 'all' ? undefined : stageFilter)}
           className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgb(226_11_127_/_35%)] transition-transform active:scale-95 lg:hidden"
         >
           <Plus className="size-6" />
@@ -1835,6 +1880,7 @@ function PipelineDateFilter({
   endDate: string;
   onApply: (filter: DateFilter, start: string, end: string) => void;
 }) {
+  const isPhone = useIsPhone();
   const [open, setOpen] = useState(false);
   const [draftFilter, setDraftFilter] = useState<DateFilter>(value);
   const [draftStart, setDraftStart] = useState(startDate);
@@ -1867,6 +1913,12 @@ function PipelineDateFilter({
     setDraftFilter(next);
     if (next === 'custom') return;
     showRange(next, '', '');
+    // Phone: one tap is enough; only "Personalizado" needs the calendar.
+    if (isPhone) {
+      const bounds = presetBounds(next);
+      onApply(next, bounds ? toDateKey(bounds.start) : '', bounds ? toDateKey(bounds.end) : '');
+      setOpen(false);
+    }
   }
 
   function chooseDay(day: Date) {
@@ -1907,10 +1959,15 @@ function PipelineDateFilter({
               ? `${dateLabel(draftStart)}${draftEnd ? ` - ${dateLabel(draftEnd)}` : ''}`
               : DATE_FILTER_LABELS[draftFilter]
           }`}
-          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 w-9 items-center justify-center rounded-lg border text-sm shadow-sm max-lg:size-11 max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:shadow-none lg:w-auto lg:min-w-44 lg:justify-between lg:gap-2 lg:px-3"
+          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 items-center justify-center rounded-lg border text-sm shadow-sm max-lg:h-11 max-lg:max-w-[46vw] max-lg:gap-1.5 max-lg:rounded-full max-lg:border-0 max-lg:px-4 max-lg:bg-[var(--m-tile)] max-lg:shadow-none lg:w-auto lg:min-w-44 lg:justify-between lg:gap-2 lg:px-3"
         >
-          <span className="flex items-center gap-2">
-            <CalendarDays className="text-muted-foreground size-4" />
+          <span className="flex min-w-0 items-center gap-2">
+            <CalendarDays className="text-muted-foreground size-4 shrink-0" />
+            <span className="truncate font-medium lg:hidden">
+              {value === 'custom' && startDate
+                ? `${dateLabel(startDate)}${endDate && endDate !== startDate ? ` - ${dateLabel(endDate)}` : ''}`
+                : DATE_FILTER_LABELS[value]}
+            </span>
             <span className="hidden lg:inline">
               <span className="text-muted-foreground">Período:</span>{' '}
               {draftFilter === 'custom' && draftStart
@@ -1918,29 +1975,30 @@ function PipelineDateFilter({
                 : DATE_FILTER_LABELS[draftFilter]}
             </span>
           </span>
-          <ChevronDown className="text-muted-foreground hidden size-4 lg:block" />
+          <ChevronDown className="text-muted-foreground size-4 shrink-0" />
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="border-border bg-popover text-popover-foreground w-[min(94vw,680px)] overflow-hidden p-0"
+          className="border-border bg-popover text-popover-foreground w-[min(94vw,680px)] overflow-hidden p-0 max-lg:rounded-[26px]"
         >
-          <div className="flex max-h-[min(80vh,560px)] flex-col sm:flex-row">
-            <div className="border-border w-full shrink-0 overflow-y-auto border-b p-3 sm:w-48 sm:border-r sm:border-b-0">
+          <div className="flex max-h-[min(80vh,560px)] flex-col max-lg:max-h-[70dvh] max-lg:overflow-y-auto lg:flex-row">
+            <div className="border-border w-full shrink-0 p-3 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 lg:w-48 lg:overflow-y-auto lg:border-r">
               {DATE_FILTER_OPTIONS.map((shortcut) => (
                 <button
                   key={shortcut}
                   type="button"
                   onClick={() => chooseShortcut(shortcut)}
-                  className="hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                  aria-pressed={draftFilter === shortcut}
+                  className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm max-lg:h-11 max-lg:justify-center max-lg:rounded-full max-lg:text-[14px] max-lg:font-medium lg:rounded-md lg:hover:bg-muted ${draftFilter === shortcut ? 'max-lg:bg-primary max-lg:text-white' : 'max-lg:bg-muted'}`}
                 >
                   <span
-                    className={`size-5 shrink-0 rounded-full border ${draftFilter === shortcut ? 'border-primary bg-primary/15' : 'border-border'}`}
+                    className={`max-lg:hidden size-5 shrink-0 rounded-full border ${draftFilter === shortcut ? 'border-primary bg-primary/15' : 'border-border'}`}
                   />
                   {DATE_FILTER_LABELS[shortcut]}
                 </button>
               ))}
             </div>
-            <div className="min-w-0 flex-1 p-4">
+            <div className={`min-w-0 flex-1 p-4 max-lg:pt-1 ${draftFilter === 'custom' ? '' : 'max-lg:hidden'}`}>
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
@@ -1965,7 +2023,7 @@ function PipelineDateFilter({
                       year: 'numeric',
                     })}
                   </span>
-                  <span>
+                  <span className="max-lg:hidden">
                     {nextMonth.toLocaleDateString('pt-BR', {
                       month: 'short',
                       year: 'numeric',
@@ -1981,9 +2039,9 @@ function PipelineDateFilter({
                   <ChevronRight className="size-4" />
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-6">
-                {[visibleMonth, nextMonth].map((month) => (
-                  <div key={month.toISOString()}>
+              <div className="grid gap-6 lg:grid-cols-2">
+                {[visibleMonth, nextMonth].map((month, index) => (
+                  <div key={month.toISOString()} className={index === 1 ? 'max-lg:hidden' : undefined}>
                     <div className="text-muted-foreground mb-1 grid grid-cols-7 text-center text-[11px]">
                       {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(
                         (day) => (
@@ -2008,7 +2066,7 @@ function PipelineDateFilter({
                             type="button"
                             disabled={!inMonth}
                             onClick={() => chooseDay(day)}
-                            className={`h-8 rounded-md text-xs ${!inMonth ? 'text-muted-foreground/30' : 'hover:bg-primary/15'} ${inRange ? 'bg-primary/10' : ''} ${selected ? 'bg-primary text-primary-foreground' : ''}`}
+                            className={`h-8 rounded-md text-xs max-lg:h-10 max-lg:rounded-full max-lg:text-[14px] ${!inMonth ? 'text-muted-foreground/30' : 'hover:bg-primary/15'} ${inRange ? 'bg-primary/10' : ''} ${selected ? 'bg-primary text-primary-foreground' : ''}`}
                           >
                             {day.getDate()}
                           </button>
@@ -2018,7 +2076,7 @@ function PipelineDateFilter({
                   </div>
                 ))}
               </div>
-              <div className="border-border mt-4 flex items-center gap-2 border-t pt-3 text-sm">
+              <div className="border-border mt-4 flex items-center gap-2 border-t pt-3 text-sm max-lg:hidden">
                 <input type="checkbox" disabled className="size-4" />
                 Comparar
               </div>
@@ -2026,14 +2084,14 @@ function PipelineDateFilter({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="border-border hover:bg-muted rounded-md border px-3 py-2 text-sm"
+                  className="border-border hover:bg-muted rounded-md border px-3 py-2 text-sm max-lg:h-12 max-lg:flex-1 max-lg:rounded-full"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
                   onClick={apply}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 py-2 text-sm"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 py-2 text-sm max-lg:h-12 max-lg:flex-1 max-lg:rounded-full"
                 >
                   Atualizar
                 </button>

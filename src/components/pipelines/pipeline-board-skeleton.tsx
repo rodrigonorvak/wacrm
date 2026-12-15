@@ -3,7 +3,27 @@ const COLUMNS = [3, 2, 2, 1, 1, 0];
 /** Placeholder with the board's real shape, so nothing jumps when data lands. */
 export function PipelineBoardSkeleton({ withToolbar = false }: { withToolbar?: boolean }) {
   return (
-    <div data-pipeline-board className="space-y-6" aria-busy="true" aria-label="Carregando funil">
+    <>
+    <div className="space-y-3 lg:hidden" aria-busy="true" aria-label="Carregando funil">
+      {withToolbar && (
+        <div className="flex gap-2">
+          <div className="crm-skeleton h-11 flex-1 rounded-full" />
+          <div className="crm-skeleton h-11 w-28 rounded-full" />
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="crm-skeleton h-[66px] rounded-[22px]" />
+        ))}
+      </div>
+      <div className="crm-skeleton h-12 rounded-full" />
+      <div className="space-y-2.5 pt-1 pl-6">
+        {COLUMNS.map((_, item) => (
+          <div key={item} className="crm-skeleton h-[72px] rounded-[24px]" />
+        ))}
+      </div>
+    </div>
+    <div data-pipeline-board className="space-y-6 max-lg:hidden" aria-busy="true" aria-label="Carregando funil">
       {withToolbar && (
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3">
           <div className="crm-skeleton h-9 w-36 rounded-lg" />
@@ -42,5 +62,6 @@ export function PipelineBoardSkeleton({ withToolbar = false }: { withToolbar?: b
         ))}
       </div>
     </div>
+    </>
   );
 }
