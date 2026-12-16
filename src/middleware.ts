@@ -10,6 +10,12 @@ function isPublicFormPath(pathname: string): boolean {
   return !!match && !RESERVED_FORM_SLUGS.has(match[1])
 }
 
+/** Pages that need a CRM account. */
+const CRM_PAGES = [
+  '/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings', '/forms',
+  '/more', '/agents', '/calendar', '/flows', '/monitor', '/notifications',
+]
+
 export async function middleware(request: NextRequest) {
   if (isPublicFormPath(request.nextUrl.pathname)) return NextResponse.next()
   // Contract form + client password page: public, token-protected.
@@ -126,7 +132,7 @@ export async function middleware(request: NextRequest) {
   ) {
     const { data: profile } = await supabase
       .from('profiles')
-      .select('access_status')
+      .select('access_status, account_id')
       .eq('user_id', user.id)
       .maybeSingle()
 
@@ -154,9 +160,20 @@ export async function middleware(request: NextRequest) {
             : 'unavailable'}`
       return clearAccessOk(withRefreshedCookies(NextResponse.redirect(url)))
     }
-    // Approved — stamp the short-lived cookie so the next few navigations
-    // skip this round-trip.
-    markAccessOk(supabaseResponse)
+    if (profile.account_id === null) {
+      // Master panel collaborator: there is no CRM to open. Not cached, so a
+      // suspension takes effect on the next click.
+      if (CRM_PAGES.some((path) => request.nextUrl.pathname.startsWith(path))) {
+        const url = request.nextUrl.clone()
+        url.pathname = '/admin'
+        url.search = ''
+        return withRefreshedCookies(NextResponse.redirect(url))
+      }
+    } else {
+      // Approved — stamp the short-lived cookie so the next few navigations
+      // skip this round-trip.
+      markAccessOk(supabaseResponse)
+    }
   }
 
   if (user && request.nextUrl.pathname === '/account-pending') {

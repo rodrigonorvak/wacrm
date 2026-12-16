@@ -3,13 +3,27 @@ import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { toErrorResponse } from "@/lib/auth/account";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
 import { emailPhotoUrl } from "@/lib/admin/email-photo";
+import { canUseArea } from "@/lib/platform-areas";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+/** Why this person cannot be suspended or deleted here, if so. */
+async function protectedReason(targetId: string, byOwner: boolean): Promise<string | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("platform_admins")
+    .select("role, active")
+    .eq("user_id", targetId)
+    .maybeSingle();
+  if (error) throw error;
+  if (data?.role === "super_admin" && data.active === true) return "O dono da plataforma não pode ser removido nem suspenso.";
+  if (data && !byOwner) return "Só o dono mexe em quem trabalha no painel.";
+  return null;
+}
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const platformAdmin = await requirePlatformAdmin();
-    if (platformAdmin.role !== "super_admin") {
+    if (!canUseArea(platformAdmin, "users")) {
       return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
     }
     const { id } = await context.params;
@@ -50,7 +64,7 @@ export async function GET(_request: Request, context: RouteContext) {
 export async function PATCH(request: Request, context: RouteContext) {
   try {
     const platformAdmin = await requirePlatformAdmin();
-    if (platformAdmin.role !== "super_admin") {
+    if (!canUseArea(platformAdmin, "users")) {
       return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
     }
     const { id } = await context.params;
@@ -58,6 +72,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (body.action !== "suspend" && body.action !== "reactivate") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
+
+    const reason = await protectedReason(id, platformAdmin.role === "super_admin");
+    if (reason) return NextResponse.json({ error: reason }, { status: 403 });
 
     const admin = supabaseAdmin();
     const banned = body.action === "suspend";
@@ -92,6 +109,8 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (id === platformAdmin.userId) {
       return NextResponse.json({ error: "You cannot delete your own administrator account" }, { status: 400 });
     }
+    const reason = await protectedReason(id, true);
+    if (reason) return NextResponse.json({ error: reason }, { status: 403 });
     const admin = supabaseAdmin();
     const { error: accountError } = await admin
       .from("accounts")

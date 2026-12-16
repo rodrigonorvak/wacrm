@@ -105,8 +105,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const wanted = safeNextPath(requestUrl.searchParams.get('next'));
   const next = new URL(
-    safeNextPath(requestUrl.searchParams.get('next')),
+    wanted.startsWith('/dashboard') && authUser?.app_metadata?.platform_collaborator === true ? '/admin' : wanted,
     requestUrl.origin
   );
   const response = NextResponse.redirect(next);

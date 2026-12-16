@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { toErrorResponse } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { CONTRACT_COLUMNS, ContractError, publicContract, startContract, type ContractRow } from '@/lib/contracts/engine';
-import { requireMaster } from '@/lib/contracts/plugin';
+import { requireFlowsViewer, requireMaster } from '@/lib/contracts/plugin';
 import { parseTerms } from '@/lib/contracts/types';
 
 export const maxDuration = 60;
@@ -31,15 +31,15 @@ async function summarize(accountId: string, sinceParam: string | null) {
 /** Home: ?summary=1&since=…  List: ?deal_id=… for the lead page, ?deal_ids=a,b for the board, nothing for the admin page. */
 export async function GET(request: Request) {
   try {
-    const ctx = await requireMaster();
+    const { accountIds, isMaster } = await requireFlowsViewer();
     const url = new URL(request.url);
-    if (url.searchParams.has('summary')) {
-      return NextResponse.json({ summary: await summarize(ctx.accountId, url.searchParams.get('since')) });
+    if (isMaster && url.searchParams.has('summary')) {
+      return NextResponse.json({ summary: await summarize(accountIds[0], url.searchParams.get('since')) });
     }
     let query = supabaseAdmin()
       .from('contracts')
       .select(CONTRACT_COLUMNS)
-      .eq('account_id', ctx.accountId)
+      .in('account_id', accountIds)
       .order('created_at', { ascending: false })
       .limit(200);
     const dealId = url.searchParams.get('deal_id');
@@ -48,7 +48,19 @@ export async function GET(request: Request) {
     else if (dealIds) query = query.in('deal_id', dealIds.split(',').filter(Boolean).slice(0, 500));
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    return NextResponse.json({ contracts: (data as ContractRow[]).map(publicContract) });
+    const contracts = (data as ContractRow[]).map(publicContract);
+    return NextResponse.json({
+      // These links sign for someone or open the client's account: only the owner.
+      contracts: isMaster
+        ? contracts
+        : contracts.map((contract) => ({
+            ...contract,
+            form_link: null,
+            access_link: null,
+            client_sign_link: null,
+            contractor_sign_link: null,
+          })),
+    });
   } catch (error) {
     return toErrorResponse(error);
   }

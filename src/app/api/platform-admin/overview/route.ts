@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { toErrorResponse } from "@/lib/auth/account";
+import { canUseArea } from "@/lib/platform-areas";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
 import { summarizeAccountActivity, type ActivityInput } from "@/lib/admin/account-activity";
 import { emailPhotoUrl } from "@/lib/admin/email-photo";
@@ -48,7 +49,7 @@ async function loadRows(
 export async function GET(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin();
-    if (platformAdmin.role !== "super_admin") {
+    if (!canUseArea(platformAdmin, "results")) {
       return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
 import { toErrorResponse } from '@/lib/auth/account'
+import { canUseArea } from '@/lib/platform-areas'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 
 const MAX_TITLE = 120
@@ -10,7 +11,7 @@ const MAX_RECIPIENTS = 2000
 export async function POST(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin()
-    if (platformAdmin.role !== 'super_admin') {
+    if (!canUseArea(platformAdmin, 'notifications')) {
       return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
     }
 

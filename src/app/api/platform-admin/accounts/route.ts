@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
 import { toErrorResponse } from '@/lib/auth/account'
+import { canUseArea } from '@/lib/platform-areas'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 
 interface AccountRow {
@@ -27,7 +28,7 @@ function isMissingColumn(error: { message: string }, column: string): boolean {
 export async function GET() {
   try {
     const platformAdmin = await requirePlatformAdmin()
-    if (platformAdmin.role !== 'super_admin') {
+    if (!canUseArea(platformAdmin, 'results')) {
       return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
     }
 

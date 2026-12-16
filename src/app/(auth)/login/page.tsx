@@ -68,7 +68,9 @@ function LoginPageInner() {
     // reload the invite-accept flow already uses in join/[token].
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
-      : "/dashboard";
+      : data.user.app_metadata?.platform_collaborator === true
+        ? "/admin"
+        : "/dashboard";
     window.location.href = destination;
   };
 

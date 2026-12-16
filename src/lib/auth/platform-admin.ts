@@ -2,13 +2,16 @@ import { ForbiddenError, UnauthorizedError } from './account'
 import { createClient } from '@/lib/supabase/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { isPlatformArea, type PlatformArea } from '@/lib/platform-areas'
 
-export type PlatformAdminRole = 'super_admin' | 'support' | 'billing'
+export type PlatformAdminRole = 'super_admin' | 'support' | 'billing' | 'collaborator'
 
 export interface PlatformAdminContext {
   supabase: SupabaseClient
   userId: string
   role: PlatformAdminRole
+  /** Released by the owner. Only matters for collaborators. */
+  areas: PlatformArea[]
 }
 
 export interface PlatformAdminSupportSession {
@@ -80,7 +83,7 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
 
   const { data, error } = await supabase
     .from('platform_admins')
-    .select('role, active')
+    .select('role, active, areas')
     .eq('user_id', user.id)
     .maybeSingle()
 
@@ -92,7 +95,7 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
     throw new ForbiddenError('Platform administrator access required')
   }
 
-  if (!['super_admin', 'support', 'billing'].includes(data.role)) {
+  if (!['super_admin', 'support', 'billing', 'collaborator'].includes(data.role)) {
     throw new ForbiddenError('Unknown platform administrator role')
   }
 
@@ -100,5 +103,6 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
     supabase,
     userId: user.id,
     role: data.role as PlatformAdminRole,
+    areas: ((data.areas ?? []) as unknown[]).filter(isPlatformArea),
   }
 }

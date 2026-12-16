@@ -21,6 +21,7 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
+import { useAdminAccess } from "@/components/admin/admin-access";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { STATUS_LABELS, describeLength, formatBrl, type ContractEvent, type ContractStatus } from "@/lib/contracts/types";
@@ -83,6 +84,7 @@ function LinkButton({ label, url }: { label: string; url: string | null }) {
 }
 
 export default function MasterFlowsPage() {
+  const { isOwner } = useAdminAccess();
   const [contracts, setContracts] = useState<AdminContract[]>([]);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
@@ -132,7 +134,7 @@ export default function MasterFlowsPage() {
   if (denied) {
     return (
       <div className="flex items-center gap-3 rounded border border-[#dcdcde] bg-white p-5 text-sm">
-        <ShieldAlert className="size-5 text-[#d63638]" /> Apenas o usuário mestre vê os fluxos mestres.
+        <ShieldAlert className="size-5 text-[#d63638]" /> Esta área não está liberada para você.
       </div>
     );
   }
@@ -142,8 +144,13 @@ export default function MasterFlowsPage() {
       <div>
         <h1 className="text-[23px] font-normal text-[#1d2327]">Fluxos mestres</h1>
         <p className="mt-1 text-sm text-[#646970]">
-          Automação de contrato: do card em Pago até o cliente usando o sistema. Configure em{" "}
-          <Link href="/settings?tab=plugins" className="text-[#2271b1] underline">Configurações › Plugins</Link> (Asaas e Autentique).
+          Automação de contrato: do card em Pago até o cliente usando o sistema.
+          {isOwner && (
+            <>
+              {" "}Configure em{" "}
+              <Link href="/settings?tab=plugins" className="text-[#2271b1] underline">Configurações › Plugins</Link> (Asaas e Autentique).
+            </>
+          )}
         </p>
       </div>
 
@@ -214,22 +221,22 @@ export default function MasterFlowsPage() {
                       <LinkButton label="Assinatura do cliente" url={contract.client_sign_link} />
                       <LinkButton label="Sua assinatura" url={contract.contractor_sign_link} />
                       <LinkButton label="Criar senha (cliente)" url={contract.access_link} />
-                      {contract.status === "awaiting_signatures" && (
+                      {isOwner && contract.status === "awaiting_signatures" && (
                         <Button size="xs" variant="outline" disabled={busy === contract.id} onClick={() => void act(contract, "check")}>
                           Conferir assinaturas
                         </Button>
                       )}
-                      {contract.status === "failed" && (
+                      {isOwner && contract.status === "failed" && (
                         <Button size="xs" disabled={busy === contract.id} onClick={() => void act(contract, "retry")}>
                           Tentar de novo
                         </Button>
                       )}
-                      {!["completed", "canceled"].includes(contract.status) && (
+                      {isOwner && !["completed", "canceled"].includes(contract.status) && (
                         <Button size="xs" variant="ghost" disabled={busy === contract.id} onClick={() => void act(contract, "cancel")}>
                           Cancelar
                         </Button>
                       )}
-                      {contract.deal_id && (
+                      {isOwner && contract.deal_id && (
                         <Link href={`/pipelines/${contract.deal_id}`} className="px-1 py-1 text-xs text-[#2271b1] hover:underline">
                           Abrir lead
                         </Link>

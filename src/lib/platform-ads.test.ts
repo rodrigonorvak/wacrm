@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ role: 'super_admin', tables: {} as Record<string, unknown[]> }))
+const mocks = vi.hoisted(() => ({ role: 'super_admin', areas: [] as string[], tables: {} as Record<string, unknown[]> }))
 
 vi.mock('@/lib/auth/platform-admin', () => ({
-  requirePlatformAdmin: vi.fn(async () => ({ role: mocks.role, userId: 'u1' })),
+  requirePlatformAdmin: vi.fn(async () => ({ role: mocks.role, areas: mocks.areas, userId: 'u1' })),
 }))
 vi.mock('@/lib/whatsapp/encryption', () => ({ decrypt: (value: string) => value, encrypt: (value: string) => value }))
 vi.mock('@/lib/flows/admin-client', () => ({
@@ -17,6 +17,7 @@ vi.mock('@/lib/flows/admin-client', () => ({
   }),
 }))
 
+import { GET as overview } from '@/app/api/platform-admin/ads/route'
 import { GET } from '@/app/api/platform-admin/ads/report/route'
 import { cachedRows, mapPool } from './platform-ads'
 
@@ -30,11 +31,13 @@ const stored = (id: string, connection: string | null) => ({
   status: 1,
   platform_connection_id: connection,
   account_id: null,
+  manager_user_id: null as string | null,
   last_synced_at: null,
 })
 
 beforeEach(() => {
   mocks.role = 'super_admin'
+  mocks.areas = []
   mocks.tables = {
     platform_ads_connections: [{ id: 'p1', business_name: 'P', platform_app_id: 'app', access_token_enc: 'tok' }],
     platform_meta_apps: [{ id: 'app', app_id: '1', api_version: 'v25.0', app_secret_encrypted: null }],
@@ -77,6 +80,38 @@ describe('platform ads report', () => {
       budget: { value: 50, kind: 'daily' },
     })
     expect(body.accounts[1]).toMatchObject({ id: 'act_2', rows: [], reconnect: true })
+  })
+})
+
+describe('traffic manager', () => {
+  beforeEach(() => {
+    mocks.role = 'collaborator'
+    mocks.areas = ['ads']
+    mocks.tables.platform_ad_accounts = [
+      { ...stored('act_1', 'p1'), manager_user_id: 'u1' },
+      { ...stored('act_2', 'p1'), manager_user_id: 'u2' },
+      stored('act_4', 'p1'),
+    ]
+  })
+
+  it('sees only the accounts handed over, without the portfolios', async () => {
+    const body = await (await overview()).json()
+    expect(body.accounts.map((account: { id: string }) => account.id)).toEqual(['act_1'])
+    expect(body).toMatchObject({ connections: [], login: null, canManage: false })
+  })
+
+  it('gets 403 for any other account, before Meta is called', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    expect((await ask('act_2')).status).toBe(403)
+    expect((await ask('act_1,act_4')).status).toBe(403)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('loses everything without the area', async () => {
+    mocks.areas = ['users']
+    expect((await ask('act_1')).status).toBe(403)
+    expect((await overview()).status).toBe(403)
   })
 })
 

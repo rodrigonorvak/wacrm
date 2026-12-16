@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server';
 //                      response the middleware returns — including redirects.
 let mockUser: { id: string; app_metadata?: Record<string, unknown> } | null =
   null;
+let mockProfile: Record<string, unknown> = {};
 let refreshedCookies: Array<{
   name: string;
   value: string;
@@ -37,7 +38,7 @@ vi.mock('@supabase/ssr', () => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () => ({
-            data: { access_status: 'approved' },
+            data: mockProfile,
           }),
         }),
       }),
@@ -52,6 +53,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
   mockUser = null;
+  mockProfile = { access_status: 'approved', account_id: 'account-1' };
   refreshedCookies = [];
 });
 
@@ -207,5 +209,19 @@ describe('middleware: login inside the Android app', () => {
     mockUser = null;
     const response = await open('/dashboard', fromApp);
     expect(response.headers.get('location')).toBe('https://app.test/login?app=1');
+  });
+});
+
+describe('middleware — collaborator without a CRM', () => {
+  it('goes from the CRM to the master panel, and is checked on every click', async () => {
+    mockUser = { id: 'user-1' };
+    mockProfile = { access_status: 'approved', account_id: null };
+
+    const crm = await middleware(new NextRequest('https://app.test/dashboard'));
+    expect(crm.headers.get('location')).toBe('https://app.test/admin');
+
+    const admin = await middleware(new NextRequest('https://app.test/admin'));
+    expect(admin.headers.get('location')).toBeNull();
+    expect(admin.cookies.get('wacrm.access_ok')).toBeUndefined();
   });
 });

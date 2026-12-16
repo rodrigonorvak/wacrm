@@ -7,7 +7,7 @@ export async function requireEmailSenderAdmin() {
   const [platformAdminResult, featureResult] = await Promise.all([
     admin
       .from('platform_admins')
-      .select('active')
+      .select('role, active')
       .eq('user_id', context.userId)
       .maybeSingle(),
     admin
@@ -26,7 +26,7 @@ export async function requireEmailSenderAdmin() {
     throw new Error('Could not verify email sender access');
   }
   if (
-    platformAdminResult.data?.active !== true &&
+    (platformAdminResult.data?.active !== true || platformAdminResult.data.role === 'collaborator') &&
     featureResult.data?.enabled !== true
   ) {
     throw new ForbiddenError('Disparos não está liberado para esta conta.');

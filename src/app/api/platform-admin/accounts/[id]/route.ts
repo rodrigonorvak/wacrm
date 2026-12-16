@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
 import { toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { canUseArea } from '@/lib/platform-areas'
 import { emailPhotoUrl } from '@/lib/admin/email-photo'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -12,7 +13,7 @@ export async function GET(
 ) {
   try {
     const platformAdmin = await requirePlatformAdmin()
-    if (platformAdmin.role !== 'super_admin') {
+    if (!canUseArea(platformAdmin, 'results')) {
       return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
     }
 

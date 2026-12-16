@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { toErrorResponse } from '@/lib/auth/account'
 import { parseRange, type AdLevel } from '@/lib/meta-ads'
-import { loadPlatformReport, requireAdsOwner } from '@/lib/platform-ads'
+import { loadPlatformReport, requireAdsViewer } from '@/lib/platform-ads'
 
 export const maxDuration = 60
 
@@ -12,7 +12,7 @@ const MAX_ACCOUNTS = 20
 /** Numbers of the chosen accounts in one level, read from Meta. */
 export async function GET(request: Request) {
   try {
-    await requireAdsOwner()
+    const viewer = await requireAdsViewer()
     const query = new URL(request.url).searchParams
     const range = parseRange(query.get('since'), query.get('until'))
     if (!range) return NextResponse.json({ error: 'Período inválido.' }, { status: 400 })
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     if (accountIds.length === 0 || accountIds.length > MAX_ACCOUNTS) {
       return NextResponse.json({ error: `Peça de 1 a ${MAX_ACCOUNTS} contas por vez.` }, { status: 400 })
     }
-    const accounts = await loadPlatformReport({
+    const accounts = await loadPlatformReport(viewer, {
       accountIds,
       level,
       range,

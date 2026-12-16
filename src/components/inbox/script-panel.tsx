@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpenText, LoaderCircle } from "lucide-react";
 import { applyScriptName, SCRIPT_BASE_CSS } from "@/lib/scripts/defaults";
+import { withoutScripts } from "@/lib/scripts/safe-html";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -62,6 +63,7 @@ export function ScriptPanel({
     if (!active) return "";
     return `${SCRIPT_BASE_CSS}\n${active.css_content || ""}`;
   }, [active]);
+  const safeHtml = useMemo(() => withoutScripts(active?.html_content ?? ""), [active]);
 
   useEffect(() => {
     const root = bodyRef.current;
@@ -165,7 +167,7 @@ export function ScriptPanel({
             <div
               ref={bodyRef}
               className="script-panel-body"
-              dangerouslySetInnerHTML={{ __html: active.html_content }}
+              dangerouslySetInnerHTML={{ __html: safeHtml }}
             />
           </div>
         </ScrollArea>

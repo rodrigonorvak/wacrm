@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LoaderCircle, LockKeyhole, RefreshCw, ShieldAlert, UnlockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAdminAccess } from "@/components/admin/admin-access";
 import { UserAvatar } from "@/components/admin/user-avatar";
 import { UserAccessBar } from "@/components/admin/user-access-bar";
 import {
@@ -74,6 +75,7 @@ export default function PlatformAccountPage() {
   const accountId = params.id;
   const openedUserId = searchParams.get("user");
   const t = useTranslations("PlatformAdmin");
+  const { isOwner } = useAdminAccess();
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
@@ -146,8 +148,8 @@ export default function PlatformAccountPage() {
   }, [accountId]);
 
   useEffect(() => {
-    void loadFeatures();
-  }, [loadFeatures]);
+    if (isOwner) void loadFeatures();
+  }, [isOwner, loadFeatures]);
 
   async function updateFeature(feature: PlatformFeatureKey, enabled: boolean) {
     setUpdatingFeature(feature);
@@ -227,7 +229,7 @@ export default function PlatformAccountPage() {
 
   return (
     <div>
-      {openedUserId && openedAccess && (
+      {isOwner && openedUserId && openedAccess && (
         <UserAccessBar userId={openedUserId} accessStatus={openedAccess} onChanged={() => void loadOpenedUser()} />
       )}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
@@ -241,7 +243,7 @@ export default function PlatformAccountPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {detail && (
+          {isOwner && detail && (
             <Button type="button" variant="outline" onClick={() => void toggleAccount()}>
               {detail.account.access_status === "suspended" ? "Reativar conta" : "Desativar conta"}
             </Button>
@@ -281,7 +283,7 @@ export default function PlatformAccountPage() {
               <div><p className="text-xs text-muted-foreground">{t("created")}</p><p className="mt-1 text-sm">{formatDate(detail.account.created_at)}</p></div>
             </section>
 
-            <section className="border-b border-border py-6">
+            {isOwner && <section className="border-b border-border py-6">
               <h2 className="text-sm font-semibold">Permissões do CRM</h2>
               <p className="mb-3 mt-1 text-xs text-muted-foreground">
                 Módulos bloqueados aparecem com cadeado para esta conta.
@@ -318,7 +320,7 @@ export default function PlatformAccountPage() {
                   })}
                 </div>
               )}
-            </section>
+            </section>}
 
             <section className="border-b border-border py-6">
               <h2 className="mb-3 text-sm font-semibold">{t("integrationsHeading")}</h2>
@@ -355,7 +357,7 @@ export default function PlatformAccountPage() {
                 ))}
               </div>
 
-              <form onSubmit={(event) => void createMember(event)} className="mt-5 grid gap-3 rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] p-4 sm:grid-cols-2">
+              {isOwner && <form onSubmit={(event) => void createMember(event)} className="mt-5 grid gap-3 rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] p-4 sm:grid-cols-2">
                 <h3 className="sm:col-span-2 text-sm font-semibold">Criar subusuário</h3>
                 <input value={memberName} onChange={(event) => setMemberName(event.target.value)} placeholder="Nome" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
                 <input value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} type="email" required placeholder="E-mail" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
@@ -368,7 +370,7 @@ export default function PlatformAccountPage() {
                 <div className="sm:col-span-2">
                   <Button type="submit" disabled={creatingMember}>{creatingMember ? "Criando..." : "Criar subusuário"}</Button>
                 </div>
-              </form>
+              </form>}
             </section>
           </>
         )}

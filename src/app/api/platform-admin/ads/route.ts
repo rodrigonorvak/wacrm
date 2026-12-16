@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { listAdAccounts, metaAdsClient, readBusiness, type AdAccount } from '@/lib/meta-ads'
-import { loadPlatformAds, requireAdsOwner, savePortfolioAccounts } from '@/lib/platform-ads'
+import { loadPlatformAds, requireAdsOwner, requireAdsViewer, savePortfolioAccounts } from '@/lib/platform-ads'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeSignupCode, getActivePlatformApp } from '@/lib/whatsapp/platform-app'
 
@@ -11,14 +11,16 @@ export const maxDuration = 60
 /** Connect button settings (no secrets), portfolios and every ad account. */
 export async function GET() {
   try {
-    await requireAdsOwner()
-    const [app, ads] = await Promise.all([getActivePlatformApp(), loadPlatformAds()])
+    const viewer = await requireAdsViewer()
+    const canManage = viewer.role === 'super_admin'
+    const [app, ads] = await Promise.all([canManage ? getActivePlatformApp() : null, loadPlatformAds(viewer)])
     const ready = !!app?.ads_config_id && !!app.app_secret_encrypted
     return NextResponse.json({
       login:
         ready && app
           ? { appId: app.app_id, configId: app.ads_config_id, apiVersion: app.api_version || 'v21.0' }
           : null,
+      canManage,
       ...ads,
     })
   } catch (err) {

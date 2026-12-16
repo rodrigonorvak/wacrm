@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ForbiddenError, getCurrentAccount, type AccountContext } from '@/lib/auth/account';
+import { requirePlatformAdmin } from '@/lib/auth/platform-admin';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { canUseArea } from '@/lib/platform-areas';
 import { decryptJson, decryptText, encryptJson } from './crypto';
 import type { AsaasEnv } from './asaas';
 import { DEFAULT_CONTRACT_TEMPLATE } from './template';
@@ -45,6 +47,32 @@ export async function requireMaster(): Promise<AccountContext> {
   const ctx = await getCurrentAccount();
   if (!(await isMasterUser(ctx.userId))) throw new ForbiddenError('Disponível apenas para o usuário mestre');
   return ctx;
+}
+
+/**
+ * Who follows the master flows: the owner, or a collaborator with that area,
+ * who sees the owners' contracts without having an account of their own.
+ */
+export async function requireFlowsViewer(): Promise<{ accountIds: string[]; isMaster: boolean }> {
+  const platformAdmin = await requirePlatformAdmin();
+  if (platformAdmin.role === 'super_admin') {
+    return { accountIds: [(await getCurrentAccount()).accountId], isMaster: true };
+  }
+  if (!canUseArea(platformAdmin, 'flows')) throw new ForbiddenError('Área não liberada para você.');
+  const admin = supabaseAdmin();
+  const { data: owners, error } = await admin
+    .from('platform_admins')
+    .select('user_id')
+    .eq('role', 'super_admin')
+    .eq('active', true);
+  if (error) throw error;
+  const { data: profiles, error: profilesError } = await admin
+    .from('profiles')
+    .select('account_id')
+    .in('user_id', (owners ?? []).map((owner) => owner.user_id));
+  if (profilesError) throw profilesError;
+  const accountIds = (profiles ?? []).map((profile) => profile.account_id as string | null);
+  return { accountIds: accountIds.filter((id): id is string => !!id), isMaster: false };
 }
 
 export async function loadPlugin(db: SupabaseClient, accountId: string): Promise<ContractPluginRow | null> {

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { useAdminAccess } from "@/components/admin/admin-access";
+import { Collaborators } from "@/components/admin/collaborators";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/admin/user-avatar";
 
@@ -39,6 +41,7 @@ const ROLE_LABELS: Record<string, string> = {
 export default function PlatformUsersPage() {
   const t = useTranslations("PlatformAdmin");
   const router = useRouter();
+  const { isOwner } = useAdminAccess();
   const [users, setUsers] = useState<PlatformUser[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -90,6 +93,7 @@ export default function PlatformUsersPage() {
 
   return (
     <div>
+      {isOwner && <Collaborators />}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <h2 className="text-lg font-semibold">{t("usersPage")}</h2>
@@ -157,7 +161,7 @@ export default function PlatformUsersPage() {
                     <Button
                       type="button"
                       className="mt-4"
-                      onClick={() => router.push(user.account_id
+                      onClick={() => router.push(isOwner && user.account_id
                         ? `/admin/accounts/${user.account_id}?user=${user.id}`
                         : `/admin/users/${user.id}`)}
                     >

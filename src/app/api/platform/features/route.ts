@@ -8,7 +8,7 @@ import {
 } from "@/lib/platform-features";
 
 // Module access for the signed-in user's account. Platform administrators
-// always get every module so they can maintain the CRM themselves.
+// (not collaborators) always get every module so they can maintain the CRM themselves.
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -26,13 +26,13 @@ export async function GET() {
   const [adminResult, profileResult] = await Promise.all([
     admin
       .from("platform_admins")
-      .select("active")
+      .select("role, active")
       .eq("user_id", user.id)
       .maybeSingle(),
     admin.from("profiles").select("account_id").eq("user_id", user.id).maybeSingle(),
   ]);
 
-  if (adminResult.data?.active === true) {
+  if (adminResult.data?.active === true && adminResult.data.role !== "collaborator") {
     return NextResponse.json({ features: ALL_PLATFORM_FEATURES_ENABLED }, { headers });
   }
 

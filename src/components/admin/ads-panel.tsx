@@ -75,6 +75,8 @@ const number = new Intl.NumberFormat('pt-BR');
 
 interface Overview {
   login: AdsLogin | null;
+  /** False for a traffic manager: sees only the accounts handed to them. */
+  canManage: boolean;
   connections: PlatformAdsConnection[];
   accounts: PlatformAdAccount[];
 }
@@ -120,7 +122,7 @@ export function AdsPanel() {
     }
     setOverviewError(
       response?.status === 403
-        ? 'Só o dono da plataforma pode ver todas as contas de anúncios.'
+        ? 'Você não tem acesso às contas de anúncios.'
         : 'Não foi possível carregar as contas de anúncios.',
     );
     return null;
@@ -143,7 +145,7 @@ export function AdsPanel() {
       const old = data?.accounts.some(
         (account) => !account.syncedAt || Date.now() - Date.parse(account.syncedAt) > STALE_MS,
       );
-      if (old) await sync();
+      if (old && data?.canManage) await sync();
     })();
   }, [loadOverview, sync]);
 
@@ -202,7 +204,8 @@ export function AdsPanel() {
 
   const refresh = async () => {
     setLoading(true);
-    await sync();
+    if (overview?.canManage) await sync();
+    else await loadOverview();
     await load(true);
   };
 
@@ -311,17 +314,25 @@ export function AdsPanel() {
           <p className="mt-1 text-sm text-[#646970]">
             {hasAccounts
               ? `${countOf(accounts.length, 'account')} de anúncios`
-              : 'Todas as contas de anúncios em um lugar só'}
+              : overview.canManage
+                ? 'Todas as contas de anúncios em um lugar só'
+                : 'Nenhuma conta foi passada para você ainda'}
           </p>
         </div>
-        {hasAccounts && (
+        {hasAccounts && overview.canManage && (
           <Button variant="outline" className="text-foreground" aria-expanded={showPortfolios} onClick={() => setShowPortfolios((value) => !value)}>
             <Settings2 className="mr-1.5 size-4" /> Portfólios
           </Button>
         )}
       </div>
 
-      {(!hasAccounts || showPortfolios) && (
+      {!hasAccounts && !overview.canManage && (
+        <p className="dash-panel px-5 py-10 text-center text-sm text-muted-foreground">
+          Assim que o dono passar uma conta de anúncios para você, ela aparece aqui.
+        </p>
+      )}
+
+      {overview.canManage && (!hasAccounts || showPortfolios) && (
         <AdsPortfolios
           login={overview.login}
           connections={overview.connections}

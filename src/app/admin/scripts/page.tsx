@@ -35,7 +35,7 @@ export default function AdminScriptsPage() {
     void (async () => {
       setLoading(true);
       try {
-        const response = await fetch("/api/platform-admin/overview?from=1970-01-01T00:00:00.000Z", {
+        const response = await fetch("/api/platform-admin/scripts", {
           cache: "no-store",
         });
         if (!response.ok) return;

@@ -3,6 +3,7 @@ import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
 import { toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { emailPhotoUrl } from '@/lib/admin/email-photo'
+import { canUseArea } from '@/lib/platform-areas'
 
 const PER_PAGE = 50
 
@@ -27,7 +28,7 @@ interface ProfileSummary {
 export async function GET(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin()
-    if (platformAdmin.role !== 'super_admin') {
+    if (!canUseArea(platformAdmin, 'users', 'notifications')) {
       return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
     }
 

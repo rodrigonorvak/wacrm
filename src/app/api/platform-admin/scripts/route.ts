@@ -1,22 +1,36 @@
 import { NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
-import { toErrorResponse, serverError } from '@/lib/auth/account'
+import { ForbiddenError, toErrorResponse, serverError } from '@/lib/auth/account'
+import { canUseArea } from '@/lib/platform-areas'
 import { ensureDefaultScripts } from '@/lib/scripts/ensure'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 
+async function requireScripts() {
+  const platformAdmin = await requirePlatformAdmin()
+  if (!canUseArea(platformAdmin, 'scripts')) throw new ForbiddenError('Area not released')
+}
+
+/** Without account_id: the accounts to choose from. */
 export async function GET(request: Request) {
   try {
-    await requirePlatformAdmin()
+    await requireScripts()
   } catch (error) {
     return toErrorResponse(error)
   }
 
   const accountId = new URL(request.url).searchParams.get('account_id')
+  const admin = supabaseAdmin()
   if (!accountId) {
-    return NextResponse.json({ error: 'account_id is required' }, { status: 400 })
+    const { data, error } = await admin
+      .from('accounts')
+      .select('id, name')
+      .is('deleted_at', null)
+      .order('name')
+      .limit(500)
+    if (error) return serverError(error)
+    return NextResponse.json({ accounts: data ?? [] })
   }
 
-  const admin = supabaseAdmin()
   try {
     await ensureDefaultScripts(admin, accountId)
   } catch (error) {
@@ -37,7 +51,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requirePlatformAdmin()
+    await requireScripts()
   } catch (error) {
     return toErrorResponse(error)
   }
@@ -73,7 +87,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    await requirePlatformAdmin()
+    await requireScripts()
   } catch (error) {
     return toErrorResponse(error)
   }

@@ -2,6 +2,7 @@ import { ForbiddenError } from '@/lib/auth/account'
 import { requirePlatformAdmin, type PlatformAdminContext } from '@/lib/auth/platform-admin'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import type { MetaAppRow } from '@/lib/meta-apps'
+import { canUseArea } from '@/lib/platform-areas'
 import {
   listAdAccounts,
   loadAdsAccountRow,
@@ -16,12 +17,26 @@ import {
 } from '@/lib/meta-ads'
 import { decrypt } from '@/lib/whatsapp/encryption'
 
-/** Every ad account of the company in one place: only the owner, for now. */
+/** Connecting portfolios and reading the whole list again: only the owner. */
 export async function requireAdsOwner(): Promise<PlatformAdminContext> {
   const context = await requirePlatformAdmin()
   if (context.role !== 'super_admin') throw new ForbiddenError('Super administrator access required')
   return context
 }
+
+/** The owner, or a collaborator with the Anúncios area. */
+export async function requireAdsViewer(): Promise<PlatformAdminContext> {
+  const context = await requirePlatformAdmin()
+  if (!canUseArea(context, 'ads')) throw new ForbiddenError('Área não liberada para você.')
+  return context
+}
+
+type Viewer = Pick<PlatformAdminContext, 'role' | 'userId'>
+
+/** Connected somewhere, and handed to this person when not the owner. */
+const isVisible = (viewer: Viewer) => (account: StoredAccount) =>
+  !!(account.platform_connection_id || account.account_id) &&
+  (viewer.role === 'super_admin' || account.manager_user_id === viewer.userId)
 
 export interface PlatformAdAccount {
   id: string
@@ -61,6 +76,7 @@ interface StoredAccount {
   status: number | null
   platform_connection_id: string | null
   account_id: string | null
+  manager_user_id: string | null
   last_synced_at: string | null
 }
 
@@ -122,7 +138,7 @@ async function loadStored() {
       .not('ad_account_id', 'is', null),
     admin
       .from('platform_ad_accounts')
-      .select('ad_account_id, name, currency, status, platform_connection_id, account_id, last_synced_at')
+      .select('ad_account_id, name, currency, status, platform_connection_id, account_id, manager_user_id, last_synced_at')
       .order('name'),
   ])
   const error = connections.error ?? clients.error ?? accounts.error
@@ -168,7 +184,7 @@ async function reconcileClients(stored: Awaited<ReturnType<typeof loadStored>>) 
   return loadStored()
 }
 
-export async function loadPlatformAds(): Promise<{
+export async function loadPlatformAds(viewer: Viewer): Promise<{
   connections: PlatformAdsConnection[]
   accounts: PlatformAdAccount[]
 }> {
@@ -176,13 +192,13 @@ export async function loadPlatformAds(): Promise<{
   const portfolio = new Map(connections.map((connection) => [connection.id, connection.business_name]))
   const company = new Map(clients.map((client) => [client.account_id, client.account?.name ?? 'Cliente']))
   return {
-    connections: connections.map((connection) => ({
+    connections: (viewer.role === 'super_admin' ? connections : []).map((connection) => ({
       id: connection.id,
       name: connection.business_name,
       accounts: accounts.filter((account) => account.platform_connection_id === connection.id).length,
     })),
     accounts: accounts
-      .filter((account) => account.platform_connection_id || account.account_id)
+      .filter(isVisible(viewer))
       .map((account) => ({
         id: account.ad_account_id,
         name: account.name,
@@ -314,11 +330,11 @@ export interface ReportRequest {
 }
 
 /** Reads each account with its own token. An account that fails brings its error. */
-export async function loadPlatformReport(request: ReportRequest): Promise<AccountReport[]> {
+export async function loadPlatformReport(viewer: Viewer, request: ReportRequest): Promise<AccountReport[]> {
   const { connections, clients, accounts } = await loadStored()
   const visible = new Map(
     accounts
-      .filter((account) => account.platform_connection_id || account.account_id)
+      .filter(isVisible(viewer))
       .map((account) => [account.ad_account_id, account]),
   )
   if (request.accountIds.some((id) => !visible.has(id))) {

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { toErrorResponse } from "@/lib/auth/account";
+import { canUseArea } from "@/lib/platform-areas";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
 
 export async function GET() {
   try {
     const platformAdmin = await requirePlatformAdmin();
-    if (platformAdmin.role !== "super_admin") {
+    if (!canUseArea(platformAdmin, "requests")) {
       return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
     }
 
@@ -32,7 +33,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin();
-    if (platformAdmin.role !== "super_admin") {
+    if (!canUseArea(platformAdmin, "requests")) {
       return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
     }
 

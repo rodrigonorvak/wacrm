@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAdminAccess } from "@/components/admin/admin-access";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -15,6 +16,7 @@ export function UserAccessBar({
   onChanged?: () => void;
 }) {
   const router = useRouter();
+  const { isOwner } = useAdminAccess();
   const [busy, setBusy] = useState(false);
 
   async function update(action: "suspend" | "reactivate" | "delete") {
@@ -47,7 +49,7 @@ export function UserAccessBar({
       ) : (
         <Button type="button" variant="outline" disabled={busy} onClick={() => void update("suspend")}>Suspender</Button>
       )}
-      <Button type="button" variant="destructive" disabled={busy} onClick={() => void update("delete")}>Excluir</Button>
+      {isOwner && <Button type="button" variant="destructive" disabled={busy} onClick={() => void update("delete")}>Excluir</Button>}
     </div>
   );
 }
