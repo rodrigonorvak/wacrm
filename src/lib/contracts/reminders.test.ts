@@ -62,7 +62,7 @@ describe('lembrete do contrato sem assinatura', () => {
     expect(await remindUnsignedContracts(fakeDb(), now)).toBe(0);
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(mocks.send.mock.calls[0][4]).toMatchObject({
-      template: 'malybo_contrato_lembrete',
+      template: 'malybo_contrato_lembrete_v2',
       personName: 'Maria',
       link: expect.stringMatching(/\/contrato\/assinar\/token-do-cliente-1234$/),
     });

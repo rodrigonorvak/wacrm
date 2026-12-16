@@ -11,23 +11,23 @@ export interface ContractMessage {
 
 export const CONTRACT_MESSAGES = {
   form: {
-    template: 'malybo_formulario',
+    template: 'malybo_formulario_v2',
     body: 'Olá, {{1}}. Agradecemos a confiança na Malybo. Para confeccionarmos seu contrato, solicitamos o preenchimento dos seus dados no formulário abaixo.',
   },
   sign: {
-    template: 'malybo_contrato',
+    template: 'malybo_contrato_v2',
     body: 'Olá, {{1}}. Seu contrato com a Malybo foi confeccionado e está disponível para leitura e assinatura no botão abaixo. Em caso de dúvida, responda a esta mensagem.',
   },
   signReminder: {
-    template: 'malybo_contrato_lembrete',
+    template: 'malybo_contrato_lembrete_v2',
     body: 'Olá, {{1}}. Seu contrato com a Malybo aguarda assinatura. O documento está disponível no botão abaixo.',
   },
   contractorSign: {
-    template: 'malybo_contrato_contratado',
+    template: 'malybo_contrato_contratado_v2',
     body: 'O contrato de {{1}} foi gerado e aguarda a assinatura da Malybo. Acesse o documento no botão abaixo.',
   },
   welcome: {
-    template: 'malybo_boas_vindas',
+    template: 'malybo_boas_vindas_v2',
     body: 'Olá, {{1}}. Seu contrato foi assinado e seu acesso ao sistema da Malybo está liberado. Crie sua senha no botão abaixo.',
   },
 } satisfies Record<string, ContractMessage>;
