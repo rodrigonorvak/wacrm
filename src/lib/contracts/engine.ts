@@ -17,6 +17,7 @@ import {
   randomPassword,
 } from './crypto';
 import { emailHtml, pushToOwner, sendContractEmail, sendContractWhatsApp } from './notify';
+import { CONTRACT_MESSAGES, SENT_TO_SIGN_STEP, dueSignReminder, reminderStep } from './messages';
 import { MODEL_COLUMNS, type ContractModel } from './models';
 import { todayIso } from './money';
 import { contractPdf } from './pdf';
@@ -98,6 +99,11 @@ export function formUrl(token: string): string {
 
 export function accessUrl(token: string): string {
   return `${siteUrl()}/contrato/acesso/${token}`;
+}
+
+/** Fixed address on our domain that opens the signature page (Meta needs it for the button). */
+export function signUrl(token: string): string {
+  return `${siteUrl()}/contrato/assinar/${token}`;
 }
 
 function event(step: string, ok: boolean, detail?: string): ContractEvent {
@@ -230,7 +236,7 @@ export async function startContract(
       input.accountId,
       contact.phone,
       leadName,
-      `Olá, ${firstName}! Para gerarmos o seu contrato, preciso de alguns dados: nome ou razão social, CPF ou CNPJ, endereço, e-mail e WhatsApp.\n\nÉ só preencher neste link seguro:\n${link}\n\nDepois disso, o contrato chega no seu e-mail para assinar.`,
+      { ...CONTRACT_MESSAGES.form, personName: firstName, link },
     );
     outcomes.push(event('Link do formulário por WhatsApp', result.ok, result.detail));
   }
@@ -335,7 +341,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
       contractor_sign_link: contractorLink,
       last_error: null,
     },
-    event('Contrato enviado para assinatura', true, plugin.autentique_sandbox ? 'Autentique (modo teste)' : 'Autentique'),
+    event(SENT_TO_SIGN_STEP, true, plugin.autentique_sandbox ? 'Autentique (modo teste)' : 'Autentique'),
   );
 
   const outcomes: ContractEvent[] = [];
@@ -346,7 +352,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
       contract.account_id,
       client.phone,
       client.name,
-      `${firstName}, seu contrato está pronto para assinatura. Você também recebeu no e-mail:\n${clientLink}`,
+      { ...CONTRACT_MESSAGES.sign, personName: firstName, link: signUrl(decryptText(contract.form_token_enc)) },
     );
     outcomes.push(event('Link de assinatura do cliente por WhatsApp', result.ok, result.detail));
   }
@@ -356,7 +362,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
       contract.account_id,
       plugin.contractor_phone,
       plugin.contractor_name,
-      `Contrato de ${client.name} pronto para a sua assinatura:\n${contractorLink}`,
+      { ...CONTRACT_MESSAGES.contractorSign, personName: client.name, link: signUrl(contract.id) },
     );
     outcomes.push(event('Seu link de assinatura por WhatsApp', result.ok, result.detail));
   }
@@ -403,6 +409,67 @@ export async function syncContract(db: SupabaseClient, contractId: string): Prom
     return finalizeContract(db, contract.id);
   }
   return contract;
+}
+
+/**
+ * Opens the signature page from our own link. The client uses the form token;
+ * the contractor uses the contract id. Null while there is nothing to sign.
+ */
+export async function signRedirect(db: SupabaseClient, token: string): Promise<{ url: string | null; signed: boolean }> {
+  let contract = await contractByFormToken(db, token);
+  const isContractor = !contract && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(token);
+  if (isContractor) {
+    const { data } = await db.from('contracts').select(CONTRACT_COLUMNS).eq('id', token).maybeSingle();
+    contract = (data as ContractRow | null) ?? null;
+  }
+  if (!contract) return { url: null, signed: false };
+  const signed = !!(isContractor ? contract.contractor_signed_at : contract.client_signed_at);
+  const url = isContractor ? contract.contractor_sign_link : contract.client_sign_link;
+  return { url: !signed && contract.status === 'awaiting_signatures' ? url : null, signed };
+}
+
+/** Reminds clients who have not signed yet, 8h, 12h and 24h after the contract was sent. */
+export async function remindUnsignedContracts(db: SupabaseClient, now = Date.now()): Promise<number> {
+  const { data, error } = await db
+    .from('contracts')
+    .select('id, events')
+    .eq('status', 'awaiting_signatures')
+    .is('client_signed_at', null)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`contracts reminders: ${error.message}`);
+  let sent = 0;
+  for (const row of data ?? []) {
+    if (!dueSignReminder(row.events ?? [], now)) continue;
+    try {
+      // Checks Autentique first: whoever has just signed is not reminded.
+      const contract = await syncContract(db, row.id);
+      const hours = dueSignReminder(contract.events, now);
+      if (!hours || contract.status !== 'awaiting_signatures' || contract.client_signed_at) continue;
+      if (!contract.client_data_enc || !contract.client_sign_link) continue;
+      // Claim before sending: two overlapping runs never remind twice.
+      const { data: claimed } = await db
+        .from('contracts')
+        .update({ events: [...contract.events, event(reminderStep(hours), true, 'cliente ainda não assinou')].slice(-80) })
+        .eq('id', contract.id)
+        .eq('status', 'awaiting_signatures')
+        .eq('updated_at', contract.updated_at)
+        .select(CONTRACT_COLUMNS)
+        .maybeSingle();
+      if (!claimed) continue;
+      const client = decryptJson<ClientData>(contract.client_data_enc);
+      const result = await sendContractWhatsApp(db, contract.account_id, client.phone, client.name, {
+        ...CONTRACT_MESSAGES.signReminder,
+        personName: client.name.split(/\s+/)[0],
+        link: signUrl(decryptText(contract.form_token_enc)),
+      });
+      await update(db, claimed as ContractRow, {}, event(`Lembrete de ${hours}h por WhatsApp`, result.ok, result.detail));
+      if (result.ok) sent++;
+    } catch (cause) {
+      console.error('[contracts/reminder]', row.id, cause instanceof Error ? cause.message : cause);
+    }
+  }
+  return sent;
 }
 
 /** Idempotent: every step checks what was already done, so retry is safe. */
@@ -516,7 +583,7 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
         contract.account_id,
         client.phone,
         client.name,
-        `${firstName}, contrato assinado! Você recebeu o acesso ao sistema de gestão de marketing da Malybo.\nCrie sua senha: ${link}\nApp para Android: ${appUrl}`,
+        { ...CONTRACT_MESSAGES.welcome, personName: firstName, link },
       );
       contract = await update(
         db,

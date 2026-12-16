@@ -4,6 +4,8 @@ import { sendEmailThroughSender } from '@/lib/email-senders/smtp';
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation';
 import { sendMessageToConversation } from '@/lib/whatsapp/send-message';
 import { sendPush } from '@/lib/push/send';
+import { extractVariableIndices } from '@/lib/whatsapp/template-validators';
+import { contractMessageText, type ContractMessage } from './messages';
 import type { ContractPluginRow } from './plugin';
 
 export interface SendOutcome {
@@ -54,20 +56,42 @@ export async function sendContractWhatsApp(
   accountId: string,
   phone: string,
   name: string,
-  text: string,
+  message: ContractMessage & { personName: string; link: string },
 ): Promise<SendOutcome> {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return { ok: false, detail: 'sem WhatsApp' };
   const e164 = `+${digits.length <= 11 ? `55${digits}` : digits}`;
   try {
+    const { data: template } = await db
+      .from('message_templates')
+      .select('*')
+      .eq('account_id', accountId)
+      .eq('name', message.template)
+      .eq('language', 'pt_BR')
+      .eq('status', 'APPROVED')
+      .maybeSingle();
+    const useTemplate = !!template && extractVariableIndices(template.body_text ?? '').length === 1;
     const { conversationId } = await resolveConversationByPhone(db, accountId, e164, name);
     await sendMessageToConversation(db, accountId, {
       conversationId,
       automated: true,
-      messageType: 'text',
-      contentText: text,
+      ...(useTemplate
+        ? {
+            messageType: 'template',
+            templateName: message.template,
+            templateLanguage: 'pt_BR',
+            // The button's address is fixed at Meta; only its last part varies.
+            templateMessageParams: {
+              body: [message.personName],
+              buttonParams: { 0: message.link.split('/').pop() ?? '' },
+            },
+          }
+        : {
+            messageType: 'text',
+            contentText: contractMessageText(message, message.personName, message.link),
+          }),
     });
-    return { ok: true, detail: `WhatsApp enviado para ${e164}` };
+    return { ok: true, detail: `WhatsApp enviado para ${e164}${useTemplate ? '' : ' (texto comum: modelo ainda não aprovado)'}` };
   } catch (error) {
     return { ok: false, detail: `WhatsApp não enviado: ${error instanceof Error ? error.message : 'erro'}` };
   }
