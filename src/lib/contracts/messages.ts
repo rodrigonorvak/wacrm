@@ -50,11 +50,37 @@ export const SIGN_REMINDER_HOURS = [8, 12, 24] as const;
 const REMINDER_GRACE_HOURS = 4;
 
 export const SENT_TO_SIGN_STEP = 'Contrato enviado para assinatura';
+/** WhatsApp sends that are tried again when they fail. */
+export const WHATSAPP_STEPS = {
+  form: 'Link do formulário por WhatsApp',
+  sign: 'Link de assinatura do cliente por WhatsApp',
+  contractorSign: 'Seu link de assinatura por WhatsApp',
+  welcome: 'Boas-vindas por WhatsApp',
+} as const;
+export type WhatsAppStep = keyof typeof WHATSAPP_STEPS;
+/** After this long without success the message is old news. */
+const RETRY_DAYS = 7;
+
+/** Sends whose last attempt failed. */
+export function failedWhatsAppSteps(events: { at: string; step: string; ok: boolean; detail?: string }[], now: number): WhatsAppStep[] {
+  return (Object.keys(WHATSAPP_STEPS) as WhatsAppStep[]).filter((key) => {
+    const last = events.filter((item) => item.step === WHATSAPP_STEPS[key]).at(-1);
+    return (
+      !!last &&
+      !last.ok &&
+      !!last.detail?.startsWith('WhatsApp não enviado') &&
+      now - new Date(last.at).getTime() < RETRY_DAYS * 86_400_000
+    );
+  });
+}
+
 export const reminderStep = (hours: number) => `Lembrete de assinatura (${hours}h)`;
 
-/** Which reminder is due now, counting from the last time the contract was sent. */
-export function dueSignReminder(events: { at: string; step: string }[], now: number): number | null {
-  const start = events.map((item) => item.step).lastIndexOf(SENT_TO_SIGN_STEP);
+/** Which reminder is due now, counting from the last time the client really got the contract. */
+export function dueSignReminder(events: { at: string; step: string; ok?: boolean }[], now: number): number | null {
+  const start = events.findLastIndex(
+    (item) => item.step === SENT_TO_SIGN_STEP || (item.step === WHATSAPP_STEPS.sign && !!item.ok),
+  );
   if (start < 0) return null;
   const elapsed = (now - new Date(events[start].at).getTime()) / 3_600_000;
   const hours = SIGN_REMINDER_HOURS.find((h) => elapsed >= h && elapsed < h + REMINDER_GRACE_HOURS);

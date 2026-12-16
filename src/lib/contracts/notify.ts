@@ -58,6 +58,19 @@ export async function sendContractEmail(
   }
 }
 
+/** Meta only delivers messages without a template 24h after the person wrote. */
+async function wroteInLastDay(db: SupabaseClient, conversationId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .eq('sender_type', 'customer')
+    .gte('created_at', new Date(Date.now() - 86_400_000).toISOString())
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+
 export async function sendContractWhatsApp(
   db: SupabaseClient,
   accountId: string,
@@ -78,6 +91,9 @@ export async function sendContractWhatsApp(
       .maybeSingle();
     const useTemplate = !!template && extractVariableIndices(template.body_text ?? '').length === 1;
     const { conversationId } = await resolveConversationByPhone(db, accountId, e164, name);
+    if (!useTemplate && !(await wroteInLastDay(db, conversationId))) {
+      return { ok: false, detail: `WhatsApp não enviado: o modelo está em análise na Meta e ${e164} não escreveu nas últimas 24h` };
+    }
     const { messageId } = await sendMessageToConversation(db, accountId, {
       conversationId,
       automated: true,

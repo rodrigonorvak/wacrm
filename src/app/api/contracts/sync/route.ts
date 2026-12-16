@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
-import { remindUnsignedContracts, syncContract } from '@/lib/contracts/engine';
+import { remindUnsignedContracts, retryFailedWhatsApp, syncContract } from '@/lib/contracts/engine';
 import { sendBirthdays } from '@/lib/contracts/birthday';
 import { loadPlugin } from '@/lib/contracts/plugin';
 
@@ -42,6 +42,12 @@ export async function GET() {
       console.error('[contracts/sync]', row.id, error instanceof Error ? error.message : error);
     }
   }
+  let resent = 0;
+  try {
+    resent = await retryFailedWhatsApp(db);
+  } catch (error) {
+    console.error('[contracts/sync] retry:', error instanceof Error ? error.message : error);
+  }
   let reminded = 0;
   try {
     reminded = await remindUnsignedContracts(db);
@@ -54,5 +60,5 @@ export async function GET() {
   } catch (error) {
     console.error('[contracts/sync] birthdays:', error instanceof Error ? error.message : error);
   }
-  return NextResponse.json({ checked, reminded, birthdays });
+  return NextResponse.json({ checked, resent, reminded, birthdays });
 }

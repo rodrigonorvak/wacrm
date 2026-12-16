@@ -18,7 +18,16 @@ import {
 } from './crypto';
 import { saveBirthDate } from './birthday';
 import { emailHtml, pushToOwner, sendContractEmail, sendContractWhatsApp } from './notify';
-import { CONTRACT_MESSAGES, SENT_TO_SIGN_STEP, dueSignReminder, reminderStep } from './messages';
+import {
+  CONTRACT_MESSAGES,
+  SENT_TO_SIGN_STEP,
+  WHATSAPP_STEPS,
+  dueSignReminder,
+  failedWhatsAppSteps,
+  reminderStep,
+  type ContractMessage,
+  type WhatsAppStep,
+} from './messages';
 import { MODEL_COLUMNS, type ContractModel } from './models';
 import { todayIso } from './money';
 import { contractPdf } from './pdf';
@@ -240,10 +249,10 @@ export async function startContract(
       leadName,
       { ...CONTRACT_MESSAGES.form, personName: firstName, link },
     );
-    outcomes.push(event('Link do formulário por WhatsApp', result.ok, result.detail));
+    outcomes.push(event(WHATSAPP_STEPS.form, result.ok, result.detail));
     whatsappMessageId = result.messageId ?? null;
   } else {
-    outcomes.push(event('Link do formulário por WhatsApp', false, 'lead sem telefone cadastrado'));
+    outcomes.push(event(WHATSAPP_STEPS.form, false, 'lead sem telefone cadastrado'));
   }
   contract = await update(db, contract, {}, ...outcomes);
   return { contract, formLink: link, whatsappMessageId };
@@ -302,6 +311,16 @@ export async function submitClientForm(db: SupabaseClient, token: string, client
     const message = error instanceof Error ? error.message : 'erro';
     await update(db, await loadContract(db, contract.id), { status: 'failed', last_error: message }, event('Gerar contrato na Autentique', false, message));
   }
+}
+
+/**
+ * The WhatsApp the lead already talks to us on. The one typed on the form may
+ * have a typo, and Meta blocks it anyway when that number never wrote to us.
+ */
+async function clientPhone(db: SupabaseClient, contract: ContractRow, client: ClientData): Promise<string> {
+  if (!contract.contact_id) return client.phone;
+  const { data } = await db.from('contacts').select('phone').eq('id', contract.contact_id).maybeSingle();
+  return data?.phone || client.phone;
 }
 
 async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promise<void> {
@@ -364,11 +383,11 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
     const result = await sendContractWhatsApp(
       db,
       contract.account_id,
-      client.phone,
+      await clientPhone(db, contract, client),
       client.name,
       { ...CONTRACT_MESSAGES.sign, personName: firstName, link: signUrl(decryptText(contract.form_token_enc)) },
     );
-    outcomes.push(event('Link de assinatura do cliente por WhatsApp', result.ok, result.detail));
+    outcomes.push(event(WHATSAPP_STEPS.sign, result.ok, result.detail));
   }
   if (contractorLink && plugin.contractor_phone) {
     const result = await sendContractWhatsApp(
@@ -378,7 +397,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
       plugin.contractor_name,
       { ...CONTRACT_MESSAGES.contractorSign, personName: client.name, link: signUrl(contract.id) },
     );
-    outcomes.push(event('Seu link de assinatura por WhatsApp', result.ok, result.detail));
+    outcomes.push(event(WHATSAPP_STEPS.contractorSign, result.ok, result.detail));
   }
   outcomes.push(event('Links de assinatura por e-mail', true, 'enviados pela Autentique para os dois'));
   await update(db, current, {}, ...outcomes);
@@ -472,7 +491,7 @@ export async function remindUnsignedContracts(db: SupabaseClient, now = Date.now
         .maybeSingle();
       if (!claimed) continue;
       const client = decryptJson<ClientData>(contract.client_data_enc);
-      const result = await sendContractWhatsApp(db, contract.account_id, client.phone, client.name, {
+      const result = await sendContractWhatsApp(db, contract.account_id, await clientPhone(db, contract, client), client.name, {
         ...CONTRACT_MESSAGES.signReminder,
         personName: client.name.split(/\s+/)[0],
         link: signUrl(decryptText(contract.form_token_enc)),
@@ -481,6 +500,90 @@ export async function remindUnsignedContracts(db: SupabaseClient, now = Date.now
       if (result.ok) sent++;
     } catch (cause) {
       console.error('[contracts/reminder]', row.id, cause instanceof Error ? cause.message : cause);
+    }
+  }
+  return sent;
+}
+
+/** Who gets the message again, or null when it no longer makes sense. */
+async function retryTarget(
+  db: SupabaseClient,
+  contract: ContractRow,
+  step: WhatsAppStep,
+): Promise<{ phone: string; name: string; message: ContractMessage & { personName: string; link: string } } | null> {
+  const signing = contract.status === 'awaiting_signatures' && !!contract.client_data_enc;
+  if (step === 'sign') {
+    if (!signing || contract.client_signed_at || !contract.client_sign_link) return null;
+    const client = decryptJson<ClientData>(contract.client_data_enc!);
+    const link = signUrl(decryptText(contract.form_token_enc));
+    return { phone: await clientPhone(db, contract, client), name: client.name, message: { ...CONTRACT_MESSAGES.sign, personName: client.name.split(/\s+/)[0], link } };
+  }
+  if (step === 'contractorSign') {
+    if (!signing || contract.contractor_signed_at || !contract.contractor_sign_link) return null;
+    const plugin = await loadPlugin(db, contract.account_id);
+    if (!plugin?.contractor_phone) return null;
+    const client = decryptJson<ClientData>(contract.client_data_enc!);
+    return {
+      phone: plugin.contractor_phone,
+      name: plugin.contractor_name,
+      message: { ...CONTRACT_MESSAGES.contractorSign, personName: client.name, link: signUrl(contract.id) },
+    };
+  }
+  let link: string;
+  if (step === 'form') {
+    if (contract.status !== 'awaiting_form' || new Date(contract.form_expires_at).getTime() < Date.now()) return null;
+    link = formUrl(decryptText(contract.form_token_enc));
+  } else {
+    if (contract.status !== 'completed' || !contract.access_token_enc || contract.access_used_at) return null;
+    if (contract.access_expires_at && new Date(contract.access_expires_at).getTime() < Date.now()) return null;
+    link = accessUrl(decryptText(contract.access_token_enc));
+  }
+  // The form data does not exist yet, or was already wiped: the contact has the phone.
+  if (!contract.contact_id) return null;
+  const { data: contact } = await db.from('contacts').select('name, phone').eq('id', contract.contact_id).maybeSingle();
+  if (!contact?.phone) return null;
+  const name = contact.name?.trim() || contract.lead_name;
+  return { phone: contact.phone, name, message: { ...CONTRACT_MESSAGES[step], personName: name.split(/\s+/)[0], link } };
+}
+
+/** Sends again, at most once an hour, the WhatsApp messages Meta refused. */
+export async function retryFailedWhatsApp(db: SupabaseClient, now = Date.now()): Promise<number> {
+  const { data, error } = await db
+    .from('contracts')
+    .select('id, events')
+    .in('status', ['awaiting_form', 'awaiting_signatures', 'completed'])
+    .gte('updated_at', new Date(now - 30 * 86_400_000).toISOString())
+    .order('updated_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`contracts retry: ${error.message}`);
+  let sent = 0;
+  for (const row of data ?? []) {
+    for (const step of failedWhatsAppSteps(row.events ?? [], now)) {
+      try {
+        const contract = await loadContract(db, row.id);
+        if (!failedWhatsAppSteps(contract.events, now).includes(step)) continue;
+        const target = await retryTarget(db, contract, step);
+        if (!target) continue;
+        // Claim before sending: overlapping runs never send twice.
+        const { data: hits, error: claimError } = await db.rpc('hit_rate_limit', {
+          p_key: `contract-retry:${contract.id}:${step}`,
+          p_window_seconds: 3300,
+        });
+        if (claimError) throw new Error(claimError.message);
+        if (Number(hits) !== 1) continue;
+        const result = await sendContractWhatsApp(db, contract.account_id, target.phone, target.name, target.message);
+        // Repeated failures are not logged, or they would fill the history.
+        if (!result.ok) continue;
+        await update(
+          db,
+          await loadContract(db, contract.id),
+          step === 'welcome' ? { welcome_sent_at: new Date().toISOString() } : {},
+          event(WHATSAPP_STEPS[step], true, `reenviado sozinho: ${result.detail}`),
+        );
+        sent++;
+      } catch (cause) {
+        console.error('[contracts/retry]', row.id, step, cause instanceof Error ? cause.message : cause);
+      }
     }
   }
   return sent;
@@ -595,7 +698,7 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
       const whatsapp = await sendContractWhatsApp(
         db,
         contract.account_id,
-        client.phone,
+        await clientPhone(db, contract, client),
         client.name,
         { ...CONTRACT_MESSAGES.welcome, personName: firstName, link },
       );
@@ -604,7 +707,7 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
         contract,
         result.ok || whatsapp.ok ? { welcome_sent_at: new Date().toISOString() } : {},
         event('Boas-vindas por e-mail', result.ok, result.detail),
-        event('Boas-vindas por WhatsApp', whatsapp.ok, whatsapp.detail),
+        event(WHATSAPP_STEPS.welcome, whatsapp.ok, whatsapp.detail),
       );
     }
 
