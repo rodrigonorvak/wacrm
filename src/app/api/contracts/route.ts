@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     const paid =
       parsed.terms.first_payment?.amount ??
       (typeof body.paid_amount === 'number' && Number.isFinite(body.paid_amount) ? body.paid_amount : null);
-    const { contract, formLink } = await startContract(supabaseAdmin(), {
+    const { contract, formLink, whatsappMessageId } = await startContract(supabaseAdmin(), {
       accountId: ctx.accountId,
       userId: ctx.userId,
       dealId,
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       terms: parsed.terms,
       modelId: typeof body.model_id === 'string' && body.model_id ? body.model_id : null,
     });
-    return NextResponse.json({ contract: publicContract(contract), form_link: formLink });
+    return NextResponse.json({ contract: publicContract(contract), form_link: formLink, whatsapp_message_id: whatsappMessageId });
   } catch (error) {
     if (error instanceof ContractError) return NextResponse.json({ error: error.message }, { status: error.status });
     return toErrorResponse(error);

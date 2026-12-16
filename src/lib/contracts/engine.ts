@@ -16,6 +16,7 @@ import {
   newFormToken,
   randomPassword,
 } from './crypto';
+import { saveBirthDate } from './birthday';
 import { emailHtml, pushToOwner, sendContractEmail, sendContractWhatsApp } from './notify';
 import { CONTRACT_MESSAGES, SENT_TO_SIGN_STEP, dueSignReminder, reminderStep } from './messages';
 import { MODEL_COLUMNS, type ContractModel } from './models';
@@ -136,7 +137,7 @@ async function update(
 export async function startContract(
   db: SupabaseClient,
   input: { accountId: string; userId: string; dealId: string; paidAmount: number | null; terms: ContractTerms; modelId?: string | null },
-): Promise<{ contract: ContractRow; formLink: string }> {
+): Promise<{ contract: ContractRow; formLink: string; whatsappMessageId: string | null }> {
   const plugin = await loadPlugin(db, input.accountId);
   const missing = pluginMissing(plugin);
   if (missing.length) throw new ContractError(`Falta configurar: ${missing.join(', ')}.`);
@@ -211,6 +212,7 @@ export async function startContract(
   const link = formUrl(token);
   const firstName = leadName.split(/\s+/)[0];
   const outcomes: ContractEvent[] = [];
+  let whatsappMessageId: string | null = null;
   if (contact?.email) {
     const result = await sendContractEmail(db, plugin!, {
       to: contact.email,
@@ -239,9 +241,12 @@ export async function startContract(
       { ...CONTRACT_MESSAGES.form, personName: firstName, link },
     );
     outcomes.push(event('Link do formulário por WhatsApp', result.ok, result.detail));
+    whatsappMessageId = result.messageId ?? null;
+  } else {
+    outcomes.push(event('Link do formulário por WhatsApp', false, 'lead sem telefone cadastrado'));
   }
   contract = await update(db, contract, {}, ...outcomes);
-  return { contract, formLink: link };
+  return { contract, formLink: link, whatsappMessageId };
 }
 
 // ---------------------------------------------------------------------------
@@ -281,6 +286,15 @@ export async function submitClientForm(db: SupabaseClient, token: string, client
     .maybeSingle();
   if (!claimed) throw new ContractError('Este formulário já foi enviado.', 409);
   contract = await update(db, claimed as ContractRow, {}, event('Cliente preencheu o formulário', true));
+  const userId = contract.created_by ?? plugin?.owner_user_id;
+  if (client.birth_date && contract.contact_id && userId) {
+    try {
+      await saveBirthDate(db, { accountId: contract.account_id, userId, contactId: contract.contact_id, birthDate: client.birth_date });
+    } catch (error) {
+      // The contract matters more: it goes on without the birthday.
+      contract = await update(db, contract, {}, event('Salvar data de nascimento', false, error instanceof Error ? error.message : 'erro'));
+    }
+  }
 
   try {
     await sendToSignature(db, contract);

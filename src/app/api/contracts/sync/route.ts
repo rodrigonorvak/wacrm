@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { remindUnsignedContracts, syncContract } from '@/lib/contracts/engine';
+import { sendBirthdays } from '@/lib/contracts/birthday';
 import { loadPlugin } from '@/lib/contracts/plugin';
 
 export const maxDuration = 60;
@@ -47,5 +48,11 @@ export async function GET() {
   } catch (error) {
     console.error('[contracts/sync] reminders:', error instanceof Error ? error.message : error);
   }
-  return NextResponse.json({ checked, reminded });
+  let birthdays = 0;
+  try {
+    birthdays = await sendBirthdays(db);
+  } catch (error) {
+    console.error('[contracts/sync] birthdays:', error instanceof Error ? error.message : error);
+  }
+  return NextResponse.json({ checked, reminded, birthdays });
 }

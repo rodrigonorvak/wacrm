@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, FileSignature, Loader2, MessageCircle } from "lucide-react";
+import { Check, CheckCircle2, Copy, FileSignature, Loader2, MessageCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/app-select";
+import { createClient } from "@/lib/supabase/client";
 import type { ContractModel } from "@/lib/contracts/models";
 import { addDays, moneyInput, parseMoney, todayIso } from "@/lib/contracts/money";
 import { contractSchedule, type ScheduledCharge } from "@/lib/contracts/schedule";
@@ -22,6 +23,7 @@ import {
   formatDateBr,
   parseTerms,
   type BillingType,
+  type ContractEvent,
   type ContractTerms,
 } from "@/lib/contracts/types";
 
@@ -37,7 +39,7 @@ type PriceMode = "same" | "months" | "goal";
 
 /** Opens WhatsApp with the message ready; the person picks the contact. */
 export function whatsappShareUrl(link: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(`Olá! Para gerarmos o seu contrato, preencha seus dados neste link seguro:\n${link}`)}`;
+  return `https://wa.me/?text=${encodeURIComponent(`Olá. Para confeccionarmos seu contrato com a Malybo, solicitamos o preenchimento dos seus dados neste link seguro:\n${link}`)}`;
 }
 
 /**
@@ -59,6 +61,79 @@ export function ContractTermsDialog({
         {target && <TermsForm key={target.dealId} target={target} onClose={onClose} onStarted={onStarted} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface SendResult {
+  events: ContractEvent[];
+  messageId: string | null;
+}
+
+const DELIVERY_LABELS: Record<string, string> = {
+  sent: "Enviado. Aguardando a entrega no celular do cliente.",
+  delivered: "Entregue no celular do cliente.",
+  read: "Lido pelo cliente.",
+};
+
+/** What the automation really sent, following the WhatsApp delivery live. */
+function SendConfirmation({ result }: { result: SendResult }) {
+  const [delivery, setDelivery] = useState<{ status: string; error: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!result.messageId) return;
+    const supabase = createClient();
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let alive = true;
+    const check = async () => {
+      const { data } = await supabase.from("messages").select("status, delivery_error").eq("id", result.messageId!).maybeSingle();
+      if (!alive) return;
+      if (data) setDelivery({ status: data.status, error: data.delivery_error ?? null });
+      if (data?.status !== "read" && data?.status !== "failed" && ++tries < 60) timer = setTimeout(() => void check(), 3000);
+    };
+    void check();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [result.messageId]);
+
+  const find = (channel: string) => result.events.find((item) => item.step === `Link do formulário por ${channel}`);
+  const whatsapp = find("WhatsApp");
+  const email = find("e-mail");
+  const failed = delivery?.status === "failed";
+  const rows = [
+    {
+      label: "WhatsApp",
+      ok: !!whatsapp?.ok && !failed,
+      text: failed
+        ? `Não entregue: ${delivery?.error || "a Meta recusou a mensagem"}`
+        : whatsapp?.ok
+          ? (DELIVERY_LABELS[delivery?.status ?? "sent"] ?? DELIVERY_LABELS.sent)
+          : `Não enviado: ${(whatsapp?.detail ?? "sem resposta").replace(/^WhatsApp não enviado: /, "")}`,
+    },
+    {
+      label: "E-mail",
+      ok: !!email?.ok,
+      text: email?.ok ? "Enviado." : `Não enviado: ${(email?.detail ?? "sem resposta").replace(/^e-mail falhou: /, "")}`,
+    },
+  ];
+  return (
+    <ul className="space-y-3 rounded-xl border border-border p-3" aria-live="polite">
+      {rows.map((row) => (
+        <li key={row.label} className="flex items-start gap-2.5 text-sm">
+          {row.ok ? (
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+          ) : (
+            <XCircle className="mt-0.5 size-4 shrink-0 text-red-500" />
+          )}
+          <span className="min-w-0">
+            <span className="block font-medium text-foreground">{row.label}</span>
+            <span className="block text-xs text-muted-foreground">{row.text}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -156,6 +231,7 @@ function TermsForm({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  const [result, setResult] = useState<SendResult>({ events: [], messageId: null });
 
   const apply = (model: ContractModel) => {
     const d = model.defaults;
@@ -226,11 +302,17 @@ function TermsForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ deal_id: target.dealId, model_id: modelId || null, terms: parsed.terms }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string; form_link?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        form_link?: string;
+        whatsapp_message_id?: string | null;
+        contract?: { events?: ContractEvent[] };
+      };
       if (!response.ok || !data.form_link) {
         toast.error(data.error ?? "Não foi possível iniciar o contrato.");
         return;
       }
+      setResult({ events: data.contract?.events ?? [], messageId: data.whatsapp_message_id ?? null });
       setLink(data.form_link);
       onStarted?.(target.dealId);
       toast.success("Contrato iniciado");
@@ -247,9 +329,10 @@ function TermsForm({
         <DialogHeader>
           <DialogTitle>Formulário do contrato gerado</DialogTitle>
           <DialogDescription>
-            Enviamos por e-mail e WhatsApp (quando disponíveis). O link também fica no lead, com o ícone de contrato.
+            Veja abaixo o que a automação enviou. O link também fica no lead, com o ícone de contrato.
           </DialogDescription>
         </DialogHeader>
+        <SendConfirmation result={result} />
         <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
           <code className="min-w-0 flex-1 truncate text-xs">{link}</code>
           <Button

@@ -1,34 +1,41 @@
 /**
  * WhatsApp texts of the contract flow. Each one mirrors a template approved by
- * Meta: the template is what is sent; the text is the fallback while the
- * template is not approved (it only arrives inside the 24h window).
+ * Meta: the template is what is sent; while it is not approved the same words go
+ * as a message with a button, which only arrives inside the 24h window.
  */
 export interface ContractMessage {
   template: string;
   /** Same body as the template, with {{1}} as the person's name. */
   body: string;
+  /** Button that opens the link (20 characters at most). */
+  button: string;
 }
 
 export const CONTRACT_MESSAGES = {
   form: {
     template: 'malybo_formulario_v2',
     body: 'Olá, {{1}}. Agradecemos a confiança na Malybo. Para confeccionarmos seu contrato, solicitamos o preenchimento dos seus dados no formulário abaixo.',
+    button: 'Preencher formulário',
   },
   sign: {
     template: 'malybo_contrato_v2',
     body: 'Olá, {{1}}. Seu contrato com a Malybo foi confeccionado e está disponível para leitura e assinatura no botão abaixo. Em caso de dúvida, responda a esta mensagem.',
+    button: 'Ler e assinar',
   },
   signReminder: {
     template: 'malybo_contrato_lembrete_v2',
     body: 'Olá, {{1}}. Seu contrato com a Malybo aguarda assinatura. O documento está disponível no botão abaixo.',
+    button: 'Ler e assinar',
   },
   contractorSign: {
     template: 'malybo_contrato_contratado_v2',
     body: 'O contrato de {{1}} foi gerado e aguarda a assinatura da Malybo. Acesse o documento no botão abaixo.',
+    button: 'Ler e assinar',
   },
   welcome: {
     template: 'malybo_boas_vindas_v2',
     body: 'Olá, {{1}}. Seu contrato foi assinado e seu acesso ao sistema da Malybo está liberado. Crie sua senha no botão abaixo.',
+    button: 'Criar senha',
   },
 } satisfies Record<string, ContractMessage>;
 

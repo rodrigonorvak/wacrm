@@ -141,14 +141,14 @@ export function validateInteractivePayload(
     const seen = new Set<string>()
     for (const b of buttons) {
       if (!b || typeof b.id !== 'string' || b.id.trim() === '') {
-        return fail('Every button needs an id.')
+        return fail('Todo botão precisa de um identificador.')
       }
       if (seen.has(b.id)) {
-        return fail(`Duplicate button id "${b.id}".`)
+        return fail(`Botão com identificador repetido: "${b.id}".`)
       }
       seen.add(b.id)
       if (typeof b.title !== 'string' || b.title.trim() === '') {
-        return fail('Every button needs a label.')
+        return fail('Todo botão precisa de um texto.')
       }
       if (b.title.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
         return fail(
@@ -177,26 +177,26 @@ export function validateInteractivePayload(
     }
     if (list.sections.length > INTERACTIVE_LIMITS.maxListSections) {
       return fail(
-        `A list allows at most ${INTERACTIVE_LIMITS.maxListSections} sections.`,
+        `A lista pode ter no máximo ${INTERACTIVE_LIMITS.maxListSections} seções.`,
       )
     }
     const seen = new Set<string>()
     let total = 0
     for (const section of list.sections) {
       if (!section || !Array.isArray(section.rows)) {
-        return fail('Every list section needs rows.')
+        return fail('Toda seção da lista precisa de linhas.')
       }
       for (const row of section.rows) {
         total++
         if (!row || typeof row.id !== 'string' || row.id.trim() === '') {
-          return fail('Every list row needs an id.')
+          return fail('Toda linha da lista precisa de um identificador.')
         }
         if (seen.has(row.id)) {
-          return fail(`Duplicate list row id "${row.id}".`)
+          return fail(`Linha com identificador repetido: "${row.id}".`)
         }
         seen.add(row.id)
         if (typeof row.title !== 'string' || row.title.trim() === '') {
-          return fail('Every list row needs a title.')
+          return fail('Toda linha da lista precisa de um título.')
         }
         if (row.title.length > INTERACTIVE_LIMITS.listRowTitleMaxLength) {
           return fail(
@@ -217,7 +217,7 @@ export function validateInteractivePayload(
     if (total < 1) return fail('Adicione pelo menos uma linha à lista.')
     if (total > INTERACTIVE_LIMITS.maxListRowsTotal) {
       return fail(
-        `A list allows at most ${INTERACTIVE_LIMITS.maxListRowsTotal} rows in total.`,
+        `A lista pode ter no máximo ${INTERACTIVE_LIMITS.maxListRowsTotal} linhas.`,
       )
     }
     return ok()

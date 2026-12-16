@@ -14,6 +14,7 @@ const client = {
   person_type: 'PF',
   name: 'Maria da Silva',
   document: '529.982.247-25',
+  birth_date: '10/05/1990',
   email: 'maria@exemplo.com',
   phone: '5511999998888',
   postal_code: '01310-000',

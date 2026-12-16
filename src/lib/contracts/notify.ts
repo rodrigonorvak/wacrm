@@ -11,6 +11,13 @@ import type { ContractPluginRow } from './plugin';
 export interface SendOutcome {
   ok: boolean;
   detail: string;
+  /** Saved message, to follow its delivery. */
+  messageId?: string;
+}
+
+function toE164(phone: string): string | null {
+  const digits = phone.replace(/\D/g, '');
+  return digits ? `+${digits.length <= 11 ? `55${digits}` : digits}` : null;
 }
 
 function escapeHtml(text: string): string {
@@ -58,9 +65,8 @@ export async function sendContractWhatsApp(
   name: string,
   message: ContractMessage & { personName: string; link: string },
 ): Promise<SendOutcome> {
-  const digits = phone.replace(/\D/g, '');
-  if (!digits) return { ok: false, detail: 'sem WhatsApp' };
-  const e164 = `+${digits.length <= 11 ? `55${digits}` : digits}`;
+  const e164 = toE164(phone);
+  if (!e164) return { ok: false, detail: 'sem WhatsApp' };
   try {
     const { data: template } = await db
       .from('message_templates')
@@ -72,7 +78,7 @@ export async function sendContractWhatsApp(
       .maybeSingle();
     const useTemplate = !!template && extractVariableIndices(template.body_text ?? '').length === 1;
     const { conversationId } = await resolveConversationByPhone(db, accountId, e164, name);
-    await sendMessageToConversation(db, accountId, {
+    const { messageId } = await sendMessageToConversation(db, accountId, {
       conversationId,
       automated: true,
       ...(useTemplate
@@ -89,11 +95,54 @@ export async function sendContractWhatsApp(
         : {
             messageType: 'text',
             contentText: contractMessageText(message, message.personName, message.link),
+            linkButton: {
+              body: message.body.replace('{{1}}', () => message.personName),
+              label: message.button,
+              url: message.link,
+            },
           }),
     });
-    return { ok: true, detail: `WhatsApp enviado para ${e164}${useTemplate ? '' : ' (texto comum: modelo ainda não aprovado)'}` };
+    return { ok: true, detail: `WhatsApp enviado para ${e164}${useTemplate ? '' : ' (sem modelo aprovado: só chega dentro das 24h)'}`, messageId };
   } catch (error) {
     return { ok: false, detail: `WhatsApp não enviado: ${error instanceof Error ? error.message : 'erro'}` };
+  }
+}
+
+/**
+ * Sends a template, or nothing (null) while Meta has not approved it or when
+ * `claim` says somebody already sent it.
+ */
+export async function sendApprovedTemplate(
+  db: SupabaseClient,
+  accountId: string,
+  phone: string,
+  name: string,
+  message: { template: string; body: string[]; claim: () => Promise<boolean> },
+): Promise<SendOutcome | null> {
+  const e164 = toE164(phone);
+  if (!e164) return null;
+  const { data: template } = await db
+    .from('message_templates')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('name', message.template)
+    .eq('language', 'pt_BR')
+    .eq('status', 'APPROVED')
+    .maybeSingle();
+  if (!template || !(await message.claim())) return null;
+  try {
+    const { conversationId } = await resolveConversationByPhone(db, accountId, e164, name);
+    const { messageId } = await sendMessageToConversation(db, accountId, {
+      conversationId,
+      automated: true,
+      messageType: 'template',
+      templateName: message.template,
+      templateLanguage: 'pt_BR',
+      templateMessageParams: { body: message.body },
+    });
+    return { ok: true, detail: `WhatsApp enviado para ${e164}`, messageId };
+  } catch (error) {
+    return { ok: false, detail: error instanceof Error ? error.message : 'erro' };
   }
 }
 

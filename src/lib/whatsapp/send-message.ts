@@ -27,6 +27,8 @@ import {
   sendMediaMessage,
   sendInteractiveButtons,
   sendInteractiveList,
+  sendLinkButton,
+  type LinkButton,
   type MediaKind,
 } from '@/lib/whatsapp/meta-api';
 import {
@@ -84,6 +86,8 @@ export interface SendMessageParams {
   resolvedTemplate?: MessageTemplate;
   messageType: string;
   contentText?: string | null;
+  /** Text only: the customer gets a button instead of the raw link; the CRM keeps contentText. */
+  linkButton?: LinkButton;
   mediaUrl?: string | null;
   filename?: string | null;
   templateName?: string | null;
@@ -204,6 +208,7 @@ export async function sendMessageToConversation(
     resolvedTemplate,
     messageType,
     contentText,
+    linkButton,
     mediaUrl,
     filename,
     templateName,
@@ -403,6 +408,16 @@ export async function sendMessageToConversation(
         headerText: p.header || undefined,
         footerText: p.footer || undefined,
         sections: p.sections,
+        contextMessageId,
+      });
+      return result.messageId;
+    }
+    if (linkButton) {
+      const result = await sendLinkButton({
+        phoneNumberId: config.phone_number_id,
+        accessToken,
+        to: phone,
+        button: linkButton,
         contextMessageId,
       });
       return result.messageId;

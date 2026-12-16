@@ -804,6 +804,57 @@ export interface SendInteractiveButtonsArgs {
  * Validation throws BEFORE the network call so misconfigured flows
  * fail at save time, not during a live conversation.
  */
+export interface LinkButton {
+  /** Text above the button (the link itself is not shown). */
+  body: string
+  /** ≤ 20 chars per Meta. */
+  label: string
+  url: string
+  /** Optional public picture on top. */
+  imageUrl?: string
+}
+
+/** Text with one button that opens a link. Needs no template inside the 24h window. */
+export async function sendLinkButton(args: {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  button: LinkButton
+  contextMessageId?: string
+}): Promise<MetaSendResult> {
+  const { body: text, label, url: link, imageUrl } = args.button
+  validateInteractiveBody(text)
+  if (!label || label.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
+    throw new Error(`O texto do botão precisa ter de 1 a ${INTERACTIVE_LIMITS.buttonTitleMaxLength} caracteres.`)
+  }
+  const body: Record<string, unknown> = {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to: args.to,
+    type: 'interactive',
+    interactive: {
+      type: 'cta_url',
+      ...(imageUrl ? { header: { type: 'image', image: { link: imageUrl } } } : {}),
+      body: { text },
+      action: { name: 'cta_url', parameters: { display_text: label, url: link } },
+    },
+  }
+  if (args.contextMessageId) body.context = { message_id: args.contextMessageId }
+  const response = await fetch(`${META_API_BASE}/${args.phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${args.accessToken}`,
+    },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
+  }
+  const data = await response.json()
+  return { messageId: data.messages[0].id }
+}
+
 export async function sendInteractiveButtons(
   args: SendInteractiveButtonsArgs
 ): Promise<MetaSendResult> {

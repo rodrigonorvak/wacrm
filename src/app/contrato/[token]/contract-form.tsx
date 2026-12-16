@@ -18,6 +18,7 @@ const EMPTY = {
   rg: "",
   legal_rep_name: "",
   legal_rep_cpf: "",
+  birth_date: "",
   email: "",
   phone: "",
   postal_code: "",
@@ -35,6 +36,10 @@ function maskDocument(value: string, type: "PF" | "PJ"): string {
     return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
   }
   return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
+
+function maskDate(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 }
 
 function maskPhone(value: string): string {
@@ -181,7 +186,7 @@ export function ContractForm({ token }: { token: string }) {
         </p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#f4f5f7] px-3 py-2.5 text-[13px] text-[#5b606a]">
           <LockKeyhole className="size-4 shrink-0 text-[#e20b7f]" />
-          Seus dados são enviados com segurança e guardados criptografados só até o contrato ser assinado.
+          Seus dados são enviados com segurança e guardados criptografados só até o contrato ser assinado. A data de nascimento fica no seu cadastro para comunicações da Malybo.
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#f4f5f7] p-1">
@@ -216,6 +221,18 @@ export function ContractForm({ token }: { token: string }) {
           )}
           <Field label={pj ? "RG do responsável (opcional)" : "RG (opcional)"} wide>
             <input className={inputClass} value={form.rg} maxLength={40} onChange={(e) => set("rg", e.target.value)} placeholder="Número e órgão emissor" />
+          </Field>
+          <Field label={pj ? "Data de nascimento do responsável" : "Data de nascimento"} wide>
+            <input
+              className={inputClass}
+              inputMode="numeric"
+              placeholder="dd/mm/aaaa"
+              pattern="\d{2}/\d{2}/\d{4}"
+              title="Use dia, mês e ano: 31/12/1990"
+              value={form.birth_date}
+              onChange={(e) => set("birth_date", maskDate(e.target.value))}
+              required
+            />
           </Field>
           <Field label="E-mail (onde você vai assinar e receber o acesso)" wide>
             <input className={inputClass} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required />

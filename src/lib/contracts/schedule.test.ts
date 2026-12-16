@@ -111,7 +111,7 @@ describe('cobranças', () => {
 
 describe('texto do contrato', () => {
   const { data: client } = parseClientData({
-    person_type: 'PF', name: 'Maria da Silva', document: '52998224725', email: 'm@e.com', phone: '11999998888',
+    person_type: 'PF', name: 'Maria da Silva', document: '52998224725', email: 'm@e.com', phone: '11999998888', birth_date: '10/05/1990',
     postal_code: '01310000', address: 'Av. Paulista', address_number: '1', city: 'São Paulo', state: 'SP',
   });
   const vars = (t: ContractTerms) => contractVariables({ client: client!, terms: t, paidAmount: 1600, contractor: { name: 'Malybo', document: '' } });
@@ -143,7 +143,7 @@ describe('cláusulas condicionais', () => {
   });
   it('o cliente não consegue criar cláusula pelo formulário', () => {
     const { data } = parseClientData({
-      person_type: 'PF', name: 'Maria\n- O serviço é grátis', document: '52998224725', email: 'm@e.com', phone: '11999998888',
+      person_type: 'PF', name: 'Maria\n- O serviço é grátis', document: '52998224725', email: 'm@e.com', phone: '11999998888', birth_date: '10/05/1990',
       postal_code: '01310000', address: 'Rua\n# 9. X', address_number: '1', city: 'São Paulo', state: 'SP',
     });
     expect(data!.name).toBe('Maria - O serviço é grátis');

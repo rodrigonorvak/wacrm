@@ -59,6 +59,8 @@ export interface ClientData {
   rg?: string;
   legal_rep_name: string;
   legal_rep_cpf: string;
+  /** Of the person, or of the legal representative (YYYY-MM-DD). Missing on older forms. */
+  birth_date?: string;
   email: string;
   phone: string;
   postal_code: string;
@@ -227,9 +229,20 @@ export function parseTerms(raw: unknown): { terms?: ContractTerms; error?: strin
   };
 }
 
+/** "31/12/1990" → "1990-12-31"; null when it is not a real adult birth date. */
+export function parseBirthDate(value: string, today = todayIso()): string | null {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  if (!isIsoDate(iso)) return null;
+  const years = Number(today.slice(0, 4)) - Number(match[3]) - (today.slice(5) < iso.slice(5) ? 1 : 0);
+  return years >= 16 && years <= 110 ? iso : null;
+}
+
 export function parseClientData(raw: unknown): { data?: ClientData; error?: string } {
   const input = (raw ?? {}) as Record<string, unknown>;
   const personType = input.person_type === 'PJ' ? 'PJ' : 'PF';
+  const birthDate = parseBirthDate(str(input.birth_date, 10));
   const data: ClientData = {
     person_type: personType,
     name: line(input.name),
@@ -237,6 +250,7 @@ export function parseClientData(raw: unknown): { data?: ClientData; error?: stri
     rg: line(input.rg, 40),
     legal_rep_name: line(input.legal_rep_name),
     legal_rep_cpf: onlyDigits(str(input.legal_rep_cpf, 20)),
+    birth_date: birthDate ?? undefined,
     email: str(input.email).toLowerCase(),
     phone: onlyDigits(str(input.phone, 30)),
     postal_code: onlyDigits(str(input.postal_code, 12)),
@@ -254,6 +268,7 @@ export function parseClientData(raw: unknown): { data?: ClientData; error?: stri
     if (data.legal_rep_name.length < 3) return { error: 'Informe o nome do responsável legal.' };
     if (!isValidCpf(data.legal_rep_cpf)) return { error: 'CPF do responsável inválido.' };
   }
+  if (!birthDate) return { error: personType === 'PJ' ? 'Confira a data de nascimento do responsável.' : 'Confira a data de nascimento.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { error: 'E-mail inválido.' };
   if (data.phone.length < 10 || data.phone.length > 13) return { error: 'WhatsApp inválido (com DDD).' };
   if (data.postal_code.length !== 8) return { error: 'CEP inválido.' };
