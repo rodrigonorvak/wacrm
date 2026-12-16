@@ -390,7 +390,7 @@ function OwnerMap() {
       {managers.length === 0 && <NoManagers />}
 
       {selected.length > 0 && (
-        <div className="dash-panel fixed inset-x-4 bottom-[calc(1rem+var(--admin-bar,0px))] z-30 mx-auto flex max-w-md items-center gap-2 p-3 shadow-lg">
+        <div className="fixed inset-x-4 bottom-[calc(1rem+var(--admin-bar,0px)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
           <span className="flex-1 text-sm font-medium">
             {selected.length === 1 ? '1 selecionada' : `${selected.length} selecionadas`}
           </span>

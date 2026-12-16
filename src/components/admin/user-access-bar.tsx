@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useAdminAccess } from "@/components/admin/admin-access";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm-dialog";
@@ -36,7 +37,7 @@ export function UserAccessBar({
       }
       onChanged?.();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Não foi possível atualizar o usuário.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar o usuário.");
     } finally {
       setBusy(false);
     }

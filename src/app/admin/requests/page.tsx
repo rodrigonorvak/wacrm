@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
 interface AccountRequest {
@@ -15,6 +16,12 @@ interface AccountRequest {
   denial_reason: string | null;
   created_at: string;
 }
+
+const STATUS: Record<AccountRequest["status"], { label: string; tone: string }> = {
+  pending: { label: "Pendente", tone: "bg-amber-100 text-amber-800" },
+  approved: { label: "Aprovado", tone: "bg-emerald-100 text-emerald-800" },
+  denied: { label: "Negado", tone: "bg-red-100 text-red-800" },
+};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString("pt-BR");
@@ -72,7 +79,7 @@ export default function AccountRequestsPage() {
       }
       await loadRequests();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Não foi possível atualizar o pedido.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar o pedido.");
     } finally {
       setBusyId(null);
     }
@@ -103,44 +110,37 @@ export default function AccountRequestsPage() {
         ) : requests.length === 0 ? (
           <div className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">Nenhum pedido encontrado.</div>
         ) : (
-          <div className="mt-6 overflow-x-auto rounded-md border border-[#dcdcde] bg-white shadow-sm">
-            <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
-              <thead className="bg-[#f6f7f7]">
-                <tr className="border-b border-[#dcdcde] text-xs text-[#646970]">
-                  <th className="py-3 pr-4 font-medium">Solicitante</th>
-                  <th className="py-3 pr-4 font-medium">Empresa</th>
-                  <th className="py-3 pr-4 font-medium">Telefone</th>
-                  <th className="py-3 pr-4 font-medium">Data</th>
-                  <th className="py-3 pr-4 font-medium">Status</th>
-                  <th className="py-3 font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => (
-                  <tr key={request.id} className="border-b border-border/70 align-top">
-                    <td className="py-4 pr-4">
-                      <p className="font-medium">{request.full_name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{request.email}</p>
-                    </td>
-                    <td className="py-4 pr-4">{request.company}</td>
-                    <td className="py-4 pr-4">{request.phone}</td>
-                    <td className="py-4 pr-4 text-muted-foreground">{formatDate(request.created_at)}</td>
-                    <td className="py-4 pr-4 capitalize">{request.status}</td>
-                    <td className="py-4">
-                      {request.status === "pending" ? (
-                        <div className="flex gap-2">
-                          <Button type="button" size="sm" disabled={busyId === request.id} onClick={() => void decide(request.id, "approve")}>Aprovar</Button>
-                          <Button type="button" size="sm" variant="outline" disabled={busyId === request.id} onClick={() => void decide(request.id, "deny")}>Negar</Button>
-                        </div>
-                      ) : request.denial_reason ? (
-                        <span className="text-xs text-muted-foreground">{request.denial_reason}</span>
-                      ) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="dash-panel divide-y divide-border">
+            {requests.map((request) => (
+              <li
+                key={request.id}
+                className="grid grid-cols-[minmax(0,1fr)] gap-3 p-5 text-sm lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_10rem_12rem] lg:items-center lg:gap-6"
+              >
+                <div>
+                  <p className="truncate font-medium">{request.full_name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{request.email}</p>
+                </div>
+                <div>
+                  <p className="truncate">{request.company}</p>
+                  <p className="text-xs text-muted-foreground">{request.phone}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[request.status].tone}`}>
+                    {STATUS[request.status].label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{formatDate(request.created_at)}</span>
+                </div>
+                {request.status === "pending" ? (
+                  <div className="flex gap-2 lg:justify-end">
+                    <Button type="button" disabled={busyId === request.id} onClick={() => void decide(request.id, "approve")}>Aprovar</Button>
+                    <Button type="button" variant="outline" disabled={busyId === request.id} onClick={() => void decide(request.id, "deny")}>Negar</Button>
+                  </div>
+                ) : request.denial_reason ? (
+                  <p className="text-xs text-muted-foreground">{request.denial_reason}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

@@ -40,20 +40,20 @@ export default function OpenedUserPage() {
 
   return (
     <div>
-      <Link href="/admin/users" className="text-xs text-[#646970] hover:text-[#1d2327]">← Voltar para usuários</Link>
+      <Link href="/admin/users" className="text-xs text-muted-foreground hover:text-foreground">← Voltar para usuários</Link>
       {!user && !failed ? (
-        <p className="flex items-center py-16 text-sm text-[#646970]"><LoaderCircle className="mr-2 size-4 animate-spin" />Carregando usuário...</p>
+        <p className="flex items-center py-16 text-sm text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" />Carregando usuário...</p>
       ) : failed || !user ? (
         <p className="py-16 text-sm text-red-600">Não foi possível abrir este usuário.</p>
       ) : (
         <div className="mt-4">
           <UserAccessBar userId={user.id} accessStatus={user.access_status} onChanged={() => void load()} />
-          <div className="flex items-center gap-4 rounded-2xl border border-[#e6ebf2] bg-white p-5">
+          <div className="flex items-center gap-4 dash-panel p-5">
             <UserAvatar name={name} src={user.photo_url} size={72} />
-            <div>
+            <div className="min-w-0 break-words">
               <h2 className="text-xl font-semibold">{name}</h2>
-              <p className="text-sm text-[#646970]">{user.email}</p>
-              <p className="text-sm text-[#646970]">{user.account_name ?? "Sem conta"}</p>
+              <p className="text-sm text-muted-foreground">{user.email}</p>
+              <p className="text-sm text-muted-foreground">{user.account_name ?? "Sem conta"}</p>
             </div>
           </div>
         </div>

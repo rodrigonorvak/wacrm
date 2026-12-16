@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LoaderCircle, LockKeyhole, RefreshCw, ShieldAlert, UnlockKeyhole } from "lucide-react";
+import { Contact, LoaderCircle, LockKeyhole, MessageSquare, RefreshCw, ShieldAlert, UnlockKeyhole, Users } from "lucide-react";
+import { toast } from "sonner";
+import { MetricCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAdminAccess } from "@/components/admin/admin-access";
 import { UserAvatar } from "@/components/admin/user-avatar";
 import { UserAccessBar } from "@/components/admin/user-access-bar";
@@ -54,7 +57,7 @@ interface AccountDetail {
 }
 
 function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "—";
+  return value ? new Date(value).toLocaleString("pt-BR") : "—";
 }
 
 function StatusText({ active, error, t }: {
@@ -165,7 +168,7 @@ export default function PlatformAccountPage() {
       }
       setFeatures((current) => ({ ...current, [feature]: enabled }));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Não foi possível atualizar a permissão.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar a permissão.");
     } finally {
       setUpdatingFeature(null);
     }
@@ -188,7 +191,7 @@ export default function PlatformAccountPage() {
       }
       await loadDetail();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Não foi possível atualizar a conta.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar a conta.");
     }
   }
 
@@ -214,7 +217,7 @@ export default function PlatformAccountPage() {
       setMemberRole("agent");
       await loadDetail();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Não foi possível criar o subusuário.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar o subusuário.");
     } finally {
       setCreatingMember(false);
     }
@@ -276,14 +279,13 @@ export default function PlatformAccountPage() {
           </div>
         ) : (
           <>
-            <section className="grid grid-cols-2 gap-6 border-b border-border py-5 sm:grid-cols-4">
-              <div><p className="text-xs text-muted-foreground">{t("members")}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{detail.members.length}</p></div>
-              <div><p className="text-xs text-muted-foreground">{t("contacts")}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{detail.usage_summary.contacts}</p></div>
-              <div><p className="text-xs text-muted-foreground">{t("conversations")}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{detail.usage_summary.conversations}</p></div>
-              <div><p className="text-xs text-muted-foreground">{t("created")}</p><p className="mt-1 text-sm">{formatDate(detail.account.created_at)}</p></div>
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <MetricCard title={t("members")} value={String(detail.members.length)} icon={Users} subtitle={`${t("created")}: ${formatDate(detail.account.created_at)}`} />
+              <MetricCard title={t("contacts")} value={String(detail.usage_summary.contacts)} icon={Contact} tone="blue" />
+              <MetricCard title={t("conversations")} value={String(detail.usage_summary.conversations)} icon={MessageSquare} tone="emerald" />
             </section>
 
-            {isOwner && <section className="border-b border-border py-6">
+            {isOwner && <section className="dash-panel mt-5 p-5">
               <h2 className="text-sm font-semibold">Permissões do CRM</h2>
               <p className="mb-3 mt-1 text-xs text-muted-foreground">
                 Módulos bloqueados aparecem com cadeado para esta conta.
@@ -293,7 +295,7 @@ export default function PlatformAccountPage() {
                   Não foi possível carregar as permissões. Confirme que a migration 060 foi executada no Supabase.
                 </p>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {PLATFORM_FEATURES.map((feature) => {
                     const enabled = features[feature.key];
                     const StateIcon = enabled ? UnlockKeyhole : LockKeyhole;
@@ -322,7 +324,7 @@ export default function PlatformAccountPage() {
               )}
             </section>}
 
-            <section className="border-b border-border py-6">
+            <section className="dash-panel mt-5 p-5">
               <h2 className="mb-3 text-sm font-semibold">{t("integrationsHeading")}</h2>
               <ul className="divide-y divide-border">
                 <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
@@ -341,28 +343,28 @@ export default function PlatformAccountPage() {
               </ul>
             </section>
 
-            <section className="py-6">
+            <section className="dash-panel mt-5 p-5">
               <h2 className="mb-1 text-sm font-semibold">Subusuários</h2>
-              <p className="mb-4 text-xs text-[#646970]">Pessoas desta conta. O dono não pode ser criado de novo por aqui.</p>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <p className="mb-4 text-xs text-muted-foreground">Pessoas desta conta. O dono não pode ser criado de novo por aqui.</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {detail.members.map((member) => (
-                  <article key={member.user_id} className="flex items-center gap-3 rounded-2xl border border-[#e6ebf2] bg-white p-4">
+                  <article key={member.user_id} className="flex items-center gap-3 rounded-2xl border border-border p-4">
                     <UserAvatar name={member.full_name || member.email || "Usuário"} src={member.photo_url} size={48} />
                     <div className="min-w-0">
                       <p className="truncate font-medium">{member.full_name || member.email || "—"}</p>
-                      <p className="truncate text-xs text-[#646970]">{member.email}</p>
-                      <span className="mt-1 inline-flex rounded-full bg-[#f4f7fb] px-2 py-0.5 text-xs">{roleLabel[member.role] ?? member.role}</span>
+                      <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+                      <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs">{roleLabel[member.role] ?? member.role}</span>
                     </div>
                   </article>
                 ))}
               </div>
 
-              {isOwner && <form onSubmit={(event) => void createMember(event)} className="mt-5 grid gap-3 rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] p-4 sm:grid-cols-2">
+              {isOwner && <form onSubmit={(event) => void createMember(event)} className="mt-5 grid gap-3 rounded-2xl border border-border bg-muted p-4 sm:grid-cols-2">
                 <h3 className="sm:col-span-2 text-sm font-semibold">Criar subusuário</h3>
-                <input value={memberName} onChange={(event) => setMemberName(event.target.value)} placeholder="Nome" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
-                <input value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} type="email" required placeholder="E-mail" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
-                <input value={memberPassword} onChange={(event) => setMemberPassword(event.target.value)} type="text" required minLength={12} placeholder="Senha temporária (mínimo 12)" className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" />
-                <AppSelect value={memberRole} onChange={(next) => setMemberRole(next)} className="h-10 rounded-xl border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Papel">
+                <Input value={memberName} onChange={(event) => setMemberName(event.target.value)} placeholder="Nome" className="h-10 bg-card" />
+                <Input value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} type="email" required placeholder="E-mail" className="h-10 bg-card" />
+                <Input value={memberPassword} onChange={(event) => setMemberPassword(event.target.value)} type="text" required minLength={12} placeholder="Senha temporária (mínimo 12)" className="h-10 bg-card" />
+                <AppSelect value={memberRole} onChange={(next) => setMemberRole(next)} className="h-10" aria-label="Papel">
                   <option value="admin">Administrador</option>
                   <option value="agent">Atendente</option>
                   <option value="viewer">Visualizador</option>

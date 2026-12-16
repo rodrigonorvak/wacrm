@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 interface AdminUser {
   id: string;
@@ -89,76 +92,76 @@ export default function AdminNotificationsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <section className="dash-panel p-5">
         <h2 className="text-lg font-medium">Enviar aviso</h2>
-        <p className="mt-1 text-sm text-[#646970]">
+        <p className="mt-1 text-sm text-muted-foreground">
           A mensagem aparece subindo no canto do CRM e fica na aba Notificações.
         </p>
         <label className="mt-4 block text-sm font-medium">
           Título
-          <input
+          <Input
             value={title}
             maxLength={120}
             onChange={(event) => setTitle(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#dcdcde] px-3 py-2 text-sm"
+            className="mt-1 h-10"
           />
         </label>
         <label className="mt-3 block text-sm font-medium">
           Mensagem
-          <textarea
+          <Textarea
             value={message}
             maxLength={500}
             rows={4}
             onChange={(event) => setMessage(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#dcdcde] px-3 py-2 text-sm"
+            className="mt-1"
           />
         </label>
         <div className="mt-4 flex gap-2">
           <button
             type="button"
             onClick={() => setEveryone(true)}
-            className={`rounded-full px-3 py-1.5 text-sm ${everyone ? "bg-[#1d2327] text-white" : "bg-[#f0f0f1]"}`}
+            className={`min-h-10 rounded-full px-4 text-sm font-medium ${everyone ? "bg-primary text-primary-foreground" : "bg-muted"}`}
           >
             Todos
           </button>
           <button
             type="button"
             onClick={() => setEveryone(false)}
-            className={`rounded-full px-3 py-1.5 text-sm ${!everyone ? "bg-[#1d2327] text-white" : "bg-[#f0f0f1]"}`}
+            className={`min-h-10 rounded-full px-4 text-sm font-medium ${!everyone ? "bg-primary text-primary-foreground" : "bg-muted"}`}
           >
             Só alguns
           </button>
         </div>
-        <button
+        <Button
           type="button"
           disabled={sending || !title.trim() || !message.trim() || (!everyone && selected.length === 0)}
           onClick={() => void send()}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#e10073] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="mt-4 h-10"
         >
           {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
           Enviar
-        </button>
-        {feedback ? <p className="mt-3 text-sm text-[#1d2327]">{feedback}</p> : null}
+        </Button>
+        {feedback ? <p className="mt-3 text-sm text-foreground">{feedback}</p> : null}
       </section>
 
       {!everyone && (
-        <section className="rounded-2xl bg-white p-5 shadow-sm">
+        <section className="dash-panel p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-medium">Quem recebe</h2>
-            <p className="text-sm text-[#646970]">{selected.length} selecionado(s)</p>
+            <p className="text-sm text-muted-foreground">{selected.length} selecionado(s)</p>
           </div>
-          <input
+          <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Buscar nome, e-mail ou conta"
-            className="mt-3 w-full rounded-lg border border-[#dcdcde] px-3 py-2 text-sm"
+            className="mt-3 h-10"
           />
           {loading ? (
-            <p className="mt-4 flex items-center text-sm text-[#646970]">
+            <p className="mt-4 flex items-center text-sm text-muted-foreground">
               <LoaderCircle className="mr-2 size-4 animate-spin" /> Carregando usuários...
             </p>
           ) : (
-            <ul className="mt-3 max-h-96 divide-y divide-[#f0f0f1] overflow-y-auto">
+            <ul className="mt-3 max-h-96 divide-y divide-border overflow-y-auto">
               {visible.map((user) => (
                 <li key={user.id}>
                   <label className="flex cursor-pointer items-center gap-3 py-2">
@@ -166,10 +169,11 @@ export default function AdminNotificationsPage() {
                       type="checkbox"
                       checked={selected.includes(user.id)}
                       onChange={() => toggle(user.id)}
+                      className="size-4 shrink-0 accent-primary"
                     />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{user.full_name || user.email}</span>
-                      <span className="block truncate text-xs text-[#646970]">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {user.email} · {user.account_name}
                       </span>
                     </span>

@@ -13,7 +13,12 @@ async function loadAccess() {
       .select("account_id")
       .eq("user_id", admin.userId)
       .maybeSingle();
-    return { isOwner: admin.role === "super_admin", areas: admin.areas, hasAccount: !!data?.account_id };
+    return {
+      isOwner: admin.role === "super_admin",
+      areas: admin.areas,
+      hasAccount: !!data?.account_id,
+      themeKey: (data?.account_id as string | null | undefined) ?? admin.userId,
+    };
   } catch (error) {
     if (error instanceof UnauthorizedError) return "signed-out";
     if (error instanceof ForbiddenError) return "denied";

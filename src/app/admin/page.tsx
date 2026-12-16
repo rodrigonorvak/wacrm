@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { Building2, CalendarDays, LoaderCircle, RefreshCw, ShieldAlert, Users, Wallet } from "lucide-react";
+import { MetricCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/admin/user-avatar";
 import {
@@ -90,24 +91,16 @@ export default function PlatformOverviewPage() {
     void load();
   }, [load]);
 
+  const sum = (key: "leads" | "leads_ad" | "deal_value" | "appointments") =>
+    accounts.reduce((total, account) => total + account.activity[key], 0);
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold text-[#1d2327]">Resultados</h2>
-          <p className="text-sm text-[#646970]">Cada conta, no período escolhido.</p>
-        </div>
-        <Button type="button" variant="outline" onClick={() => void load()} disabled={loading}>
-          {loading ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-          Atualizar
-        </Button>
-      </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <AppSelect
           value={filter}
           onChange={(next) => setFilter(next as DateFilter)}
-          className="h-10 rounded-full border border-[#dcdcde] bg-white px-4 text-sm"
+          className="h-10 w-48"
           aria-label="Período"
         >
           {DATE_FILTER_OPTIONS.map((option) => (
@@ -116,10 +109,14 @@ export default function PlatformOverviewPage() {
         </AppSelect>
         {filter === "custom" && (
           <>
-            <input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="h-10 rounded-full border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Data inicial" />
-            <input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} className="h-10 rounded-full border border-[#dcdcde] bg-white px-3 text-sm" aria-label="Data final" />
+            <input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="h-10 rounded-full border border-border bg-card px-3 text-sm" aria-label="Data inicial" />
+            <input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} className="h-10 rounded-full border border-border bg-card px-3 text-sm" aria-label="Data final" />
           </>
         )}
+        <Button type="button" variant="outline" className="ml-auto h-10" onClick={() => void load()} disabled={loading}>
+          {loading ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          Atualizar
+        </Button>
       </div>
 
       {warnings.length > 0 && (
@@ -131,26 +128,32 @@ export default function PlatformOverviewPage() {
       {denied ? (
         <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
           <ShieldAlert className="size-8 text-amber-500" />
-          <p className="max-w-md text-sm text-[#646970]">Esta conta não administra a plataforma.</p>
+          <p className="max-w-md text-sm text-muted-foreground">Esta conta não administra a plataforma.</p>
         </div>
       ) : failed ? (
         <p className="py-16 text-center text-sm text-red-600">Não foi possível carregar os resultados.</p>
       ) : loading ? (
-        <p className="flex items-center justify-center py-16 text-sm text-[#646970]">
+        <p className="flex items-center justify-center py-16 text-sm text-muted-foreground">
           <LoaderCircle className="mr-2 size-4 animate-spin" /> Carregando resultados...
         </p>
       ) : (
         <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard title="Contas" value={String(accounts.length)} icon={Building2} />
+            <MetricCard title="Leads" value={String(sum("leads"))} icon={Users} tone="blue" subtitle={`${sum("leads_ad")} de anúncio`} />
+            <MetricCard title="Valor dos negócios" value={money.format(sum("deal_value"))} icon={Wallet} tone="emerald" />
+            <MetricCard title="Agendamentos" value={String(sum("appointments"))} icon={CalendarDays} tone="amber" />
+          </div>
           {accounts.map((account) => (
-            <article key={account.id} className="rounded-2xl border border-[#e6ebf2] bg-white p-5 shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
+            <article key={account.id} className="dash-panel p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <UserAvatar name={account.owner?.full_name || account.name} src={account.owner?.photo_url ?? null} size={48} />
                   <div className="min-w-0">
-                    <Link href={`/admin/accounts/${account.id}`} className="block truncate text-base font-semibold text-[#1d2327] hover:text-[#e10073]">
+                    <Link href={`/admin/accounts/${account.id}`} className="block truncate text-base font-semibold text-foreground hover:text-primary">
                       {account.name}
                     </Link>
-                    <p className="truncate text-sm text-[#646970]">
+                    <p className="truncate text-sm text-muted-foreground">
                       {account.owner?.full_name || account.owner?.email || "Sem responsável"} · criada em {new Date(account.created_at).toLocaleDateString("pt-BR")}
                     </p>
                   </div>
@@ -162,14 +165,14 @@ export default function PlatformOverviewPage() {
                     </span>
                   ))}
                   {account.member_count > account.members.length && (
-                    <span className="-ml-2 inline-flex size-8 items-center justify-center rounded-full bg-[#f4f7fb] text-xs font-semibold text-[#646970]">
+                    <span className="-ml-2 inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                       +{account.member_count - account.members.length}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
                 <Metric label="Leads de anúncio" value={String(account.activity.leads_ad)} />
                 <Metric label="Leads orgânicos" value={String(account.activity.leads_organic)} />
                 <Metric label="Valor dos negócios" value={money.format(account.activity.deal_value)} />
@@ -180,9 +183,9 @@ export default function PlatformOverviewPage() {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 {account.activity.stages.length === 0 ? (
-                  <span className="text-xs text-[#646970]">Nenhum negócio neste período.</span>
+                  <span className="text-xs text-muted-foreground">Nenhum negócio neste período.</span>
                 ) : account.activity.stages.map((stage) => (
-                  <span key={stage.name} className="rounded-full bg-[#f7f9fc] px-3 py-1 text-xs text-[#1d2327]">
+                  <span key={stage.name} className="rounded-full bg-muted px-3 py-1 text-xs text-foreground">
                     {stage.name}: {stage.count} · {money.format(stage.value)}
                   </span>
                 ))}
@@ -197,9 +200,9 @@ export default function PlatformOverviewPage() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-[#f7f9fc] px-4 py-3">
-      <p className="text-xs text-[#646970]">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d2327]">{value}</p>
+    <div className="rounded-xl bg-muted px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   );
 }

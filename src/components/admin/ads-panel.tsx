@@ -317,8 +317,7 @@ export function AdsPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight">Anúncios</h2>
-          <p className="mt-1 text-sm text-[#646970]">
+          <p className="text-sm text-muted-foreground">
             {hasAccounts
               ? `${countOf(accounts.length, 'account')} de anúncios`
               : overview.canManage

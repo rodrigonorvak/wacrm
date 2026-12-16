@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { LoaderCircle, RefreshCw, ShieldAlert, Unlink, Users } from "lucide-react";
+import { MetricCard } from "@/components/dashboard/metric-card";
 import { useAdminAccess } from "@/components/admin/admin-access";
 import { Collaborators } from "@/components/admin/collaborators";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { UserAvatar } from "@/components/admin/user-avatar";
 
 interface PlatformUser {
@@ -28,7 +30,7 @@ const PAGE_SIZE = 50;
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString("pt-BR");
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -111,23 +113,17 @@ export default function PlatformUsersPage() {
         </div>
         <label className="mb-4 block max-w-md">
           <span className="sr-only">Buscar usuário</span>
-          <input
+          <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Buscar por nome, e-mail ou conta"
-            className="h-10 w-full rounded-md border border-[#8c8f94] bg-white px-3 text-sm"
+            className="h-10 bg-card"
           />
         </label>
-        <section className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-md border border-[#dcdcde] bg-white px-4 py-4 shadow-sm">
-          <div>
-            <p className="text-xs text-muted-foreground">{t("usersPage")}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{loading ? "—" : users.length}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("unlinkedCount")}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{loading ? "—" : unlinkedCount}</p>
-          </div>
-        </section>
+        <div className="mb-4 grid grid-cols-2 gap-4">
+          <MetricCard title={t("usersPage")} value={loading ? "…" : String(users.length)} icon={Users} />
+          <MetricCard title={t("unlinkedCount")} value={loading ? "…" : String(unlinkedCount)} icon={Unlink} tone="amber" />
+        </div>
 
         {denied ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
@@ -148,16 +144,16 @@ export default function PlatformUsersPage() {
                 return (
                   <article
                     key={user.id}
-                    className="rounded-2xl border border-[#e6ebf2] bg-white p-5 text-center shadow-[0_8px_24px_rgb(15_23_42_/_4%)]"
+                    className="dash-panel p-5 text-center"
                   >
                     <UserAvatar name={name} src={user.photo_url} size={72} />
-                    <p className="mt-3 truncate text-base font-semibold text-[#1d2327]">{name}</p>
-                    <p className="truncate text-sm text-[#646970]">{user.email ?? "Sem e-mail"}</p>
-                    <p className="mt-1 truncate text-xs text-[#646970]">{user.account_name ?? "Sem conta"}</p>
-                    <span className="mt-3 inline-flex rounded-full bg-[#f4f7fb] px-3 py-1 text-xs font-medium text-[#1d2327]">
+                    <p className="mt-3 truncate text-base font-semibold text-foreground">{name}</p>
+                    <p className="truncate text-sm text-muted-foreground">{user.email ?? "Sem e-mail"}</p>
+                    <p className="mt-1 truncate text-xs text-muted-foreground">{user.account_name ?? "Sem conta"}</p>
+                    <span className="mt-3 inline-flex rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground">
                       {user.account_role ? ROLE_LABELS[user.account_role] ?? user.account_role : "Sem papel"}
                     </span>
-                    <p className="mt-3 text-xs text-[#646970]">Último acesso {formatDate(user.last_sign_in_at)}</p>
+                    <p className="mt-3 text-xs text-muted-foreground">Último acesso {formatDate(user.last_sign_in_at)}</p>
                     <Button
                       type="button"
                       className="mt-4"
@@ -173,7 +169,7 @@ export default function PlatformUsersPage() {
             </div>
 
             <footer className="flex items-center justify-between border-t border-border py-4">
-              <span className="text-xs text-muted-foreground">{t("page", { page })} · {PAGE_SIZE} / page</span>
+              <span className="text-xs text-muted-foreground">{t("page", { page })} · {PAGE_SIZE} por página</span>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" disabled={loading || page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>{t("previous")}</Button>
                 <Button type="button" variant="outline" disabled={loading || !hasMore} onClick={() => setPage((current) => current + 1)}>{t("next")}</Button>

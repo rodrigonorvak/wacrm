@@ -66,7 +66,7 @@ const TONE: Record<ContractStatus, string> = {
   finalizing: "bg-sky-100 text-sky-800",
   completed: "bg-emerald-100 text-emerald-800",
   failed: "bg-red-100 text-red-800",
-  canceled: "bg-[#f0f0f1] text-[#646970]",
+  canceled: "bg-muted text-muted-foreground",
 };
 
 function copy(url: string) {
@@ -77,7 +77,7 @@ function copy(url: string) {
 function LinkButton({ label, url }: { label: string; url: string | null }) {
   if (!url) return null;
   return (
-    <button type="button" onClick={() => copy(url)} className="inline-flex items-center gap-1.5 rounded-md border border-[#dcdcde] bg-white px-2.5 py-1 text-xs text-[#1d2327] hover:bg-[#f6f7f7]">
+    <button type="button" onClick={() => copy(url)} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground hover:bg-muted">
       <Copy className="size-3.5" /> {label}
     </button>
   );
@@ -133,8 +133,8 @@ export default function MasterFlowsPage() {
 
   if (denied) {
     return (
-      <div className="flex items-center gap-3 rounded border border-[#dcdcde] bg-white p-5 text-sm">
-        <ShieldAlert className="size-5 text-[#d63638]" /> Esta área não está liberada para você.
+      <div className="flex items-center gap-3 dash-panel p-5 text-sm">
+        <ShieldAlert className="size-5 text-red-600" /> Esta área não está liberada para você.
       </div>
     );
   }
@@ -142,38 +142,37 @@ export default function MasterFlowsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[23px] font-normal text-[#1d2327]">Fluxos mestres</h1>
-        <p className="mt-1 text-sm text-[#646970]">
+        <p className="text-sm text-muted-foreground">
           Automação de contrato: do card em Pago até o cliente usando o sistema.
           {isOwner && (
             <>
               {" "}Configure em{" "}
-              <Link href="/settings?tab=plugins" className="text-[#2271b1] underline">Configurações › Plugins</Link> (Asaas e Autentique).
+              <Link href="/settings?tab=plugins" className="text-primary underline">Configurações › Plugins</Link> (Asaas e Autentique).
             </>
           )}
         </p>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="rounded border border-[#dcdcde] bg-white p-5">
-          <h2 className="mb-4 text-sm font-semibold text-[#1d2327]">Automação de contrato</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <section className="dash-panel p-5">
+          <h2 className="mb-4 text-sm font-semibold text-foreground">Automação de contrato</h2>
           <ol>
             {FLOW.map((step, index) => (
               <Fragment key={step.title}>
                 <li className="flex gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e10073]/10 text-[#e10073]">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <step.icon className="size-4" />
                   </span>
                   <div className="pb-1">
-                    <p className="text-sm font-medium text-[#1d2327]">
-                      <span className="mr-1.5 text-[#a7aaad]">{index + 1}.</span>
+                    <p className="text-sm font-medium text-foreground">
+                      <span className="mr-1.5 text-muted-foreground">{index + 1}.</span>
                       {step.title}
                     </p>
-                    <p className="text-xs leading-relaxed text-[#646970]">{step.text}</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{step.text}</p>
                   </div>
                 </li>
                 {index < FLOW.length - 1 && (
-                  <li aria-hidden className="ml-[13px] py-1 text-[#c3c4c7]">
+                  <li aria-hidden className="ml-[13px] py-1 text-muted-foreground">
                     <ArrowDown className="size-3.5" />
                   </li>
                 )}
@@ -182,31 +181,31 @@ export default function MasterFlowsPage() {
           </ol>
         </section>
 
-        <section className="rounded border border-[#dcdcde] bg-white">
-          <div className="flex items-center justify-between border-b border-[#dcdcde] px-4 py-3">
-            <h2 className="text-sm font-semibold text-[#1d2327]">Contratos</h2>
+        <section className="dash-panel">
+          <div className="dash-panel-header flex items-center justify-between px-5 py-3">
+            <h2 className="text-sm font-semibold text-foreground">Contratos</h2>
             <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Atualizar
             </Button>
           </div>
           {loading && contracts.length === 0 ? (
             <div className="flex justify-center py-12">
-              <LoaderCircle className="size-5 animate-spin text-[#646970]" />
+              <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
             </div>
           ) : contracts.length === 0 ? (
-            <p className="px-4 py-12 text-center text-sm text-[#646970]">
+            <p className="px-4 py-12 text-center text-sm text-muted-foreground">
               Nenhum contrato ainda. Ligue a automação na coluna Pago do funil e mova um lead para lá.
             </p>
           ) : (
-            <ul className="divide-y divide-[#f0f0f1]">
+            <ul className="divide-y divide-border">
               {contracts.map((contract) => {
                 const expanded = open === contract.id;
                 return (
                   <li key={contract.id} className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
                       <button type="button" onClick={() => setOpen(expanded ? null : contract.id)} className="min-w-0 flex-1 text-left">
-                        <p className="truncate text-sm font-medium text-[#1d2327]">{contract.lead_name}</p>
-                        <p className="text-xs text-[#646970]">
+                        <p className="truncate text-sm font-medium text-foreground">{contract.lead_name}</p>
+                        <p className="text-xs text-muted-foreground">
                           {contract.model_name && `${contract.model_name}: `}
                           {formatBrl(contract.terms.monthly_value)}/mês · {describeLength(contract.terms)} ·{" "}
                           {new Date(contract.created_at).toLocaleDateString("pt-BR")}
@@ -237,14 +236,14 @@ export default function MasterFlowsPage() {
                         </Button>
                       )}
                       {isOwner && contract.deal_id && (
-                        <Link href={`/pipelines/${contract.deal_id}`} className="px-1 py-1 text-xs text-[#2271b1] hover:underline">
+                        <Link href={`/pipelines/${contract.deal_id}`} className="px-1 py-1 text-xs text-primary hover:underline">
                           Abrir lead
                         </Link>
                       )}
                     </div>
                     {contract.last_error && <p className="mt-2 rounded bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{contract.last_error}</p>}
                     {expanded && (
-                      <ol className="mt-3 space-y-1.5 border-l-2 border-[#f0f0f1] pl-3">
+                      <ol className="mt-3 space-y-1.5 border-l-2 border-border pl-3">
                         {contract.events.map((item, index) => (
                           <li key={`${item.at}-${index}`} className="flex items-start gap-2 text-xs">
                             {item.ok ? (
@@ -254,10 +253,10 @@ export default function MasterFlowsPage() {
                             ) : (
                               <XCircle className="mt-px size-3.5 shrink-0 text-red-600" />
                             )}
-                            <span className="text-[#1d2327]">
+                            <span className="text-foreground">
                               {item.step}
-                              {item.detail && <span className="text-[#646970]"> — {item.detail}</span>}
-                              <span className="ml-1.5 text-[#a7aaad]">{new Date(item.at).toLocaleString("pt-BR")}</span>
+                              {item.detail && <span className="text-muted-foreground"> — {item.detail}</span>}
+                              <span className="ml-1.5 text-muted-foreground">{new Date(item.at).toLocaleString("pt-BR")}</span>
                             </span>
                           </li>
                         ))}

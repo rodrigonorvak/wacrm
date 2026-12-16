@@ -1095,6 +1095,11 @@ html[data-visual="glass"] :is(.app-canvas, [data-slot="dialog-content"], [data-s
   color: rgb(255 255 255 / 68%);
 }
 
+/* Master panel: magenta text needs a lighter tone to be read on dark. */
+html[data-visual="glass"] .admin-shell .text-primary {
+  color: #ff6bae;
+}
+
 /* Light ↔ dark switch: the whole page cross-fades instead of snapping. */
 html.crm-theme-switching,
 html.crm-theme-switching * {

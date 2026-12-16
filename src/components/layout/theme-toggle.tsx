@@ -9,7 +9,12 @@ import { cn } from "@/lib/utils";
 // theme; it remembers the wallpaper chosen in Settings → Aparência.
 export function ThemeToggle({ className }: { className?: string }) {
   const { accountId } = useAuth();
-  const { state, update } = useGlassTheme(accountId);
+  return <ThemeSwitch themeKey={accountId} className={className} />;
+}
+
+/** Same switch outside the CRM, where there is no account in context. */
+export function ThemeSwitch({ themeKey, className }: { themeKey: string | null; className?: string }) {
+  const { state, update } = useGlassTheme(themeKey);
   const dark = state.installed && state.active;
 
   const toggle = () => {
@@ -23,7 +28,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggle}
-      disabled={!accountId}
+      disabled={!themeKey}
       aria-label={dark ? "Mudar para o modo claro" : "Mudar para o modo escuro"}
       title={dark ? "Modo claro" : "Modo escuro"}
       className={cn(

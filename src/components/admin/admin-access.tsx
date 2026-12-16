@@ -8,9 +8,11 @@ export interface AdminAccess {
   areas: PlatformArea[];
   /** Also has a CRM to go back to. */
   hasAccount: boolean;
+  /** Light or dark is remembered per CRM account, or per person without one. */
+  themeKey: string | null;
 }
 
-const AdminAccessContext = createContext<AdminAccess>({ isOwner: false, areas: [], hasAccount: false });
+const AdminAccessContext = createContext<AdminAccess>({ isOwner: false, areas: [], hasAccount: false, themeKey: null });
 
 export const AdminAccessProvider = AdminAccessContext.Provider;
 

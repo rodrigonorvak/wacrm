@@ -18,7 +18,7 @@ export function UserAvatar({
     return (
       <span
         style={{ width: size, height: size }}
-        className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#fde6f0] text-lg font-semibold text-[#e10073]"
+        className="inline-flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary"
       >
         {initial}
       </span>

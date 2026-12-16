@@ -131,7 +131,7 @@ export default function AdminScriptsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-[#50575e]">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoaderCircle className="size-4 animate-spin" />
         Carregando...
       </div>
@@ -141,8 +141,7 @@ export default function AdminScriptsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-[#1d2327]">Scripts de atendimento</h1>
-        <p className="mt-1 text-sm text-[#50575e]">
+        <p className="text-sm text-muted-foreground">
           Cadastre HTML/CSS por conta. Use <code>data-script-msg=&quot;texto&quot;</code> nos balões
           que o atendente poderá enviar com o botão Usar.
         </p>
@@ -154,7 +153,7 @@ export default function AdminScriptsPage() {
           id="script-account"
           value={accountId}
           onChange={(next) => setAccountId(next)}
-          className="h-10 rounded-md border border-[#c3c4c7] bg-white px-3 text-sm"
+          className="h-10"
         >
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
@@ -164,8 +163,8 @@ export default function AdminScriptsPage() {
         </AppSelect>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="space-y-2 rounded-lg border border-[#dcdcde] bg-white p-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside className="space-y-2 dash-panel p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">Scripts</p>
             <Button
@@ -189,8 +188,8 @@ export default function AdminScriptsPage() {
               onClick={() => selectScript(script)}
               className={
                 selectedId === script.id
-                  ? "w-full rounded-md bg-[#1d2327] px-3 py-2 text-left text-sm text-white"
-                  : "w-full rounded-md px-3 py-2 text-left text-sm text-[#1d2327] hover:bg-[#f0f0f1]"
+                  ? "w-full rounded-md bg-primary px-3 py-2 text-left text-sm text-primary-foreground"
+                  : "w-full rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
               }
             >
               {script.title}
@@ -198,7 +197,7 @@ export default function AdminScriptsPage() {
           ))}
         </aside>
 
-        <section className="space-y-3 rounded-lg border border-[#dcdcde] bg-white p-4">
+        <section className="space-y-3 dash-panel p-4">
           <div className="grid gap-2">
             <Label htmlFor="script-title">Título</Label>
             <Input id="script-title" value={title} onChange={(event) => setTitle(event.target.value)} />
