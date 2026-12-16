@@ -36,9 +36,9 @@ import {
   type Selection,
   type StatusGroup,
 } from '@/lib/ads-table';
-import { localDayKey } from '@/lib/dashboard/date-utils';
+import { ADS_PERIODS, rangeOf } from '@/lib/ads-period';
 import type { AdLevel } from '@/lib/meta-ads';
-import type { AccountReport, AdsWarning, PlatformAdAccount, PlatformAdsConnection } from '@/lib/platform-ads';
+import type { AccountReport, AdsManager, AdsWarning, PlatformAdAccount, PlatformAdsConnection } from '@/lib/platform-ads';
 import { cn } from '@/lib/utils';
 
 const LEVELS: { key: AdLevel; label: string }[] = [
@@ -48,25 +48,7 @@ const LEVELS: { key: AdLevel; label: string }[] = [
   { key: 'ad', label: 'Anúncios' },
 ];
 
-const PERIODS = [
-  ['today', 'Hoje'],
-  ['yesterday', 'Ontem'],
-  ['7', 'Últimos 7 dias'],
-  ['30', 'Últimos 30 dias'],
-  ['month', 'Este mês'],
-  ['last-month', 'Mês passado'],
-  ['custom', 'Escolher datas'],
-] as const;
-
-function rangeOf(period: string) {
-  const now = new Date();
-  const [year, month, date] = [now.getFullYear(), now.getMonth(), now.getDate()];
-  const day = (m: number, d: number) => localDayKey(new Date(year, m, d));
-  if (period === 'yesterday') return { since: day(month, date - 1), until: day(month, date - 1) };
-  if (period === 'month') return { since: day(month, 1), until: day(month, date) };
-  if (period === 'last-month') return { since: day(month - 1, 1), until: day(month, 0) };
-  return { since: day(month, date + 1 - (Number(period) || 1)), until: day(month, date) };
-}
+const PERIODS = [...ADS_PERIODS, ['custom', 'Escolher datas']] as const;
 
 /** Accounts per request: the table fills as each block arrives. */
 const BLOCK = 10;
@@ -77,6 +59,7 @@ interface Overview {
   login: AdsLogin | null;
   /** False for a traffic manager: sees only the accounts handed to them. */
   canManage: boolean;
+  managers: AdsManager[];
   connections: PlatformAdsConnection[];
   accounts: PlatformAdAccount[];
 }
@@ -96,6 +79,7 @@ export function AdsPanel() {
   const [status, setStatus] = useState<StatusGroup | ''>('');
   const [accountId, setAccountId] = useState('');
   const [company, setCompany] = useState('');
+  const [manager, setManager] = useState('');
   const [all, setAll] = useState(false);
 
   // One entry per account, level and period, so going back to a tab is instant.
@@ -160,9 +144,10 @@ export function AdsPanel() {
       accounts
         .filter((account) => !accountId || account.id === accountId)
         .filter((account) => !company || account.company === company)
+        .filter((account) => !manager || (account.managerId ?? 'none') === manager)
         .filter((account) => level === 'account' || !selection.account.length || selection.account.includes(account.id))
         .map((account) => account.id),
-    [accounts, accountId, company, level, selection.account],
+    [accounts, accountId, company, manager, level, selection.account],
   );
   const wantedKey = wantedIds.join(',');
 
@@ -226,13 +211,14 @@ export function AdsPanel() {
   const totals = totalsByCurrency(rows, (id) => accountOf(id).currency);
   const failed = loaded.filter((report) => report.error);
   const updatedAt = loaded.length > 0 ? Math.min(...loaded.map((report) => report.updatedAt)) : null;
-  const activeFilters = [search, status, accountId, company, all].filter(Boolean).length;
+  const activeFilters = [search, status, accountId, company, manager, all].filter(Boolean).length;
 
   const clearFilters = () => {
     setName('');
     setStatus('');
     setAccountId('');
     setCompany('');
+    setManager('');
     setAll(false);
   };
 
@@ -264,6 +250,7 @@ export function AdsPanel() {
           <option value="">Todas</option>
           {accounts
             .filter((account) => !company || account.company === company)
+            .filter((account) => !manager || (account.managerId ?? 'none') === manager)
             .map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
@@ -288,6 +275,26 @@ export function AdsPanel() {
           ))}
         </AppSelect>
       </Field>
+      {overview?.canManage && (
+        <Field label="Gestor">
+          <AppSelect
+            aria-label="Gestor"
+            value={manager}
+            onChange={(value) => {
+              setManager(value);
+              setAccountId('');
+            }}
+          >
+            <option value="">Todos</option>
+            <option value="none">Sem gestor</option>
+            {overview.managers.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </AppSelect>
+        </Field>
+      )}
       <label className="flex min-h-9 items-center gap-2 self-end text-sm text-foreground">
         <Switch checked={all} onCheckedChange={setAll} />
         Mostrar também sem gasto
@@ -419,7 +426,7 @@ export function AdsPanel() {
             </div>
             {updatedAt && <p className="text-xs text-muted-foreground sm:hidden">Atualizado às {hour(updatedAt)}</p>}
 
-            <div className="grid grid-cols-4 gap-3 max-lg:hidden xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+            <div className="grid grid-cols-3 gap-3 max-lg:hidden">
               {filters}
             </div>
 

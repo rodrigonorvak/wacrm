@@ -15,6 +15,7 @@ import {
   type AdRow,
   type MetaAdsClient,
 } from '@/lib/meta-ads'
+import { listCollaborators } from '@/lib/platform-collaborators'
 import { decrypt } from '@/lib/whatsapp/encryption'
 
 /** Connecting portfolios and reading the whole list again: only the owner. */
@@ -46,7 +47,16 @@ export interface PlatformAdAccount {
   /** Portfolio of the company, or the client that connected it. */
   company: string
   source: 'platform' | 'client'
+  managerId: string | null
   syncedAt: string | null
+}
+
+export interface AdsManager {
+  id: string
+  name: string
+  photo: string | null
+  /** False when the access was cut: the accounts wait for someone else. */
+  active: boolean
 }
 
 export interface PlatformAdsConnection {
@@ -210,9 +220,18 @@ export async function loadPlatformAds(viewer: Viewer): Promise<{
           (account.platform_connection_id && portfolio.get(account.platform_connection_id)) ||
           'Sem empresa',
         source: account.platform_connection_id ? 'platform' : 'client',
+        managerId: account.manager_user_id,
         syncedAt: account.last_synced_at,
       })),
   }
+}
+
+/** Who can receive accounts, plus who still holds some without access. */
+export async function loadManagers(accounts: PlatformAdAccount[]): Promise<AdsManager[]> {
+  const holders = new Set(accounts.map((account) => account.managerId))
+  return (await listCollaborators())
+    .map(({ id, name, photo, active, areas }) => ({ id, name, photo, active: active && areas.includes('ads') }))
+    .filter((manager) => manager.active || holders.has(manager.id))
 }
 
 async function loadApps(ids: string[]): Promise<Map<string, MetaAppRow>> {

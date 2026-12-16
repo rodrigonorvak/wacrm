@@ -54,7 +54,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
-describe('what each person reaches in the master panel', () => {
+// The first test loads every route, which is slow when the whole suite runs together.
+describe('what each person reaches in the master panel', { timeout: 60_000 }, () => {
   it('a traffic manager only reads ads', async () => {
     expect(Object.keys(modules).length).toBeGreaterThan(15)
     expect(await openRoutes()).toEqual(['GET platform-admin/ads', 'GET platform-admin/ads/report'])
@@ -81,6 +82,8 @@ describe('what each person reaches in the master panel', () => {
       'POST platform-admin/ads',
       'DELETE platform-admin/ads',
       'POST platform-admin/ads/sync',
+      'GET platform-admin/ads/managers',
+      'POST platform-admin/ads/managers',
       'POST contracts',
       'POST contracts/[id]',
     ]) {

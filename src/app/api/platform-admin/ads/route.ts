@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { listAdAccounts, metaAdsClient, readBusiness, type AdAccount } from '@/lib/meta-ads'
-import { loadPlatformAds, requireAdsOwner, requireAdsViewer, savePortfolioAccounts } from '@/lib/platform-ads'
+import { loadManagers, loadPlatformAds, requireAdsOwner, requireAdsViewer, savePortfolioAccounts } from '@/lib/platform-ads'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeSignupCode, getActivePlatformApp } from '@/lib/whatsapp/platform-app'
 
@@ -14,6 +14,7 @@ export async function GET() {
     const viewer = await requireAdsViewer()
     const canManage = viewer.role === 'super_admin'
     const [app, ads] = await Promise.all([canManage ? getActivePlatformApp() : null, loadPlatformAds(viewer)])
+    const managers = canManage ? await loadManagers(ads.accounts) : []
     const ready = !!app?.ads_config_id && !!app.app_secret_encrypted
     return NextResponse.json({
       login:
@@ -21,6 +22,7 @@ export async function GET() {
           ? { appId: app.app_id, configId: app.ads_config_id, apiVersion: app.api_version || 'v21.0' }
           : null,
       canManage,
+      managers,
       ...ads,
     })
   } catch (err) {
