@@ -198,6 +198,7 @@ export default function EmailSenderSettingsPage() {
       <Button
         type="button"
         variant="ghost"
+        data-warm-href="/broadcasts/email"
         onClick={() => router.push('/broadcasts/email')}
         className="-ml-2"
       >

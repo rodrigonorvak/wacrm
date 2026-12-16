@@ -65,6 +65,7 @@ export function EditorHeader() {
         {/* ---- left: back · icon · name · status · edited ---- */}
         <button
           type="button"
+          data-warm-href="/flows"
           onClick={() => router.push("/flows")}
           title={t("backToFlows")}
           aria-label={t("backToFlows")}
@@ -100,6 +101,7 @@ export function EditorHeader() {
           <Button
             variant="ghost"
             size="sm"
+            data-warm-href={`/flows/${flow.id}/runs`}
             onClick={() => router.push(`/flows/${flow.id}/runs`)}
           >
             <History className="h-3.5 w-3.5" />

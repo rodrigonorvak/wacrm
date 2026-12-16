@@ -78,6 +78,7 @@ export default function FlowEditorPage() {
         <p className="text-sm text-muted-foreground">{t("notFound")}</p>
         <button
           type="button"
+          data-warm-href="/flows"
           onClick={() => router.push("/flows")}
           className="text-sm text-primary hover:opacity-80"
         >

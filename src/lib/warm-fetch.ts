@@ -29,9 +29,9 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const STORAGE_KEY = "crm:warm-routes:v1";
 /** Request headers that change the answer of a database read. */
 const KEY_HEADERS = ["range", "range-unit", "prefer", "accept", "accept-profile"];
-/** GET routes that do something besides reading: never replay them. */
 /** Writes that never change what a screen shows (presence heartbeat). */
 const WRITE_IGNORE = /\/rest\/v1\/rpc\/touch_presence/;
+/** GET routes that do something besides reading: never replay them. */
 const API_DENY = /unsubscribe|track|open|callback|oauth|logout|export|download|media|webhook|\/auth\/|stream|events/i;
 
 const warm = new Map<string, Entry>();
@@ -90,7 +90,11 @@ function isWarmable(url: string): boolean {
   if (supabaseRest && url.startsWith(supabaseRest)) return true;
   try {
     const parsed = new URL(url, window.location.origin);
-    return parsed.origin === window.location.origin && parsed.pathname.startsWith("/api/") && !API_DENY.test(parsed.pathname);
+    return parsed.origin === window.location.origin &&
+      parsed.pathname.startsWith("/api/") &&
+      !API_DENY.test(parsed.pathname) &&
+      // "Atualizar" goes to Meta again: only on a real click.
+      !parsed.searchParams.has("refresh");
   } catch {
     return false;
   }

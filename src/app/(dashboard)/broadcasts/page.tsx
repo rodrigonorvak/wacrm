@@ -195,6 +195,7 @@ export default function BroadcastsPage() {
           {!featuresLoading && features.broadcasts && canManageEmailSenders && (
             <Button
               variant="outline"
+              data-warm-href="/broadcasts/email"
               onClick={() => router.push('/broadcasts/email')}
             >
               <Mail className="h-4 w-4" />
@@ -204,6 +205,7 @@ export default function BroadcastsPage() {
           <GatedButton
             canAct={canCreate}
             gateReason="create broadcasts"
+            data-warm-href="/broadcasts/new"
             onClick={() => router.push('/broadcasts/new')}
             className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
@@ -223,6 +225,7 @@ export default function BroadcastsPage() {
           <GatedButton
             canAct={canCreate}
             gateReason="create broadcasts"
+            data-warm-href="/broadcasts/new"
             onClick={() => router.push('/broadcasts/new')}
             className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90"
           >
@@ -253,6 +256,7 @@ export default function BroadcastsPage() {
                   <TableRow
                     key={broadcast.id}
                     className="cursor-pointer border-border hover:bg-muted/50"
+                    data-warm-href={`/broadcasts/${broadcast.id}`}
                     onClick={() => router.push(`/broadcasts/${broadcast.id}`)}
                   >
                     <TableCell className="font-medium text-foreground">

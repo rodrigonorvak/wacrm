@@ -55,6 +55,7 @@ export default function EditAutomationPage({
       <div className="flex h-screen flex-col items-center justify-center gap-3">
         <p className="text-sm text-red-400">{error}</p>
         <button
+          data-warm-href="/automations"
           onClick={() => router.push("/automations")}
           className="text-sm text-primary hover:text-primary/80"
         >

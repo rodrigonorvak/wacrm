@@ -22,6 +22,13 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   follow_up_due: CalendarClock,
 };
 
+/** Where the notice leads, if anywhere. */
+function hrefOf(n: Notification): string | undefined {
+  if (n.conversation_id) return `/inbox?c=${n.conversation_id}`;
+  if (!n.deal_id) return undefined;
+  return `/pipelines/${n.deal_id}${n.pipeline_id ? `?pipeline=${encodeURIComponent(n.pipeline_id)}` : ""}`;
+}
+
 export default function NotificationsPage() {
   const router = useRouter();
   const { accountId } = useAuth();
@@ -119,14 +126,8 @@ export default function NotificationsPage() {
   const handleClick = useCallback(
     (n: Notification) => {
       if (!n.read_at) markRead(n.id);
-      if (n.conversation_id) {
-        router.push(`/inbox?c=${n.conversation_id}`);
-      } else if (n.deal_id) {
-        const pipelineQuery = n.pipeline_id
-          ? `?pipeline=${encodeURIComponent(n.pipeline_id)}`
-          : "";
-        router.push(`/pipelines/${n.deal_id}${pipelineQuery}`);
-      }
+      const href = hrefOf(n);
+      if (href) router.push(href);
     },
     [markRead, router],
   );
@@ -217,6 +218,7 @@ export default function NotificationsPage() {
               <li key={n.id}>
                 <button
                   type="button"
+                  data-warm-href={hrefOf(n)}
                   onClick={() => handleClick(n)}
                   className={cn(
                     "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors max-lg:rounded-[26px] max-lg:border-0 max-lg:bg-[var(--m-tile)]",

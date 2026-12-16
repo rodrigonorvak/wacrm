@@ -212,6 +212,7 @@ export default function EmailTemplatesPage() {
       <header>
         <button
           type="button"
+          data-warm-href="/broadcasts/email"
           onClick={() => router.push('/broadcasts/email')}
           className="text-muted-foreground hover:text-foreground mb-2 inline-flex items-center gap-1 text-sm"
         >
@@ -418,7 +419,7 @@ export default function EmailTemplatesPage() {
                 </Button>
               </div>
               <div className="flex items-center gap-2">
-                <Button type="button" onClick={() => router.push(preview.href)}>
+                <Button type="button" data-warm-href={preview.href} onClick={() => router.push(preview.href)}>
                   {t('useTemplate')}
                 </Button>
                 <Button

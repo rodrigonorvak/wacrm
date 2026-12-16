@@ -252,6 +252,7 @@ export function LeadQuickActions({
           <Button
             type="button"
             disabled={!scriptsInboxHref}
+            data-warm-href={scriptsInboxHref ?? undefined}
             onClick={() => {
               if (!scriptsInboxHref) return;
               setScriptDialogOpen(false);

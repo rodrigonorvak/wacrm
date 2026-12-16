@@ -193,6 +193,7 @@ export default function AutomationsPage() {
         <GatedButton
           canAct={canCreate}
           gateReason="create automations"
+          data-warm-href="/automations/new"
           onClick={() => router.push("/automations/new")}
           className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
@@ -320,6 +321,7 @@ function AutomationCard({
 
         <button
           type="button"
+          data-warm-href={`/automations/${automation.id}/edit`}
           onClick={onEdit}
           className="min-w-0 flex-1 text-left"
         >
@@ -383,7 +385,7 @@ function AutomationCard({
               <MoreVertical className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onEdit}>
+              <DropdownMenuItem data-warm-href={`/automations/${automation.id}/edit`} onClick={onEdit}>
                 <Pencil className="h-4 w-4" />
                 {t("edit")}
               </DropdownMenuItem>
@@ -393,7 +395,7 @@ function AutomationCard({
                     <Copy className="h-4 w-4" />
                     {t("duplicate")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onLogs}>
+                  <DropdownMenuItem data-warm-href={`/automations/${automation.id}/logs`} onClick={onLogs}>
                     <FileText className="h-4 w-4" />
                     {t("viewLogs")}
                   </DropdownMenuItem>

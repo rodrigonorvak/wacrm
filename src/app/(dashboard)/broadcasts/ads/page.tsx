@@ -290,7 +290,7 @@ function CampaignTable({ campaigns, money }: { campaigns: AdCampaign[]; money: (
               </thead>
               <tbody>
                 {campaigns.map((campaign) => (
-                  <tr key={campaign.id} className="border-b border-border align-top last:border-0">
+                  <tr key={campaign.id} className="border-b border-border align-top last:border-0 even:bg-muted/60">
                     <th scope="row" className="px-5 py-3 text-left font-medium text-foreground">
                       <span className="block break-words">{campaign.name}</span>
                       <StatusBadge status={campaign.status} />
@@ -307,7 +307,7 @@ function CampaignTable({ campaigns, money }: { campaigns: AdCampaign[]; money: (
           </div>
           <ul className="divide-y divide-border lg:hidden">
             {campaigns.map((campaign) => (
-              <li key={campaign.id} className="p-4">
+              <li key={campaign.id} className="p-4 even:bg-muted/60">
                 <p className="font-medium break-words text-foreground">{campaign.name}</p>
                 <StatusBadge status={campaign.status} />
                 <dl className="mt-3 grid grid-cols-3 gap-3">

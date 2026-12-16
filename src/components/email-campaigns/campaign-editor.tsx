@@ -1469,6 +1469,7 @@ export function EmailCampaignEditor({
             <button
               type="button"
               className="font-semibold underline underline-offset-2"
+              data-warm-href="/broadcasts/email/senders"
               onClick={() => router.push('/broadcasts/email/senders')}
             >
               {t('manageSenders')}
@@ -2009,6 +2010,7 @@ export function EmailCampaignEditor({
             type="button"
             variant="outline"
             className="mt-4"
+            data-warm-href="/broadcasts/email/senders"
             onClick={() => router.push('/broadcasts/email/senders')}
           >
             {t('manageSenders')}

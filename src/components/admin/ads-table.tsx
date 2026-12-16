@@ -212,11 +212,20 @@ export function AdsTable({
                 ))}
               </tr>
             ))}
-            {shown.map((row) => {
+            {shown.map((row, index) => {
               const account = accountOf(row.accountId);
               return (
-                <tr key={row.id} className="border-b border-border text-foreground last:border-0">
-                  <th scope="row" className="sticky left-0 z-10 bg-card [html[data-visual=glass]_&]:bg-[#1f1b33] py-3 pr-3 pl-4 text-left font-medium">
+                <tr
+                  key={row.id}
+                  className={cn(
+                    'border-b border-border text-foreground last:border-0',
+                    // Opaque: the name column stays put and covers the others.
+                    index % 2 === 0
+                      ? 'bg-card [html[data-visual=glass]_&]:bg-[#1f1b33]'
+                      : 'bg-[#f1f4f8] [html[data-visual=glass]_&]:bg-[#2b2640]',
+                  )}
+                >
+                  <th scope="row" className="sticky left-0 z-10 bg-inherit py-3 pr-3 pl-4 text-left font-medium">
                     <span className="flex items-center gap-3">
                       {onSelect && (
                         <Checkbox
@@ -259,7 +268,7 @@ export function AdsTable({
           const { currency } = account;
           const each = (cost: number | null) => (cost === null ? null : `${money(cost, currency)} cada`);
           return (
-            <li key={row.id} className="p-4">
+            <li key={row.id} className="p-4 even:bg-muted/60">
               <div className="flex items-start gap-3">
                 {onSelect && (
                   <Checkbox

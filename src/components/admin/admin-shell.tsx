@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/admin-access";
+import { HoverWarm } from "@/components/layout/hover-warm";
 import { ThemeSwitch } from "@/components/layout/theme-toggle";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useGlassTheme } from "@/hooks/use-glass-theme";
@@ -25,6 +26,8 @@ import { applyGlassState } from "@/lib/glass-theme";
 import { areaOfPath, PLATFORM_AREAS, type PlatformArea } from "@/lib/platform-areas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+// Serves what the hover already loaded; must be in place before the first read.
+import "@/lib/warm-fetch";
 
 type Tab = { key: PlatformArea; href: string; label: string; icon: LucideIcon };
 
@@ -70,6 +73,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={cn("admin-shell flex h-dvh overflow-hidden bg-background text-foreground", hasBar && "max-lg:[--admin-bar:88px]")}>
+      <HoverWarm />
       <aside className="crm-sidebar flex h-full w-60 shrink-0 flex-col text-white max-lg:hidden">
         <div className="shrink-0 border-b border-white/10 px-5 py-3">
           <Image

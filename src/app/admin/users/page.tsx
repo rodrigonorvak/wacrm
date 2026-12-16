@@ -141,6 +141,9 @@ export default function PlatformUsersPage() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {visibleUsers.map((user) => {
                 const name = user.full_name || user.email || "Usuário";
+                const href = isOwner && user.account_id
+                  ? `/admin/accounts/${user.account_id}?user=${user.id}`
+                  : `/admin/users/${user.id}`;
                 return (
                   <article
                     key={user.id}
@@ -157,9 +160,8 @@ export default function PlatformUsersPage() {
                     <Button
                       type="button"
                       className="mt-4"
-                      onClick={() => router.push(isOwner && user.account_id
-                        ? `/admin/accounts/${user.account_id}?user=${user.id}`
-                        : `/admin/users/${user.id}`)}
+                      data-warm-href={href}
+                      onClick={() => router.push(href)}
                     >
                       Abrir
                     </Button>

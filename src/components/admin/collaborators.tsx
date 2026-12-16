@@ -32,11 +32,13 @@ const ENDPOINT = "/api/platform-admin/collaborators";
 
 interface Access {
   email: string;
-  /** Null when the person keeps the password of their CRM. */
+  /** Null when it cannot be shown: only who made it just now sees it. */
   password: string | null;
+  /** Set when opened from the list, not right after creating. */
+  person?: Collaborator;
 }
 
-async function send<T>(url: string, method: string, body: unknown): Promise<T> {
+async function send<T>(url: string, method: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
     method,
     headers: { "Content-Type": "application/json" },
@@ -102,6 +104,28 @@ export function Collaborators() {
     );
   }
 
+  async function remove(person: Collaborator) {
+    const confirmed = await confirmAction({
+      title: `Excluir ${person.name} do painel?`,
+      description: person.hasAccount
+        ? "A pessoa sai do painel e as contas de anúncios dela ficam sem gestor. O login e os dados do CRM dela continuam."
+        : "O login é apagado e as contas de anúncios dela ficam sem gestor. Não dá para desfazer.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setBusyId(person.id);
+    try {
+      await send(`${ENDPOINT}/${person.id}`, "DELETE");
+      toast.success(`${person.name} saiu do painel.`);
+      await load();
+    } catch (error) {
+      toast.error(messageOf(error));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function newPassword(person: Collaborator) {
     const confirmed = await confirmAction({
       title: `Criar nova senha para ${person.name}?`,
@@ -164,6 +188,9 @@ export function Collaborators() {
                   {busyId === person.id ? <LoaderCircle className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => setAccess({ email: person.email ?? "", password: null, person })}>
+                    Ver acesso
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setEditing(person)}>Mudar áreas</DropdownMenuItem>
                   {!person.hasAccount && (
                     <DropdownMenuItem onClick={() => void newPassword(person)}>Criar nova senha</DropdownMenuItem>
@@ -171,6 +198,7 @@ export function Collaborators() {
                   <DropdownMenuItem onClick={() => void toggle(person)}>
                     {person.active ? "Desativar" : "Reativar"}
                   </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => void remove(person)}>Excluir</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </li>
@@ -190,7 +218,16 @@ export function Collaborators() {
           }}
         />
       )}
-      {access && <AccessDialog access={access} onClose={() => setAccess(null)} />}
+      {access && (
+        <AccessDialog
+          access={access}
+          onClose={() => setAccess(null)}
+          onNewPassword={(person) => {
+            setAccess(null);
+            void newPassword(person);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -295,7 +332,16 @@ function CollaboratorForm({
   );
 }
 
-function AccessDialog({ access, onClose }: { access: Access; onClose: () => void }) {
+function AccessDialog({
+  access,
+  onClose,
+  onNewPassword,
+}: {
+  access: Access;
+  onClose: () => void;
+  onNewPassword: (person: Collaborator) => void;
+}) {
+  const { person } = access;
   const login = `${window.location.origin}/login`;
   const text = [`Entrar em: ${login}`, `E-mail: ${access.email}`, access.password && `Senha: ${access.password}`]
     .filter(Boolean)
@@ -314,16 +360,25 @@ function AccessDialog({ access, onClose }: { access: Access; onClose: () => void
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Acesso pronto</DialogTitle>
+          <DialogTitle>{person ? `Acesso de ${person.name}` : "Acesso pronto"}</DialogTitle>
           <DialogDescription>
             {access.password
-              ? "Copie e envie para a pessoa. A senha só aparece agora."
-              : "Esta pessoa já usava o CRM: entra com o e-mail e a senha que já tem."}
+              ? "Copie e envie para a pessoa. A senha só aparece agora; depois, só criando outra."
+              : person && !person.hasAccount
+                ? "A senha não fica guardada. Se a pessoa não tem mais a dela, crie uma nova."
+                : "Esta pessoa já usava o CRM: entra com o e-mail e a senha que já tem."}
           </DialogDescription>
         </DialogHeader>
         <p className="rounded-lg bg-muted p-3 text-sm break-words whitespace-pre-line select-all">{text}</p>
+        {person && !person.active && (
+          <p className="text-sm text-muted-foreground">Esta pessoa está desativada. Reative para ela entrar no painel.</p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Fechar</Button>
+          {person && !person.hasAccount ? (
+            <Button variant="outline" onClick={() => onNewPassword(person)}>Criar nova senha</Button>
+          ) : (
+            <Button variant="outline" onClick={onClose}>Fechar</Button>
+          )}
           <Button onClick={() => void copy()}>
             <Copy className="mr-1.5 size-4" /> Copiar acesso
           </Button>

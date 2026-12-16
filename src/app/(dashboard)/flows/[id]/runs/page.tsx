@@ -165,6 +165,7 @@ export default function FlowRunsPage() {
         <p className="text-sm text-muted-foreground">{tEdit("notFound")}</p>
         <button
           type="button"
+          data-warm-href="/flows"
           onClick={() => router.push("/flows")}
           className="text-sm text-primary hover:opacity-80"
         >
@@ -178,6 +179,7 @@ export default function FlowRunsPage() {
     <div className="mx-auto max-w-4xl p-6">
       <button
         type="button"
+        data-warm-href={`/flows/${flow.id}`}
         onClick={() => router.push(`/flows/${flow.id}`)}
         className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >

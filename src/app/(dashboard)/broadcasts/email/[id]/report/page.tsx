@@ -121,6 +121,7 @@ export default function EmailCampaignReportPage() {
           type="button"
           variant="ghost"
           className="-ml-3"
+          data-warm-href="/broadcasts/email"
           onClick={() => router.push('/broadcasts/email')}
         >
           <ArrowLeft />

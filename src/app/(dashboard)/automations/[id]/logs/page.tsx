@@ -70,7 +70,7 @@ export default function AutomationLogsPage({
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-3">
         <p className="text-sm text-red-400">{error}</p>
-        <Button variant="outline" onClick={() => router.push("/automations")}>
+        <Button variant="outline" data-warm-href="/automations" onClick={() => router.push("/automations")}>
           {t("back")}
         </Button>
       </div>
@@ -90,6 +90,7 @@ export default function AutomationLogsPage({
       <div className="flex items-center gap-3">
         <button
           type="button"
+          data-warm-href="/automations"
           onClick={() => router.push("/automations")}
           className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={t("backAria")}

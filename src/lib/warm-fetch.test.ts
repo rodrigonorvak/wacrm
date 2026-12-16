@@ -84,6 +84,16 @@ describe("warm-fetch", () => {
     expect(calls.filter((c) => c.startsWith("GET"))).toHaveLength(2);
   });
 
+  it("does not replay a forced refresh", async () => {
+    const mod = await load();
+    go("/admin/anuncios");
+    await fetch("/api/platform-admin/ads/report?level=account&refresh=1");
+    go("/admin");
+    calls = [];
+    await mod.warmRoute("/admin/anuncios");
+    expect(calls).toEqual([]);
+  });
+
   it("never touches other hosts or writes", async () => {
     await load();
     await fetch("https://graph.facebook.com/x");

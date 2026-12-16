@@ -310,7 +310,7 @@ export default function BroadcastDetailPage() {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2">
         <p className="text-sm text-red-400">{error ?? t('notFound')}</p>
-        <Button variant="outline" onClick={() => router.push('/broadcasts')}>
+        <Button variant="outline" data-warm-href="/broadcasts" onClick={() => router.push('/broadcasts')}>
           {t('backToBroadcasts')}
         </Button>
       </div>
@@ -341,6 +341,7 @@ export default function BroadcastDetailPage() {
           <Button
             variant="outline"
             size="icon"
+            data-warm-href="/broadcasts"
             onClick={() => router.push('/broadcasts')}
             className="border-border"
           >
