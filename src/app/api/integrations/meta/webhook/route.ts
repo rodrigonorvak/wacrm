@@ -7,6 +7,7 @@ import { runAutomationsForTrigger } from '@/lib/automations/engine';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature';
 import { sendMetaEvent } from '@/lib/integrations/meta-events';
+import { recordLeadOrigin } from '@/lib/integrations/lead-origins';
 import { ensureAdLeadLabels } from '@/lib/integrations/ad-lead-labels';
 
 export const maxDuration = 60;
@@ -120,6 +121,7 @@ export async function POST(request: Request) {
         name: fieldValue(fields, ['full_name', 'name', 'nome']),
         email: fieldValue(fields, ['email', 'e-mail']),
         company: fieldValue(fields, ['company', 'empresa']),
+        leadSource: 'meta_instant_form',
       });
 
       const { data: leadField } = await db
@@ -167,6 +169,15 @@ export async function POST(request: Request) {
         .select('id, stage_id')
         .single();
       if (dealError || !deal) throw dealError ?? new Error('Failed to create Meta lead deal');
+
+      await recordLeadOrigin(db, {
+        accountId: integration.account_id,
+        contactId,
+        dealId: deal.id,
+        source: 'meta_instant_form',
+        leadgenId: lead.id,
+        adId: change.value?.ad_id,
+      });
 
       if (change.value?.ad_id?.trim()) {
         try {

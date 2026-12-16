@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { APP_LOGIN_COOKIE, APP_LOGIN_MAX_AGE } from '@/lib/auth/app-login';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 
@@ -104,10 +105,19 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.redirect(
-    new URL(
-      safeNextPath(requestUrl.searchParams.get('next')),
-      requestUrl.origin
-    )
+  const next = new URL(
+    safeNextPath(requestUrl.searchParams.get('next')),
+    requestUrl.origin
   );
+  const response = NextResponse.redirect(next);
+  // Google login made on the app's own login screen.
+  if (authUser && next.searchParams.get('app') === '1') {
+    response.cookies.set(APP_LOGIN_COOKIE, authUser.id, {
+      path: '/',
+      maxAge: APP_LOGIN_MAX_AGE,
+      sameSite: 'lax',
+      secure: next.protocol === 'https:',
+    });
+  }
+  return response;
 }

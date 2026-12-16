@@ -31,9 +31,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [{ url: "/icon" }],
-    apple: [{ url: "/app/apple-touch-icon.png", sizes: "180x180" }],
   },
-  appleWebApp: { capable: true, title: "Malybo CRM", statusBarStyle: "default" },
   formatDetection: {
     email: false,
     address: false,

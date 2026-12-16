@@ -29,7 +29,12 @@ function collectTracking() {
   tracking.landing = window.location.href.split("#")[0];
   const fbp = readCookie("_fbp");
   if (fbp) tracking.fbp = fbp;
-  const fbc = readCookie("_fbc") ?? (tracking.fbclid ? `fb.1.${Date.now()}.${tracking.fbclid}` : undefined);
+  // A new ad click in the address wins over the cookie of an older one.
+  const fbcCookie = readCookie("_fbc");
+  const fbc =
+    tracking.fbclid && !fbcCookie?.endsWith(`.${tracking.fbclid}`)
+      ? `fb.1.${Date.now()}.${tracking.fbclid}`
+      : fbcCookie;
   if (fbc) tracking.fbc = fbc;
   return tracking;
 }
@@ -46,7 +51,8 @@ export function PublicForm({ form, embedded }: { form: PublicFormData; embedded?
 
   const onSubmit = async (answers: FormAnswers) => {
     // Re-read: the Pixel sets _fbp after the page loads.
-    const tracking = { ...trackingRef.current, ...collectTracking() };
+    // Everything else stays as it was on arrival (the click time is in fbc).
+    const tracking = { ...collectTracking(), ...trackingRef.current };
     const response = await fetch(`/api/forms/${form.slug}/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

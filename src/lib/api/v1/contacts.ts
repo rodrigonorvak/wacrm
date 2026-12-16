@@ -105,6 +105,8 @@ export interface ContactInput {
   name?: string | null;
   email?: string | null;
   company?: string | null;
+  /** How the lead entered; stored only when the contact is created. */
+  leadSource?: string;
 }
 
 /**
@@ -139,6 +141,7 @@ export async function findOrCreateContact(
       name: input.name ?? sanitized,
       email: input.email ?? null,
       company: input.company ?? null,
+      lead_source: input.leadSource ?? 'api',
     })
     .select('id')
     .single();

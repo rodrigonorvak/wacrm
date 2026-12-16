@@ -490,6 +490,7 @@ export async function processUniversalLeadEvent(
         name: valueFor('contact', 'name') ?? email ?? phone,
         email,
         company: valueFor('contact', 'company'),
+        lead_source: 'webhook',
       })
       .select('id')
       .single();

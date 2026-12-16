@@ -21,6 +21,7 @@ import {
   type WhatsAppDeliveryError,
 } from '@/lib/whatsapp/message-delivery-error'
 import { ensureAdLeadLabels } from '@/lib/integrations/ad-lead-labels'
+import { recordLeadOrigin } from '@/lib/integrations/lead-origins'
 import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
@@ -362,7 +363,8 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           // Default ON: the column is NOT NULL DEFAULT TRUE, but a row
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
-          config.mirror_inbound_media !== false
+          config.mirror_inbound_media !== false,
+          { wabaId: entry.id || config.waba_id, phoneNumberId }
         )
       }
     }
@@ -639,7 +641,9 @@ async function processMessage(
   accessToken: string,
   // Per-account opt-out for the inbound-media mirror (migration 039).
   // See parseMessageContent for what it turns off.
-  mirrorMedia: boolean
+  mirrorMedia: boolean,
+  // Number and WhatsApp account that received it, kept with the ad click.
+  receivedBy: { wabaId: string | null; phoneNumberId: string }
 ) {
   const senderPhone = normalizePhone(message.from)
   const contactName = contact.profile.name
@@ -649,7 +653,8 @@ async function processMessage(
     accountId,
     configOwnerUserId,
     senderPhone,
-    contactName
+    contactName,
+    message.referral?.ctwa_clid?.trim() ? 'whatsapp_ad' : 'whatsapp'
   )
   if (!contactOutcome) return
   const contactRecord = contactOutcome.contact
@@ -658,6 +663,16 @@ async function processMessage(
     message.referral?.source_type?.toLowerCase() === 'ad' ||
     Boolean(message.referral?.ctwa_clid?.trim())
   if (cameFromAd) {
+    // First thing to save: Meta never sends the click id again.
+    await recordLeadOrigin(supabaseAdmin(), {
+      accountId,
+      contactId: contactRecord.id,
+      source: 'whatsapp_ad',
+      ctwaClid: message.referral?.ctwa_clid,
+      wabaId: receivedBy.wabaId,
+      phoneNumberId: receivedBy.phoneNumberId,
+      adId: message.referral?.source_id,
+    })
     try {
       await ensureAdLeadLabels({
         db: supabaseAdmin(), accountId, userId: configOwnerUserId, contactId: contactRecord.id,
@@ -1189,7 +1204,8 @@ async function findOrCreateContact(
   accountId: string,
   configOwnerUserId: string,
   phone: string,
-  name: string
+  name: string,
+  leadSource: 'whatsapp' | 'whatsapp_ad'
 ): Promise<ContactOutcome | null> {
   // Find an existing contact for this account by phone. The shared
   // helper pre-filters in SQL by the last-8-digit suffix (so we don't
@@ -1225,6 +1241,7 @@ async function findOrCreateContact(
       user_id: configOwnerUserId,
       phone,
       name: name || phone,
+      lead_source: leadSource,
     })
     .select()
     .single()

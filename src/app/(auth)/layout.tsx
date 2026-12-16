@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_METADATA } from "@/lib/app-metadata";
 import type { ReactNode } from "react";
 
 // Shared metadata for auth pages (login / signup / forgot-password).
@@ -7,6 +8,7 @@ import type { ReactNode } from "react";
 // signed up. Each page still gets its own <title> via its own
 // metadata.title override below the route group layout.
 export const metadata: Metadata = {
+  ...APP_METADATA,
   robots: {
     index: false,
     follow: false,

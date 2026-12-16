@@ -144,6 +144,7 @@ export async function POST(
       name: values.get('name'),
       email: values.get('email'),
       company: values.get('company'),
+      leadSource: 'webhook',
     });
 
     for (const mapping of mappingRows) {

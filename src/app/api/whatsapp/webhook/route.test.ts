@@ -202,6 +202,8 @@ vi.mock('@/lib/ai/auto-reply', () => ({
 vi.mock('@/lib/webhooks/deliver', () => ({
   dispatchWebhookEvent: h.dispatchWebhookEvent,
 }))
+const recordLeadOrigin = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('@/lib/integrations/lead-origins', () => ({ recordLeadOrigin }))
 vi.mock('@/lib/integrations/ad-lead-labels', () => ({
   ensureAdLeadLabels: h.state.ensureAdLeadLabels,
 }))
@@ -331,6 +333,24 @@ describe('inbound webhook: idempotent insert (#367)', () => {
         accountId: 'acc-1',
         userId: 'user-1',
         contactId: 'contact-1',
+      }),
+    )
+  })
+
+  it('keeps the ad click id with the lead', async () => {
+    recordLeadOrigin.mockClear()
+    await runWebhook({
+      ...TEXT_MESSAGE,
+      referral: { source_type: 'ad', source_id: 'ad-1', ctwa_clid: 'click-1' },
+    })
+
+    expect(recordLeadOrigin).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        contactId: 'contact-1',
+        source: 'whatsapp_ad',
+        ctwaClid: 'click-1',
+        adId: 'ad-1',
       }),
     )
   })

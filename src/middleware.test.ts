@@ -176,3 +176,36 @@ describe('middleware — refreshed auth cookies survive redirects', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 });
+
+describe('middleware: login inside the Android app', () => {
+  const open = (path: string, headers: Record<string, string> = {}) =>
+    middleware(new NextRequest(`https://app.test${path}`, { headers }));
+  const fromApp = { referer: 'android-app://br.com.malybo.crm/' };
+
+  beforeEach(() => {
+    mockUser = { id: 'user-1' };
+  });
+
+  it('asks for the login when only the browser is signed in', async () => {
+    for (const response of [await open('/dashboard', fromApp), await open('/dashboard?app=1')]) {
+      expect(response.headers.get('location')).toBe('https://app.test/login?app=1');
+    }
+    expect((await open('/login?app=1')).headers.get('location')).toBeNull();
+  });
+
+  it('opens straight after a login made in the app', async () => {
+    const response = await open('/dashboard', { ...fromApp, cookie: 'crm_app_login=user-1' });
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('changes nothing in the browser', async () => {
+    expect((await open('/dashboard')).headers.get('location')).toBeNull();
+    expect((await open('/login')).headers.get('location')).toBe('https://app.test/dashboard');
+  });
+
+  it('keeps the app mark when nobody is signed in', async () => {
+    mockUser = null;
+    const response = await open('/dashboard', fromApp);
+    expect(response.headers.get('location')).toBe('https://app.test/login?app=1');
+  });
+});

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runAutomationsForTrigger } from "@/lib/automations/engine";
 import { sendMetaEventForStage } from "@/lib/integrations/meta-events";
+import { skipQualifiedLead } from "@/lib/integrations/qualified-lead";
 
 /** A form lead waits this long at the entry stage before moving on. */
 export const FORM_STAGE_MOVE_DELAY_MS = 5 * 60 * 1000;
@@ -61,6 +62,7 @@ export async function runDueFormStageMoves(db: SupabaseClient, limit = 50): Prom
         await finish("skipped", "lead já não estava na etapa de entrada");
         continue;
       }
+      if (!row.send_meta) await skipQualifiedLead(db, row.deal_id);
       await runAutomationsForTrigger({
         accountId: row.account_id,
         triggerType: "deal_stage_entered",

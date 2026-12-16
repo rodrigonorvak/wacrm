@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { AuthCard, AuthScene } from "@/components/auth/auth-scene";
+import { isAppLaunch, rememberAppLogin } from "@/lib/auth/app-login";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ function LoginPageInner() {
     setError(null);
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -54,6 +55,8 @@ function LoginPageInner() {
       setLoading(false);
       return;
     }
+
+    if (isAppLaunch(document.referrer, searchParams)) rememberAppLogin(data.user.id);
 
     // Full-page navigation (not router.push) so the browser issues a
     // fresh top-level request that carries the just-written Supabase
@@ -75,7 +78,9 @@ function LoginPageInner() {
 
     const next = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
-      : "/dashboard";
+      : isAppLaunch(document.referrer, searchParams)
+        ? "/dashboard?app=1"
+        : "/dashboard";
     const redirectTo = new URL("/auth/callback", window.location.origin);
     redirectTo.searchParams.set("next", next);
 

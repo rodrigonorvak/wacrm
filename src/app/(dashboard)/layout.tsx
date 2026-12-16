@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_METADATA } from "@/lib/app-metadata";
 import { DashboardShell } from "./dashboard-shell";
 
 // Server layout whose only job is to declare "do not index" metadata
@@ -7,6 +8,7 @@ import { DashboardShell } from "./dashboard-shell";
 // this is belt-and-suspenders — but SEO-critical if a URL ever leaks
 // via a link shared externally.
 export const metadata: Metadata = {
+  ...APP_METADATA,
   robots: {
     index: false,
     follow: false,

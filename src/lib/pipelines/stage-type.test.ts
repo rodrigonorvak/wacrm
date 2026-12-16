@@ -6,6 +6,7 @@ describe("getMetaEventForStageType", () => {
   it.each([
     ["other", null],
     ["lead", "Lead"],
+    ["qualified", "QualifiedLead"],
     ["schedule", "Schedule"],
     ["purchase", "Purchase"],
     ["disqualified", "LeadDisqualified"],

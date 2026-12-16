@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { APP_LOGIN_COOKIE, isAppLaunch } from '@/lib/auth/app-login'
 import { RESERVED_FORM_SLUGS } from '@/lib/forms/slug'
 
 // Public form pages (crm.malybo.com.br/<form> and /f/<form>) need no
@@ -179,6 +180,23 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Opened from the Android app's icon: it shares Chrome's session, so ask
+  // for the login once in the app itself.
+  const isPage = !request.nextUrl.pathname.startsWith('/api/')
+  const fromApp =
+    isPage && isAppLaunch(request.headers.get('referer'), request.nextUrl.searchParams)
+  const appNeedsLogin =
+    !!user && fromApp && request.cookies.get(APP_LOGIN_COOKIE)?.value !== user.id
+  if (appNeedsLogin) {
+    if (request.nextUrl.pathname === '/login') return supabaseResponse
+    if (request.nextUrl.pathname === '/dashboard' || request.nextUrl.pathname === '/pipelines') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.search = '?app=1'
+      return withRefreshedCookies(NextResponse.redirect(url))
+    }
+  }
+
   // Auth pages - redirect to dashboard if already logged in.
   // Exception: when an invite token is in the query string we
   // send the already-signed-in user to /join/<token> instead so
@@ -211,6 +229,7 @@ export async function middleware(request: NextRequest) {
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
+    if (fromApp) url.search = '?app=1'
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 

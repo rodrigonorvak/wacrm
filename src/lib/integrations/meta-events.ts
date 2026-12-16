@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
-
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { getMetaEventForStageType } from '@/lib/pipelines/stage-type';
 import type { MetaIntegrationSource } from '@/types';
+import { ctwaDestinationFromEnv, hashEmail, hashPhone, postMetaEvent } from './meta-capi';
+import { QUALIFIED_LEAD, sendQualifiedLead } from './qualified-lead';
 
 type MetaIntegrationRow = {
   id: string;
@@ -20,7 +20,7 @@ type ContactRow = {
   email: string | null;
 };
 
-export type MetaEventName = 'Lead' | 'LeadQualified' | 'Schedule' | 'Purchase' | 'LeadDisqualified';
+export type MetaEventName = 'Lead' | 'QualifiedLead' | 'Schedule' | 'Purchase' | 'LeadDisqualified';
 
 export interface MetaEventInput {
   accountId: string;
@@ -42,20 +42,6 @@ export interface MetaEventPayload {
   action_source: 'website' | 'system_generated';
   user_data: Record<string, unknown>;
   custom_data?: Record<string, unknown>;
-}
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-function hashEmail(email: string | null): string | undefined {
-  const normalized = email?.trim().toLowerCase();
-  return normalized ? sha256(normalized) : undefined;
-}
-
-function hashPhone(phone: string | null): string | undefined {
-  const normalized = phone?.replace(/\D/g, '');
-  return normalized ? sha256(normalized) : undefined;
 }
 
 /** Browser signals captured by the site form; they raise Meta's match quality. */
@@ -250,26 +236,14 @@ export async function sendMetaEvent(
     if (insertError) continue;
 
     try {
-      const accessToken = decrypt(integration.access_token_encrypted);
-      const response = await fetch(
-        `https://graph.facebook.com/${integration.api_version}/${integration.dataset_id}/events?access_token=${encodeURIComponent(accessToken)}`,
+      const responseBody = await postMetaEvent(
         {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ data: [payload] }),
-          signal: AbortSignal.timeout(10_000),
+          datasetId: integration.dataset_id,
+          accessToken: decrypt(integration.access_token_encrypted),
+          apiVersion: integration.api_version,
         },
+        payload,
       );
-      const responseBody = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!response.ok) {
-        const apiError = responseBody.error as { message?: unknown } | undefined;
-        const detail = typeof apiError?.message === 'string' ? apiError.message : null;
-        throw new Error(
-          detail
-            ? `Meta API returned ${response.status}: ${detail}`
-            : `Meta API returned ${response.status}`,
-        );
-      }
 
       await db
         .from('meta_conversion_events')
@@ -314,6 +288,11 @@ export async function sendMetaEventForStage(input: MetaStageEventInput): Promise
 
   const eventName = getMetaEventForStageType(stage?.stage_type);
   if (!eventName) return;
+  if (eventName === QUALIFIED_LEAD) {
+    // Once per lead, with the identifier the lead arrived with.
+    await sendQualifiedLead(db, input.dealId);
+    return;
+  }
   for (const integration of integrations ?? []) {
     await sendMetaEvent({ ...input, eventName }, integration.id);
   }
@@ -334,13 +313,20 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
     .maybeSingle();
   if (!event) throw new Error('Failed Meta event not found');
 
-  const { data: integration } = await db
-    .from('meta_integrations')
-    .select('id, access_token_encrypted, dataset_id, api_version, is_active')
-    .eq('id', event.integration_id)
-    .eq('account_id', accountId)
-    .maybeSingle();
-  if (!integration || !integration.is_active) throw new Error('Meta integration is not active');
+  const { data: integration } = event.integration_id
+    ? await db
+        .from('meta_integrations')
+        .select('id, access_token_encrypted, dataset_id, api_version, is_active')
+        .eq('id', event.integration_id)
+        .eq('account_id', accountId)
+        .maybeSingle()
+    : { data: null };
+  // No integration: WhatsApp ad event sent with the environment's dataset.
+  const userData = (event.payload as { user_data?: Record<string, unknown> } | null)?.user_data;
+  const fromEnv = event.integration_id
+    ? null
+    : ctwaDestinationFromEnv(userData?.whatsapp_business_account_id as string | undefined);
+  if (!fromEnv && !integration?.is_active) throw new Error('Meta integration is not active');
 
   const attempts = Number(event.attempts ?? 0) + 1;
   await db
@@ -349,27 +335,25 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
     .eq('id', event.id);
 
   try {
-    const accessToken = decrypt(integration.access_token_encrypted);
-    const response = await fetch(
-      `https://graph.facebook.com/${integration.api_version}/${integration.dataset_id}/events?access_token=${encodeURIComponent(accessToken)}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ data: [event.payload] }),
-        signal: AbortSignal.timeout(10_000),
+    const responseBody = await postMetaEvent(
+      fromEnv ?? {
+        datasetId: integration!.dataset_id,
+        accessToken: decrypt(integration!.access_token_encrypted),
+        apiVersion: integration!.api_version,
       },
+      event.payload,
     );
-    const responseBody = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) throw new Error(`Meta API returned ${response.status}`);
 
     await db
       .from('meta_conversion_events')
       .update({ status: 'sent', meta_response: responseBody, sent_at: new Date().toISOString() })
       .eq('id', event.id);
-    await db
-      .from('meta_integrations')
-      .update({ last_event_at: new Date().toISOString(), last_error: null })
-      .eq('id', integration.id);
+    if (integration) {
+      await db
+        .from('meta_integrations')
+        .update({ last_event_at: new Date().toISOString(), last_error: null })
+        .eq('id', integration.id);
+    }
     return { status: 'sent', response: responseBody };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Meta event request failed';
@@ -377,7 +361,7 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
       .from('meta_conversion_events')
       .update({ status: 'failed', error_message: message })
       .eq('id', event.id);
-    await db.from('meta_integrations').update({ last_error: message }).eq('id', integration.id);
+    if (integration) await db.from('meta_integrations').update({ last_error: message }).eq('id', integration.id);
     return { status: 'failed', error: message };
   }
 }

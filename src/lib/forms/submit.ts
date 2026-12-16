@@ -3,6 +3,8 @@ import { after } from "next/server";
 import { resolveAuditUserId } from "@/lib/api/v1/contacts";
 import { runAutomationsForTrigger } from "@/lib/automations/engine";
 import { META_SIGNAL_FIELDS, sendMetaEventForStage } from "@/lib/integrations/meta-events";
+import { recordLeadOrigin } from "@/lib/integrations/lead-origins";
+import { skipQualifiedLead } from "@/lib/integrations/qualified-lead";
 import { isValidE164, sanitizePhoneForMeta } from "@/lib/whatsapp/phone-utils";
 import { answerToText, onlyDigits, validateAnswer, type FormAnswers } from "./answers";
 import { reachedEnding } from "./flow";
@@ -188,6 +190,7 @@ export async function submitFormResponse(
         name: name ?? email ?? phone,
         email,
         company,
+        lead_source: "site_form",
       })
       .select("id, phone, name, email, company")
       .single();
@@ -203,6 +206,21 @@ export async function submitFormResponse(
   }
   if (!contact) return { ok: true, responseId, dealId: null, metaEventId: null };
   const contactId = contact.id;
+
+  // Ad click and cookie this answer arrived with; the MQL event uses them.
+  const recordOrigin = (dealId: string | null) =>
+    recordLeadOrigin(db, {
+      accountId: form.account_id,
+      contactId,
+      dealId,
+      source: "site_form",
+      fbclid: tracking.fbclid,
+      fbc: tracking.fbc,
+      fbp: tracking.fbp,
+      clientIp: tracking.ip,
+      userAgent: tracking.userAgent,
+      pageUrl: tracking.landing,
+    });
 
   const leadFieldsTask = async () => {
     // Answers mapped to lead fields ("colunas" of the lead).
@@ -255,6 +273,7 @@ export async function submitFormResponse(
     stageId = (firstStage?.id as string | undefined) ?? null;
   }
   if (!stageId) {
+    await recordOrigin(null);
     after(() => leadFieldsTask().catch((error) => console.error("[forms] lead fields failed:", error)));
     return { ok: true, responseId, dealId: null, metaEventId: null };
   }
@@ -275,6 +294,7 @@ export async function submitFormResponse(
     .select("id")
     .single();
   const dealId = (deal?.id as string | undefined) ?? null;
+  await recordOrigin(dealId);
   await db.from("form_responses").update({ contact_id: contactId, deal_id: dealId }).eq("id", responseId);
 
   const metaMode = form.settings?.metaMode ?? "stage_events";
@@ -307,6 +327,7 @@ export async function submitFormResponse(
       contactId,
       context: { deal_id: dealId, pipeline_id: pipelineId, stage_id: enteredStageId },
     }).catch((error) => console.error("[forms] automations failed:", error));
+    if (!sendsStageEvent) await skipQualifiedLead(db, dealId);
     if (sendsStageEvent) {
       await sendMetaEventForStage({
         accountId: form.account_id,

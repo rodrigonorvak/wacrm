@@ -21,6 +21,7 @@ import {
   FeatureAccessProvider,
   PlatformFeatureRouteGuard,
 } from "@/components/platform/feature-access-provider";
+import { appLoginIs, isAppLaunch } from "@/lib/auth/app-login";
 import { cn } from "@/lib/utils";
 import { LockKeyhole } from "lucide-react";
 
@@ -58,6 +59,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       router.push("/login");
     }
   }, [user, loading, router]);
+
+  // Opened from the app's icon without a login made in the app (the server
+  // already handles it when the browser tells it where the visit came from).
+  useEffect(() => {
+    if (!user || !document.referrer.startsWith("android-app://")) return;
+    if (!isAppLaunch(document.referrer, new URLSearchParams()) || appLoginIs(user.id)) return;
+    window.location.replace("/login?app=1");
+  }, [user]);
 
   // Apps installed before version 1.3 still launch on the funnel: the first
   // screen of the session goes to the home instead.
