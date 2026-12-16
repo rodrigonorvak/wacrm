@@ -56,6 +56,8 @@ export interface MetaAdsClient {
   base: string
   token: string
   proof: string | null
+  /** app_id|secret: reads what the login released (debug_token). */
+  appToken?: string | null
 }
 
 export function metaAdsClient(app: MetaAppRow, token: string): MetaAdsClient {
@@ -64,6 +66,7 @@ export function metaAdsClient(app: MetaAppRow, token: string): MetaAdsClient {
     base: appApiBase(app),
     token,
     proof: secret ? crypto.createHmac('sha256', secret).update(token).digest('hex') : null,
+    appToken: secret ? `${app.app_id}|${secret}` : null,
   }
 }
 
@@ -127,12 +130,81 @@ async function graphList<T>(
   throw new MetaAdsError('Há dados demais nesse período. Escolha um período menor.')
 }
 
+type AdAccountRow = { id: string; name?: string; currency?: string }
+
+/** Permissions of the login and the ad accounts marked in Meta's window. */
+async function readGrant(client: MetaAdsClient): Promise<{ scopes: string[]; accountIds: string[] } | null> {
+  if (!client.appToken) return null
+  try {
+    const query = new URLSearchParams({ input_token: client.token })
+    const res = await fetch(`${client.base}/debug_token?${query}`, {
+      headers: { Authorization: `Bearer ${client.appToken}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
+    })
+    const body = (await res.json()) as {
+      data?: { scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] }
+    }
+    if (!res.ok || !body.data?.scopes) return null
+    const accountIds = (body.data.granular_scopes ?? [])
+      .filter((item) => item.scope === 'ads_read' || item.scope === 'ads_management')
+      .flatMap((item) => item.target_ids ?? [])
+      .map((id) => (id.startsWith('act_') ? id : `act_${id}`))
+    return { scopes: body.data.scopes, accountIds: [...new Set(accountIds)] }
+  } catch {
+    return null
+  }
+}
+
+async function readAdAccount(client: MetaAdsClient, id: string): Promise<AdAccountRow> {
+  const query = new URLSearchParams({ fields: 'id,name,currency' })
+  if (client.proof) query.set('appsecret_proof', client.proof)
+  const res = await fetch(`${client.base}/${id}?${query}`, {
+    headers: { Authorization: `Bearer ${client.token}` },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  })
+  const body = (await res.json().catch(() => ({}))) as AdAccountRow & {
+    error?: { message?: string; code?: number }
+  }
+  if (!res.ok || body.error || !body.id) {
+    throw new MetaAdsError(body.error?.message ?? `Meta API error: ${res.status}`, body.error?.code === 190)
+  }
+  return body
+}
+
 export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]> {
-  const rows = await graphList<{ id: string; name?: string; currency?: string }>(
-    client,
-    'me/adaccounts',
-    { fields: 'id,name,currency' },
-  )
+  let rows: AdAccountRow[] = []
+  let failure: unknown = null
+  try {
+    rows = await graphList<AdAccountRow>(client, 'me/adaccounts', { fields: 'id,name,currency' })
+  } catch (error) {
+    if (error instanceof MetaAdsError && error.expired) throw error
+    failure = error
+  }
+  if (rows.length === 0) {
+    // The business login may refuse the list and still allow each account.
+    const grant = await readGrant(client)
+    if (grant && !grant.scopes.some((scope) => scope === 'ads_read' || scope === 'ads_management')) {
+      throw new MetaAdsError(
+        `o login não liberou a permissão ads_read. Ele liberou: ${grant.scopes.join(', ') || 'nenhuma'}. Inclua ads_read na configuração de login do app e conecte de novo.`,
+      )
+    }
+    if (grant?.accountIds.length) {
+      const results = await Promise.allSettled(grant.accountIds.map((id) => readAdAccount(client, id)))
+      rows = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+      const refused = results.find((result) => result.status === 'rejected')
+      if (rows.length === 0 && refused) failure = refused.reason
+    }
+    if (rows.length === 0 && failure) {
+      const message = failure instanceof Error ? failure.message : 'Falha na Meta.'
+      throw new MetaAdsError(
+        grant
+          ? `${message} (permissões do login: ${grant.scopes.join(', ')}; contas de anúncios marcadas: ${grant.accountIds.length})`
+          : message,
+      )
+    }
+  }
   return rows.map((row) => ({ id: row.id, name: row.name || row.id, currency: row.currency || 'BRL' }))
 }
 

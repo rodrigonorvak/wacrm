@@ -76,4 +76,33 @@ describe('meta ads', () => {
     expect(report.totals.spend).toBe(15)
     expect(report.campaigns.map((campaign) => [campaign.id, campaign.status])).toEqual([['2', 'ACTIVE'], ['1', 'PAUSED']])
   })
+
+  const withApp = { ...client, appToken: 'app|secret' }
+  const answer = (handler: (url: string) => { status?: number; body: unknown }) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const { status = 200, body } = handler(url)
+        return new Response(JSON.stringify(body), { status })
+      }),
+    )
+  const refused = { status: 403, body: { error: { message: '(#200) Missing Permissions', code: 200 } } }
+
+  it('reads the accounts marked in the login when Meta refuses the list', async () => {
+    answer((url) => {
+      if (url.includes('/me/adaccounts')) return refused
+      if (url.includes('/debug_token')) {
+        return { body: { data: { scopes: ['ads_read'], granular_scopes: [{ scope: 'ads_read', target_ids: ['123'] }] } } }
+      }
+      return { body: { id: 'act_123', name: 'Conta', currency: 'BRL' } }
+    })
+    expect(await listAdAccounts(withApp)).toEqual([{ id: 'act_123', name: 'Conta', currency: 'BRL' }])
+  })
+
+  it('says which permission is missing', async () => {
+    answer((url) =>
+      url.includes('/debug_token') ? { body: { data: { scopes: ['business_management'] } } } : refused,
+    )
+    await expect(listAdAccounts(withApp)).rejects.toThrow(/ads_read.*business_management/)
+  })
 })
