@@ -8,6 +8,8 @@ export interface AdAccount {
   id: string
   name: string
   currency: string
+  /** Meta's account_status: 1 is active. */
+  status?: number
 }
 
 export interface AdMetrics {
@@ -130,7 +132,16 @@ async function graphList<T>(
   throw new MetaAdsError('Há dados demais nesse período. Escolha um período menor.')
 }
 
-type AdAccountRow = { id: string; name?: string; currency?: string }
+type AdAccountRow = { id: string; name?: string; currency?: string; account_status?: number }
+
+const ACCOUNT_FIELDS = 'id,name,currency,account_status'
+
+const toAdAccount = (row: AdAccountRow): AdAccount => ({
+  id: row.id,
+  name: row.name || row.id,
+  currency: row.currency || 'BRL',
+  ...(row.account_status === undefined ? {} : { status: row.account_status }),
+})
 
 /** Permissions of the login and the ad accounts marked in Meta's window. */
 async function readGrant(client: MetaAdsClient): Promise<{ scopes: string[]; accountIds: string[] } | null> {
@@ -156,28 +167,44 @@ async function readGrant(client: MetaAdsClient): Promise<{ scopes: string[]; acc
   }
 }
 
-async function readAdAccount(client: MetaAdsClient, id: string): Promise<AdAccountRow> {
-  const query = new URLSearchParams({ fields: 'id,name,currency' })
+async function graphGet<T>(client: MetaAdsClient, path: string, params: Record<string, string>): Promise<T> {
+  const query = new URLSearchParams(params)
   if (client.proof) query.set('appsecret_proof', client.proof)
-  const res = await fetch(`${client.base}/${id}?${query}`, {
+  const res = await fetch(`${client.base}/${path}?${query}`, {
     headers: { Authorization: `Bearer ${client.token}` },
     cache: 'no-store',
     signal: AbortSignal.timeout(15_000),
   })
-  const body = (await res.json().catch(() => ({}))) as AdAccountRow & {
-    error?: { message?: string; code?: number }
-  }
-  if (!res.ok || body.error || !body.id) {
+  const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
+  if (!res.ok || body.error) {
     throw new MetaAdsError(body.error?.message ?? `Meta API error: ${res.status}`, body.error?.code === 190)
   }
   return body
 }
 
+export async function readAdAccount(client: MetaAdsClient, id: string): Promise<AdAccount> {
+  const row = await graphGet<AdAccountRow>(client, id, { fields: ACCOUNT_FIELDS })
+  if (!row.id) throw new MetaAdsError('A Meta não devolveu a conta de anúncios.')
+  return toAdAccount(row)
+}
+
+/** The business portfolio behind a business login. The name may be hidden. */
+export async function readBusiness(client: MetaAdsClient): Promise<{ id: string; name: string | null }> {
+  const me = await graphGet<{ id: string; client_business_id?: string }>(client, 'me', {
+    fields: 'id,client_business_id',
+  })
+  if (!me.client_business_id) return { id: me.id, name: null }
+  const business = await graphGet<{ name?: string }>(client, me.client_business_id, { fields: 'name' }).catch(
+    () => null,
+  )
+  return { id: me.client_business_id, name: business?.name ?? null }
+}
+
 export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]> {
-  let rows: AdAccountRow[] = []
+  let rows: AdAccount[] = []
   let failure: unknown = null
   try {
-    rows = await graphList<AdAccountRow>(client, 'me/adaccounts', { fields: 'id,name,currency' })
+    rows = (await graphList<AdAccountRow>(client, 'me/adaccounts', { fields: ACCOUNT_FIELDS })).map(toAdAccount)
   } catch (error) {
     if (error instanceof MetaAdsError && error.expired) throw error
     failure = error
@@ -205,7 +232,7 @@ export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]
       )
     }
   }
-  return rows.map((row) => ({ id: row.id, name: row.name || row.id, currency: row.currency || 'BRL' }))
+  return rows
 }
 
 type Action = { action_type: string; value: string }
@@ -213,6 +240,10 @@ type Action = { action_type: string; value: string }
 export interface InsightRow {
   campaign_id?: string
   campaign_name?: string
+  adset_id?: string
+  adset_name?: string
+  ad_id?: string
+  ad_name?: string
   date_start?: string
   spend?: string
   reach?: string
@@ -295,6 +326,145 @@ export async function loadAdsReport(
         ...toMetrics(row),
       }))
       .sort((a, b) => b.spend - a.spend),
+  }
+}
+
+export type AdLevel = 'account' | 'campaign' | 'adset' | 'ad'
+
+export interface AdBudget {
+  value: number
+  kind: 'daily' | 'lifetime'
+}
+
+export interface AdRow extends AdMetrics {
+  id: string
+  name: string
+  status: string
+  accountId: string
+  campaignId: string
+  adsetId: string
+  budget: AdBudget | null
+  /** Spend of what brought each result, so the cost is not inflated. */
+  leadSpend: number
+  conversationSpend: number
+}
+
+type Entity = {
+  id: string
+  name?: string
+  effective_status?: string
+  daily_budget?: string
+  lifetime_budget?: string
+  campaign_id?: string
+  adset_id?: string
+}
+
+const ENTITY_FIELDS = {
+  campaign: 'id,name,effective_status,daily_budget,lifetime_budget',
+  adset: 'id,name,effective_status,daily_budget,lifetime_budget,campaign_id',
+  ad: 'id,name,effective_status,campaign_id,adset_id',
+}
+
+const INSIGHT_FIELDS = {
+  campaign: 'campaign_id,campaign_name',
+  adset: 'adset_id,adset_name,campaign_id',
+  ad: 'ad_id,ad_name,adset_id,campaign_id',
+}
+
+// Meta sends budgets in cents, except in the currencies without cents.
+const NO_CENTS = new Set(['CLP', 'COP', 'CRC', 'HUF', 'IDR', 'ISK', 'JPY', 'KRW', 'PYG', 'TWD', 'VND'])
+
+export function toBudget(entity: Pick<Entity, 'daily_budget' | 'lifetime_budget'> | undefined, currency: string) {
+  const cents = NO_CENTS.has(currency) ? 1 : 100
+  const daily = Number(entity?.daily_budget) || 0
+  const lifetime = Number(entity?.lifetime_budget) || 0
+  if (daily > 0) return { value: daily / cents, kind: 'daily' as const }
+  if (lifetime > 0) return { value: lifetime / cents, kind: 'lifetime' as const }
+  return null
+}
+
+/** Status and budget of what ran, 50 at a time (Meta's limit for ids). */
+async function readEntities(client: MetaAdsClient, ids: string[], fields: string): Promise<Entity[]> {
+  const chunks: string[][] = []
+  for (let at = 0; at < ids.length; at += 50) chunks.push(ids.slice(at, at + 50))
+  const found = await Promise.all(
+    chunks.map((chunk) =>
+      graphGet<Record<string, Entity>>(client, '', { ids: chunk.join(','), fields }).catch((error: unknown) => {
+        if (error instanceof MetaAdsError && error.expired) throw error
+        // The numbers still matter when the status cannot be read.
+        return {} as Record<string, Entity>
+      }),
+    ),
+  )
+  return found.flatMap((group) => Object.values(group))
+}
+
+/** Rows of one ad account in one level. `all` includes what did not run. */
+export async function loadAdsLevel(
+  client: MetaAdsClient,
+  account: { id: string; currency: string },
+  level: Exclude<AdLevel, 'account'>,
+  range: { since: string; until: string },
+  all: boolean,
+): Promise<AdRow[]> {
+  const [insights, listed] = await Promise.all([
+    graphList<InsightRow>(client, `${account.id}/insights`, {
+      level,
+      fields: `${INSIGHT_FIELDS[level]},${METRICS}`,
+      time_range: JSON.stringify(range),
+    }),
+    all ? graphList<Entity>(client, `${account.id}/${level}s`, { fields: ENTITY_FIELDS[level] }) : [],
+  ])
+  const entities = new Map(listed.map((entity) => [entity.id, entity]))
+  const byId = new Map(insights.map((row) => [row[`${level}_id`] ?? '', row]))
+  const missing = [...byId.keys()].filter((id) => id && !entities.has(id))
+  for (const entity of await readEntities(client, missing, ENTITY_FIELDS[level])) entities.set(entity.id, entity)
+
+  return [...new Set([...byId.keys(), ...entities.keys()])].map((id) => {
+    const row = byId.get(id)
+    const entity = entities.get(id)
+    const metrics = toMetrics(row)
+    return {
+      id,
+      name: row?.[`${level}_name`] ?? entity?.name ?? id,
+      status: entity?.effective_status ?? '',
+      accountId: account.id,
+      campaignId: level === 'campaign' ? id : (row?.campaign_id ?? entity?.campaign_id ?? ''),
+      adsetId: level === 'adset' ? id : level === 'ad' ? (row?.adset_id ?? entity?.adset_id ?? '') : '',
+      budget: level === 'ad' ? null : toBudget(entity, account.currency),
+      leadSpend: metrics.leads > 0 ? metrics.spend : 0,
+      conversationSpend: metrics.conversations > 0 ? metrics.spend : 0,
+      ...metrics,
+    }
+  })
+}
+
+/** The account as one row. Its result costs come from the campaign rows. */
+export async function loadAdsAccountRow(
+  client: MetaAdsClient,
+  accountId: string,
+  range: { since: string; until: string },
+  campaigns: Promise<AdRow[]>,
+): Promise<AdRow> {
+  const [insights, rows] = await Promise.all([
+    graphList<InsightRow>(client, `${accountId}/insights`, {
+      level: 'account',
+      fields: METRICS,
+      time_range: JSON.stringify(range),
+    }),
+    campaigns,
+  ])
+  return {
+    id: accountId,
+    name: '',
+    status: '',
+    accountId,
+    campaignId: '',
+    adsetId: '',
+    budget: null,
+    leadSpend: rows.reduce((sum, row) => sum + row.leadSpend, 0),
+    conversationSpend: rows.reduce((sum, row) => sum + row.conversationSpend, 0),
+    ...toMetrics(insights[0]),
   }
 }
 

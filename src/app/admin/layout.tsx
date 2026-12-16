@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, BookOpenText, Building2, ClipboardList, LayoutDashboard, Users, Workflow } from "lucide-react";
+import { Bell, BookOpenText, Building2, ClipboardList, LayoutDashboard, Megaphone, Users, Workflow } from "lucide-react";
 
 const TABS = [
   { href: "/admin", label: "Resultados", icon: LayoutDashboard },
+  { href: "/admin/anuncios", label: "Anúncios", icon: Megaphone },
   { href: "/admin/users", label: "Usuários", icon: Users },
   { href: "/admin/scripts", label: "Scripts", icon: BookOpenText },
   { href: "/admin/notifications", label: "Avisos", icon: Bell },

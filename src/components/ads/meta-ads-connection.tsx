@@ -154,6 +154,10 @@ export function MetaAdsConnection({
         </div>
       </div>
 
+      <p className="text-sm text-muted-foreground">
+        A administração da plataforma também vê os números da conta de anúncios escolhida aqui.
+      </p>
+
       {connected && accountsError && <p className="text-sm text-red-600">{accountsError}</p>}
 
       {connected && accounts && accounts.length > 0 && (

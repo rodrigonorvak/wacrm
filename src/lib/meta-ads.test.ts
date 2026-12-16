@@ -2,7 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/flows/admin-client', () => ({ supabaseAdmin: vi.fn() }))
 
-import { fillDays, listAdAccounts, loadAdsReport, parseRange, toMetrics } from './meta-ads'
+import {
+  fillDays,
+  listAdAccounts,
+  loadAdsAccountRow,
+  loadAdsLevel,
+  loadAdsReport,
+  parseRange,
+  toBudget,
+  toMetrics,
+} from './meta-ads'
 
 const client = { base: 'https://graph.test/v25.0', token: 'tok', proof: 'proof' }
 
@@ -104,5 +113,34 @@ describe('meta ads', () => {
       url.includes('/debug_token') ? { body: { data: { scopes: ['business_management'] } } } : refused,
     )
     await expect(listAdAccounts(withApp)).rejects.toThrow(/ads_read.*business_management/)
+  })
+
+  it('lists what did not run and keeps the parents of each ad', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        json: async () =>
+          url.includes('/insights')
+            ? { data: [{ ad_id: 'a1', ad_name: 'A', adset_id: 's1', campaign_id: 'c1', spend: '3' }] }
+            : url.includes('/ads')
+              ? { data: [{ id: 'a2', name: 'B', effective_status: 'PAUSED', adset_id: 's2', campaign_id: 'c1' }] }
+              : {},
+      })),
+    )
+    const range = { since: '2026-01-01', until: '2026-01-02' }
+    const rows = await loadAdsLevel(client, { id: 'act_1', currency: 'BRL' }, 'ad', range, true)
+    expect(rows.map((row) => [row.id, row.adsetId, row.campaignId, row.spend])).toEqual([
+      ['a1', 's1', 'c1', 3],
+      ['a2', 's2', 'c1', 0],
+    ])
+    const account = await loadAdsAccountRow(client, 'act_1', range, Promise.resolve([{ ...rows[0], leadSpend: 3 }]))
+    expect(account).toMatchObject({ id: 'act_1', spend: 3, leadSpend: 3 })
+  })
+
+  it('reads budgets in the cents of each currency', () => {
+    expect(toBudget({ daily_budget: '5000' }, 'BRL')).toEqual({ value: 50, kind: 'daily' })
+    expect(toBudget({ daily_budget: '0', lifetime_budget: '5000' }, 'JPY')).toEqual({ value: 5000, kind: 'lifetime' })
+    expect(toBudget({}, 'BRL')).toBeNull()
   })
 })
