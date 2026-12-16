@@ -54,7 +54,7 @@ export class MetaTemplateApiError extends Error {
 }
 
 async function throwTemplateMetaError(response: Response): Promise<never> {
-  const fallback = `Meta API error: ${response.status}`
+  const fallback = `Erro da Meta: ${response.status}`
   let data: MetaErrorResponse
   try {
     data = (await response.json()) as MetaErrorResponse
@@ -101,7 +101,7 @@ export async function verifyPhoneNumber(
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   return response.json()
 }
@@ -189,7 +189,7 @@ export async function registerPhoneNumber(
   } catch {
     /* keep empty */
   }
-  const message = data.error?.message ?? `Meta API error: ${response.status}`
+  const message = data.error?.message ?? `Erro da Meta: ${response.status}`
   if (/already.*registered/i.test(message)) {
     return { success: true, alreadyRegistered: true }
   }
@@ -215,7 +215,7 @@ export async function subscribeWabaToApp(
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
 }
 
@@ -246,7 +246,7 @@ export async function getSubscribedApps(
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = (await response.json()) as { data?: SubscribedApp[] }
   return data.data ?? []
@@ -294,7 +294,7 @@ export async function sendTextMessage(
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -360,7 +360,7 @@ export async function sendMediaMessage(
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -478,7 +478,7 @@ export async function sendTemplateMessage(
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -532,11 +532,11 @@ export async function uploadResumableMedia(
     { method: 'POST' },
   )
   if (!startRes.ok) {
-    await throwMetaError(startRes, `Resumable upload start failed: ${startRes.status}`)
+    await throwMetaError(startRes, `Falha ao iniciar o envio do arquivo para a Meta: ${startRes.status}`)
   }
   const startData = (await startRes.json()) as { id?: string }
   if (!startData.id) {
-    throw new Error('Resumable upload did not return a session id.')
+    throw new Error('A Meta não iniciou o envio do arquivo.')
   }
 
   // Step 2 — upload the bytes. Note the `OAuth` auth scheme (not Bearer)
@@ -552,11 +552,11 @@ export async function uploadResumableMedia(
     body: bytes as unknown as BodyInit,
   })
   if (!uploadRes.ok) {
-    await throwMetaError(uploadRes, `Resumable upload failed: ${uploadRes.status}`)
+    await throwMetaError(uploadRes, `Falha ao enviar o arquivo para a Meta: ${uploadRes.status}`)
   }
   const uploadData = (await uploadRes.json()) as { h?: string }
   if (!uploadData.h) {
-    throw new Error('Resumable upload did not return a file handle.')
+    throw new Error('A Meta não confirmou o envio do arquivo.')
   }
   return { handle: uploadData.h }
 }
@@ -610,7 +610,7 @@ export async function submitMessageTemplate(
   }
   const data = await response.json()
   if (!data?.id) {
-    throw new Error('Meta accepted the template but returned no id.')
+    throw new Error('A Meta aceitou o modelo, mas não devolveu o identificador.')
   }
   return {
     id: String(data.id),
@@ -696,7 +696,7 @@ export async function deleteMessageTemplate(
   // side, and we still want the local row removed.
   if (response.status === 404) return
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
 }
 
@@ -738,7 +738,7 @@ export async function sendReactionMessage(
     }),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -868,7 +868,7 @@ export async function sendInteractiveButtons(
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -1000,7 +1000,7 @@ export async function sendInteractiveList(
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
   }
   const data = await response.json()
   return { messageId: data.messages[0].id }
@@ -1058,10 +1058,10 @@ export async function getMediaUrl(
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   if (!response.ok) {
-    await throwMetaError(response, `Media fetch failed: ${response.status}`)
+    await throwMetaError(response, `Falha ao buscar o arquivo: ${response.status}`)
   }
   const data = await response.json()
-  if (!data.url) throw new Error('Media URL not found in Meta response')
+  if (!data.url) throw new Error('A Meta não devolveu o endereço do arquivo')
   // Meta documents file_size as a number but has been observed sending
   // it as a numeric string; Number() handles both and NaN-guards junk.
   const size = Number(data.file_size)
@@ -1089,7 +1089,7 @@ export async function downloadMedia(
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   if (!response.ok) {
-    throw new Error(`Media download failed: ${response.status}`)
+    throw new Error(`Falha ao baixar o arquivo: ${response.status}`)
   }
   const contentType =
     response.headers.get('content-type') || 'application/octet-stream'

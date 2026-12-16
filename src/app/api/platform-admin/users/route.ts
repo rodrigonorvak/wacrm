@@ -29,12 +29,12 @@ export async function GET(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (!canUseArea(platformAdmin, 'users', 'notifications')) {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const pageValue = Number(new URL(request.url).searchParams.get('page') ?? '1')
     if (!Number.isInteger(pageValue) || pageValue < 1 || pageValue > 100000) {
-      return NextResponse.json({ error: 'page must be a positive integer' }, { status: 400 })
+      return NextResponse.json({ error: 'A página informada é inválida' }, { status: 400 })
     }
 
     const admin = supabaseAdmin()
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     })
     if (usersError) {
       console.error('[platform-admin/users] user list failed:', usersError.message)
-      return NextResponse.json({ error: 'Failed to load users' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar os usuários' }, { status: 500 })
     }
 
     const authUsers = authResult.users as AuthUserSummary[]
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
       .in('user_id', userIds)
     if (profilesError) {
       console.error('[platform-admin/users] profile lookup failed:', profilesError.message)
-      return NextResponse.json({ error: 'Failed to load user account summaries' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar o resumo das contas dos usuários' }, { status: 500 })
     }
 
     const profileByUserId = new Map(
@@ -79,7 +79,7 @@ export async function GET(request: Request) {
         .in('id', accountIds)
       if (accountsError) {
         console.error('[platform-admin/users] account lookup failed:', accountsError.message)
-        return NextResponse.json({ error: 'Failed to load user account summaries' }, { status: 500 })
+        return NextResponse.json({ error: 'Não foi possível carregar o resumo das contas dos usuários' }, { status: 500 })
       }
       for (const account of accounts ?? []) accountNameById.set(account.id, account.name)
     }

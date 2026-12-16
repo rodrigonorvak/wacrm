@@ -264,7 +264,7 @@ export function Sidebar({
           "lg:static lg:z-0 lg:translate-none lg:transition-none",
           collapsed ? "lg:w-20" : "lg:w-60",
         )}
-        aria-label="Primary"
+        aria-label="Principal"
       >
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}

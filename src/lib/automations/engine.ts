@@ -388,9 +388,9 @@ async function runStep(
   switch (step.step_type) {
     case 'send_message': {
       const cfg = step.step_config as SendMessageStepConfig
-      if (!args.contactId) throw new Error('send_message needs a contact')
+      if (!args.contactId) throw new Error('falta o contato para enviar a mensagem')
       const text = interpolate(cfg.text, args)
-      if (!text.trim()) throw new Error('send_message has empty text')
+      if (!text.trim()) throw new Error('a mensagem está sem texto')
       const conversationId = await resolveConversationId(args)
       const { whatsapp_message_id } = await engineSendText({
         accountId: args.automation.account_id,
@@ -399,13 +399,13 @@ async function runStep(
         contactId: args.contactId,
         text,
       })
-      return `sent via Meta (${whatsapp_message_id})`
+      return `enviada pela Meta (${whatsapp_message_id})`
     }
 
     case 'send_buttons':
     case 'send_list': {
       const payload = step.step_config as SendButtonsStepConfig | SendListStepConfig
-      if (!args.contactId) throw new Error(`${step.step_type} needs a contact`)
+      if (!args.contactId) throw new Error(`${step.step_type} precisa de um contato`)
       // Validate against Meta's limits before the network call so a bad
       // payload surfaces as a clear failed-step detail rather than a raw
       // Meta 400 mid-conversation.
@@ -419,13 +419,13 @@ async function runStep(
         contactId: args.contactId,
         payload,
       })
-      return `interactive sent via Meta (${whatsapp_message_id})`
+      return `mensagem interativa enviada pela Meta (${whatsapp_message_id})`
     }
 
     case 'send_template': {
       const cfg = step.step_config as SendTemplateStepConfig
-      if (!args.contactId) throw new Error('send_template needs a contact')
-      if (!cfg.template_name) throw new Error('send_template needs template_name')
+      if (!args.contactId) throw new Error('falta o contato para enviar o modelo')
+      if (!cfg.template_name) throw new Error('falta escolher o modelo')
       const conversationId = await resolveConversationId(args)
       // Meta templates use positional {{1}}, {{2}}, … placeholders, so
       // we MUST emit params in strict numeric order. Lexicographic sort
@@ -454,13 +454,13 @@ async function runStep(
         language: cfg.language,
         params,
       })
-      return `template sent via Meta (${whatsapp_message_id})`
+      return `modelo enviado pela Meta (${whatsapp_message_id})`
     }
 
     case 'send_email': {
       const cfg = step.step_config as SendEmailStepConfig
-      if (!args.contactId) throw new Error('send_email needs a contact')
-      if (!cfg.email_template_id) throw new Error('send_email needs an email template')
+      if (!args.contactId) throw new Error('falta o contato para enviar o e-mail')
+      if (!cfg.email_template_id) throw new Error('falta escolher o modelo de e-mail')
 
       const { data: contact, error: contactError } = await db
         .from('contacts')
@@ -468,10 +468,10 @@ async function runStep(
         .eq('id', args.contactId)
         .eq('account_id', args.automation.account_id)
         .maybeSingle()
-      if (contactError) throw new Error(`contact lookup failed: ${contactError.message}`)
-      if (!contact) throw new Error('send_email contact not found')
+      if (contactError) throw new Error(`falha ao buscar o contato: ${contactError.message}`)
+      if (!contact) throw new Error('contato não encontrado para enviar o e-mail')
       if (typeof contact.email !== 'string' || !contact.email.trim()) {
-        throw new Error('send_email contact has no email address')
+        throw new Error('o contato não tem e-mail')
       }
 
       const { data: template, error: templateError } = await db
@@ -480,8 +480,8 @@ async function runStep(
         .eq('id', cfg.email_template_id)
         .eq('account_id', args.automation.account_id)
         .maybeSingle()
-      if (templateError) throw new Error(`email template lookup failed: ${templateError.message}`)
-      if (!template) throw new Error('email template not found in this account')
+      if (templateError) throw new Error(`falha ao buscar o modelo de e-mail: ${templateError.message}`)
+      if (!template) throw new Error('modelo de e-mail não encontrado nesta conta')
 
       if (await isEmailAddressUnsubscribed(db, args.automation.account_id, contact.email)) {
         return 'email skipped: recipient unsubscribed'
@@ -493,13 +493,13 @@ async function runStep(
         .eq('id', template.sender_connection_id)
         .eq('account_id', args.automation.account_id)
         .maybeSingle()
-      if (senderError) throw new Error(`email sender lookup failed: ${senderError.message}`)
+      if (senderError) throw new Error(`falha ao buscar o remetente de e-mail: ${senderError.message}`)
       if (!sender || sender.account_id !== args.automation.account_id) {
-        throw new Error('email sender is unavailable in this account')
+        throw new Error('o remetente de e-mail não está disponível nesta conta')
       }
 
       const content = parseEmailCampaignContent(template.content_json)
-      if (content.blocks.length === 0) throw new Error('email template has no content')
+      if (content.blocks.length === 0) throw new Error('o modelo de e-mail está sem conteúdo')
       const interpolatedBlocks = content.blocks.map((block) => ({
         ...block,
         text: interpolateEmail(block.text, contact),
@@ -508,7 +508,7 @@ async function runStep(
       const subject = interpolateEmail(template.subject, contact)
       const preheader = interpolateEmail(template.preheader ?? '', contact)
       const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-      if (!baseUrl) throw new Error('NEXT_PUBLIC_SITE_URL is required for automated email unsubscribe links')
+      if (!baseUrl) throw new Error('Falta configurar NEXT_PUBLIC_SITE_URL para o link de descadastro dos e-mails')
 
       const unsubscribe = createEmailUnsubscribeLink(
         new Request(new URL('/', baseUrl)),
@@ -546,13 +546,13 @@ async function runStep(
 
     case 'add_tag': {
       const cfg = step.step_config as TagStepConfig
-      if (!args.contactId || !cfg.tag_id) throw new Error('add_tag needs contact + tag_id')
+      if (!args.contactId || !cfg.tag_id) throw new Error('falta o contato ou a etiqueta para adicionar')
       const added = await addContactTagIfAbsent(db, {
         accountId: args.automation.account_id,
         contactId: args.contactId,
         tagId: cfg.tag_id,
       })
-      if (!added) return `tag ${cfg.tag_id} already present`
+      if (!added) return `a etiqueta ${cfg.tag_id} já estava no contato`
 
       const depth = getTagChainDepth(args.context)
       if (depth >= MAX_TAG_CHAIN_DEPTH) {
@@ -578,14 +578,14 @@ async function runStep(
           },
         },
       })
-      return `tag ${cfg.tag_id} added and tag_added dispatched`
+      return `etiqueta ${cfg.tag_id} adicionada e gatilho acionado`
     }
 
     case 'remove_tag': {
       // See add_tag: tenant scoping relies on the runAutomationsForTrigger
       // ownership guard, since contact_tags carries no account_id.
       const cfg = step.step_config as TagStepConfig
-      if (!args.contactId || !cfg.tag_id) throw new Error('remove_tag needs contact + tag_id')
+      if (!args.contactId || !cfg.tag_id) throw new Error('falta o contato ou a etiqueta para remover')
       await db
         .from('contact_tags')
         .delete()
@@ -596,7 +596,7 @@ async function runStep(
 
     case 'assign_conversation': {
       const cfg = step.step_config as AssignConversationStepConfig
-      if (!args.contactId) throw new Error('assign_conversation needs a contact')
+      if (!args.contactId) throw new Error('falta o contato para atribuir a conversa')
       let agentId = cfg.agent_id
       if (cfg.mode === 'round_robin') {
         // Pick any member of the account. The existing implementation
@@ -609,18 +609,18 @@ async function runStep(
           .limit(1)
         agentId = profiles?.[0]?.user_id
       }
-      if (!agentId) return 'no agent resolved'
+      if (!agentId) return 'nenhum atendente encontrado'
       await db
         .from('conversations')
         .update({ assigned_agent_id: agentId })
         .eq('account_id', args.automation.account_id)
         .eq('contact_id', args.contactId)
-      return `assigned to ${agentId}`
+      return `atribuída a ${agentId}`
     }
 
     case 'update_contact_field': {
       const cfg = step.step_config as UpdateContactFieldStepConfig
-      if (!args.contactId) throw new Error('update_contact_field needs a contact')
+      if (!args.contactId) throw new Error('falta o contato para atualizar o campo')
       // Resolve workflow variables ({{ vars.* }}, {{ message.text }}) so custom
       // values can be populated dynamically from the triggering context.
       const value = interpolate(cfg.value, args)
@@ -630,7 +630,7 @@ async function runStep(
       if (cfg.field.startsWith('custom:')) {
         const customFieldId = cfg.field.slice('custom:'.length)
         if (!customFieldId) {
-          return `field ${cfg.field} not writable from automations`
+          return `o campo ${cfg.field} não pode ser alterado por automações`
         }
         // Defense in depth: the service-role client bypasses RLS, so confirm
         // the field definition belongs to this account before writing.
@@ -641,7 +641,7 @@ async function runStep(
           .eq('account_id', args.automation.account_id)
           .maybeSingle()
         if (!field) {
-          return `field ${cfg.field} not writable from automations`
+          return `o campo ${cfg.field} não pode ser alterado por automações`
         }
         // Upsert on the table's UNIQUE(contact_id, custom_field_id) so repeated
         // runs overwrite rather than duplicate. Tenancy is enforced above and,
@@ -652,12 +652,12 @@ async function runStep(
             { contact_id: args.contactId, custom_field_id: customFieldId, value },
             { onConflict: 'contact_id,custom_field_id' },
           )
-        return `custom field updated`
+        return `campo personalizado atualizado`
       }
 
       const allowed = new Set(['name', 'email', 'company'])
       if (!allowed.has(cfg.field)) {
-        return `field ${cfg.field} not writable from automations`
+        return `o campo ${cfg.field} não pode ser alterado por automações`
       }
       // Defense in depth: scope the service-role write to the account so
       // a future caller that skips the entry-point ownership guard still
@@ -667,13 +667,13 @@ async function runStep(
         .update({ [cfg.field]: value, updated_at: new Date().toISOString() })
         .eq('id', args.contactId)
         .eq('account_id', args.automation.account_id)
-      return `${cfg.field} updated`
+      return `${cfg.field} atualizado`
     }
 
     case 'send_to_pipeline': {
       const cfg = step.step_config as SendToPipelineStepConfig
       if (!args.contactId || !cfg.pipeline_id || !cfg.stage_id) {
-        throw new Error('send_to_pipeline needs contact, pipeline and stage')
+        throw new Error('falta o contato, o funil ou a etapa para enviar ao funil')
       }
       const { data, error } = await db.rpc('automation_send_to_pipeline', {
         p_automation_id: args.automation.id,
@@ -683,25 +683,25 @@ async function runStep(
         p_stage_id: cfg.stage_id,
         p_conversation_id: args.context.conversation_id ?? null,
       })
-      if (error) throw new Error(`send_to_pipeline failed: ${error.message}`)
+      if (error) throw new Error(`falha ao enviar para o funil: ${error.message}`)
       if (typeof data !== 'string' && data !== null) {
-        throw new Error('send_to_pipeline returned an invalid result')
+        throw new Error('o envio para o funil devolveu um resultado inválido')
       }
       args.context.vars = {
         ...(args.context.vars ?? {}),
         __created_pipeline_deal_id: data,
       }
-      return data ? 'deal created' : 'existing deal preserved'
+      return data ? 'negócio criado' : 'negócio existente mantido'
     }
 
     case 'move_deal_on_reply': {
       const cfg = step.step_config as MoveDealOnReplyStepConfig
       const dealId = args.context.vars?.__created_pipeline_deal_id
       if (!args.contactId || typeof dealId !== 'string' || !dealId) {
-        return 'no new lead created by this automation; reply move not armed'
+        return 'a automação não criou um novo lead; movimentação por resposta não ativada'
       }
       if (!cfg.pipeline_id || !cfg.stage_id) {
-        throw new Error('move_deal_on_reply needs pipeline and destination stage')
+        throw new Error('falta o funil ou a etapa de destino da movimentação por resposta')
       }
       const { data, error } = await db.rpc('automation_register_deal_reply_move', {
         p_automation_id: args.automation.id,
@@ -711,16 +711,16 @@ async function runStep(
         p_destination_stage_id: cfg.stage_id,
         p_conversation_id: args.context.conversation_id ?? null,
       })
-      if (error) throw new Error(`move_deal_on_reply failed: ${error.message}`)
+      if (error) throw new Error(`falha ao preparar a movimentação por resposta: ${error.message}`)
       if (data !== true && data !== false) {
-        throw new Error('move_deal_on_reply returned an invalid result')
+        throw new Error('a movimentação por resposta devolveu um resultado inválido')
       }
-      return data ? 'waiting for a manual CRM reply' : 'lead reply move already registered'
+      return data ? 'aguardando uma resposta manual pelo CRM' : 'movimentação por resposta do lead já registrada'
     }
 
     case 'create_deal': {
       const cfg = step.step_config as CreateDealStepConfig
-      if (!cfg.pipeline_id || !cfg.stage_id) throw new Error('create_deal needs pipeline + stage')
+      if (!cfg.pipeline_id || !cfg.stage_id) throw new Error('falta o funil ou a etapa para criar o negócio')
       // Match the account's configured default currency rather than
       // the static `deals.currency` DB default — keeps automation-
       // created deals consistent with the one-currency-per-account
@@ -743,18 +743,18 @@ async function runStep(
         currency: acct?.default_currency ?? 'BRL',
         status: 'open',
       })
-      return 'deal created'
+      return 'negócio criado'
     }
 
     case 'send_webhook': {
       const cfg = step.step_config as SendWebhookStepConfig
-      if (!cfg.url) throw new Error('send_webhook needs url')
+      if (!cfg.url) throw new Error('falta a URL do webhook')
       // SSRF guard: the URL and headers are account-controlled and the
       // server makes the request, so refuse any destination that resolves
       // to a private / loopback / link-local / reserved address. Mirrors
       // the webhook_endpoints delivery path (see lib/webhooks/deliver.ts).
       if (!(await isDeliverableUrl(cfg.url))) {
-        throw new Error('send_webhook: destination not allowed')
+        throw new Error('webhook: destino não permitido')
       }
       const body = cfg.body_template ? interpolate(cfg.body_template, args) : JSON.stringify(args.context)
       const res = await fetch(cfg.url, {
@@ -767,22 +767,22 @@ async function runStep(
         redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
       })
-      if (!res.ok) throw new Error(`webhook returned ${res.status}`)
+      if (!res.ok) throw new Error(`o webhook respondeu ${res.status}`)
       return `webhook ${res.status}`
     }
 
     case 'close_conversation': {
-      if (!args.contactId) throw new Error('close_conversation needs a contact')
+      if (!args.contactId) throw new Error('falta o contato para fechar a conversa')
       await db
         .from('conversations')
         .update({ status: 'closed', updated_at: new Date().toISOString() })
         .eq('account_id', args.automation.account_id)
         .eq('contact_id', args.contactId)
-      return 'conversation closed'
+      return 'conversa fechada'
     }
 
     default:
-      return `unknown step: ${step.step_type}`
+      return `etapa desconhecida: ${step.step_type}`
   }
 }
 
@@ -800,14 +800,14 @@ async function runStep(
 async function resolveConversationId(args: ExecuteArgs): Promise<string> {
   const fromCtx = args.context.conversation_id
   if (fromCtx) return fromCtx
-  if (!args.contactId) throw new Error('cannot resolve conversation: no contact')
+  if (!args.contactId) throw new Error('não foi possível achar a conversa: sem contato')
   const { data, error } = await supabaseAdmin()
     .from('conversations')
     .select('id')
     .eq('account_id', args.automation.account_id)
     .eq('contact_id', args.contactId)
     .maybeSingle()
-  if (error) throw new Error(`conversation lookup failed: ${error.message}`)
+  if (error) throw new Error(`falha ao buscar a conversa: ${error.message}`)
   if (!data?.id && (args.triggerEvent === 'deal_stage_entered' || args.context.deal_id)) {
     // A new lead has no inbox thread yet; the automation is the first
     // outbound contact, so open the conversation here.
@@ -830,13 +830,13 @@ async function resolveConversationId(args: ExecuteArgs): Promise<string> {
       .eq('contact_id', args.contactId)
       .maybeSingle()
     if (raced?.id) return raced.id as string
-    throw new Error(`cannot open conversation: ${createErr?.message ?? 'unknown error'}`)
+    throw new Error(`não foi possível abrir a conversa: ${createErr?.message ?? 'erro desconhecido'}`)
   }
   if (!data?.id) {
     const prefix = args.triggerEvent === 'tag_added'
-      ? 'tag_added automation cannot send'
-      : 'cannot send'
-    throw new Error(`${prefix}: contact has no existing conversation`)
+      ? 'automação de etiqueta adicionada não pode enviar'
+      : 'não foi possível enviar'
+    throw new Error(`${prefix}: o contato não tem conversa aberta`)
   }
   return data.id as string
 }

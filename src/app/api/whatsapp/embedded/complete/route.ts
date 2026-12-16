@@ -1,12 +1,14 @@
+import { randomInt } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
-import { subscribeWabaToApp, verifyPhoneNumber } from '@/lib/whatsapp/meta-api'
+import { registerPhoneNumber, subscribeWabaToApp, verifyPhoneNumber } from '@/lib/whatsapp/meta-api'
 import {
   exchangeSignupCode,
   findSignupPhoneNumber,
   getActivePlatformApp,
+  isNumberActive,
   requestCoexistenceSync,
   routeNumberWebhook,
 } from '@/lib/whatsapp/platform-app'
@@ -84,6 +86,25 @@ export async function POST(request: Request) {
       console.warn('[embedded] phone verification failed:', err instanceof Error ? err.message : err)
     }
 
+    // A brand-new number cannot send or receive until it is registered.
+    // In coexistence the phone app already did it.
+    let pin: string | null = null
+    let registrationError: string | null = null
+    let registeredAt: string | null = null
+    if (!coexistence) {
+      try {
+        if (!(await isNumberActive(app, phoneNumberId, accessToken))) {
+          const newPin = String(randomInt(0, 1_000_000)).padStart(6, '0')
+          await registerPhoneNumber({ phoneNumberId, accessToken, pin: newPin })
+          pin = newPin
+        }
+        registeredAt = new Date().toISOString()
+      } catch (err) {
+        registrationError = err instanceof Error ? err.message : String(err)
+        console.warn('[embedded] registration failed:', registrationError)
+      }
+    }
+
     let subscribedAppsAt: string | null = null
     let webhookError: string | null = null
     try {
@@ -104,7 +125,8 @@ export async function POST(request: Request) {
       status: 'connected',
       connected_at: now,
       subscribed_apps_at: subscribedAppsAt,
-      last_registration_error: null,
+      last_registration_error: registrationError,
+      registered_at: registeredAt,
       connection_type: 'embedded',
       coexistence,
       platform_app_id: app.id,
@@ -142,6 +164,8 @@ export async function POST(request: Request) {
       coexistence,
       subscribed: subscribedAppsAt != null,
       webhook_error: webhookError,
+      registration_error: registrationError,
+      pin,
       sync,
     })
   } catch (err) {

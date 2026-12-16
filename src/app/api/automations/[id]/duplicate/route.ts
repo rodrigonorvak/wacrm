@@ -27,7 +27,7 @@ export async function POST(
     .eq('user_id', ctx.userId)
     .maybeSingle()
   if (origErr) return NextResponse.json({ error: origErr.message }, { status: 500 })
-  if (!original) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (!original) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const { data: copy, error: copyErr } = await admin
     .from('automations')
@@ -36,7 +36,7 @@ export async function POST(
       // NULL post-017, so the INSERT fails the constraint without it.
       account_id: original.account_id,
       user_id: ctx.userId,
-      name: `${original.name} (Copy)`,
+      name: `${original.name} (cópia)`,
       description: original.description,
       trigger_type: original.trigger_type,
       trigger_config: original.trigger_config,
@@ -45,7 +45,7 @@ export async function POST(
     .select()
     .single()
   if (copyErr || !copy) {
-    return NextResponse.json({ error: copyErr?.message ?? 'copy failed' }, { status: 500 })
+    return NextResponse.json({ error: copyErr?.message ?? 'falha ao copiar' }, { status: 500 })
   }
 
   const { data: steps } = await admin

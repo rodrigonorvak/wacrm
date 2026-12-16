@@ -55,6 +55,7 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { useIsPhone } from "@/hooks/use-is-phone";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -148,6 +149,7 @@ export function MessageComposer({
 }: MessageComposerProps) {
   const t = useTranslations("Inbox.composer");
 
+  const isPhone = useIsPhone();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
@@ -222,8 +224,8 @@ export function MessageComposer({
     if (!el) return;
     el.style.height = "auto";
     // Max 4 lines (~96px)
-    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
-  }, []);
+    el.style.height = `${Math.min(el.scrollHeight, isPhone ? 116 : 96)}px`;
+  }, [isPhone]);
 
   useEffect(() => {
     const next = presetText?.trim();
@@ -258,12 +260,13 @@ export function MessageComposer({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+      // On the phone Enter breaks the line, as in WhatsApp; the button sends.
+      if (e.key === "Enter" && !e.shiftKey && !isPhone) {
         e.preventDefault();
         handleSend();
       }
     },
-    [handleSend]
+    [handleSend, isPhone]
   );
 
   const handleChange = useCallback(
@@ -557,7 +560,7 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div className="shrink-0 border-t border-border bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <div className="shrink-0 border-t border-border bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:border-0 max-lg:bg-[var(--m-sheet)] max-lg:px-2 max-lg:py-2 max-lg:pb-[calc(8px+env(safe-area-inset-bottom))]">
       {replyTo && (
         <div className="mb-2">
           <ReplyQuote
@@ -567,7 +570,7 @@ export function MessageComposer({
           />
         </div>
       )}
-      {sessionExpired && (
+      {sessionExpired && !isPhone && (
         <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2">
           <p className="text-xs text-amber-400">
             {t("sessionExpiredHint")}
@@ -649,6 +652,75 @@ export function MessageComposer({
             <Square className="h-4 w-4" />
           </Button>
         </div>
+      ) : isPhone && sessionExpired && !readOnly ? (
+        <div className="px-2 pt-1 pb-1 text-center">
+          <p className="mb-2.5 text-[13.5px] leading-snug text-muted-foreground">{t("sessionExpiredHint")}</p>
+          <button
+            type="button"
+            onClick={onOpenTemplates}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-white active:opacity-80"
+          >
+            <LayoutTemplate className="size-5" /> Escolher modelo
+          </button>
+        </div>
+      ) : isPhone ? (
+        <div className="flex min-w-0 items-end gap-1.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={inputsDisabled || busy}
+              aria-label="Anexar e mais opções"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground active:bg-[var(--m-tile)] disabled:opacity-40"
+            >
+              {busy || drafting ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-6" strokeWidth={1.9} />}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              side="top"
+              sideOffset={10}
+              className="w-64 rounded-[22px] border-0 bg-popover p-2 shadow-xl [&_[data-slot=dropdown-menu-item]]:min-h-12 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:rounded-xl [&_[data-slot=dropdown-menu-item]]:px-3 [&_[data-slot=dropdown-menu-item]]:text-[16px] [&_svg]:!size-5 [&_svg]:text-muted-foreground"
+            >
+              <DropdownMenuItem onClick={() => imageInputRef.current?.click()}><ImageIcon /> {t("photo")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => videoInputRef.current?.click()}><Video /> {t("video")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => documentInputRef.current?.click()}><FileText /> {t("document")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenTemplates}><LayoutTemplate /> {t("templates")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}><Zap /> {t("quickReplies")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openInteractiveBuilder()}><MessageSquareDashed /> {t("interactiveMessage")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={drafting} onClick={handleDraft}><Sparkles /> {t("draftWithAI")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <textarea
+            ref={textareaRef}
+            value={text}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            placeholder={readOnly ? t("readOnlyPlaceholder") : "Mensagem"}
+            aria-label="Mensagem"
+            disabled={readOnly}
+            rows={1}
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-0 bg-[var(--m-tile)] px-4 py-[10px] text-[16px] leading-6 text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
+          />
+          {text.trim() ? (
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={readOnly || sending}
+              aria-label={t("send")}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-transform active:scale-95 disabled:opacity-50"
+            >
+              <Send className="size-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void startRecording()}
+              disabled={inputsDisabled || busy}
+              aria-label={t("voiceNote")}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-transform active:scale-95 disabled:opacity-50"
+            >
+              <Mic className="size-5" />
+            </button>
+          )}
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex min-w-0 items-end gap-2">
@@ -715,7 +787,7 @@ export function MessageComposer({
             <GatedButton
               size="sm"
               canAct={!readOnly}
-              gateReason="send messages"
+              gateReason="enviar mensagens"
               disabled={!text.trim() || sessionExpired || sending}
               onClick={handleSend}
               className="h-10 w-10 shrink-0 rounded-xl bg-primary p-0 hover:bg-primary/90 disabled:opacity-40"
@@ -757,7 +829,7 @@ export function MessageComposer({
               variant="ghost"
               size="sm"
               canAct={!readOnly}
-              gateReason="send messages"
+              gateReason="enviar mensagens"
               title={readOnly ? undefined : t("sendTemplate")}
               className="h-9 w-9 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={onOpenTemplates}
@@ -769,7 +841,7 @@ export function MessageComposer({
               variant="ghost"
               size="sm"
               canAct={!readOnly}
-              gateReason="send messages"
+              gateReason="enviar mensagens"
               disabled={drafting}
               title={readOnly ? undefined : t("draftWithAI")}
               className="h-9 w-9 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-primary"
@@ -905,7 +977,7 @@ function MediaDraftPreview({
         <GatedButton
           size="sm"
           canAct={!readOnly}
-          gateReason="send messages"
+          gateReason="enviar mensagens"
           disabled={busy}
           onClick={onSend}
           className={cn(

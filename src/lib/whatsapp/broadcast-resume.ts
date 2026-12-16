@@ -152,7 +152,7 @@ export async function planBroadcastResume(
     .maybeSingle();
 
   if (bcError || !broadcast) {
-    throw new BroadcastError('not_found', 'Broadcast not found', 404);
+    throw new BroadcastError('not_found', 'Disparo não encontrado', 404);
   }
 
   const statuses = scopeStatuses(scope);
@@ -167,7 +167,7 @@ export async function planBroadcastResume(
 
   if (recError) {
     console.error('[broadcast-resume] recipient load failed:', recError.message);
-    throw new BroadcastError('internal', 'Failed to load recipients', 500);
+    throw new BroadcastError('internal', 'Não foi possível carregar os destinatários', 500);
   }
 
   const rows = (rawRows ?? []) as RecipientRow[];
@@ -187,7 +187,7 @@ export async function planBroadcastResume(
       .from('broadcast_recipients')
       .update({
         status: 'failed',
-        error_message: 'No valid phone number on contact',
+        error_message: 'O contato não tem um telefone válido',
       })
       .in('id', unsendable);
   }
@@ -199,8 +199,8 @@ export async function planBroadcastResume(
     throw new BroadcastError(
       'nothing_to_resume',
       scope === 'failed'
-        ? 'This broadcast has no failed recipients to retry'
-        : 'This broadcast has no recipients left to send',
+        ? 'Este disparo não tem envios com falha para tentar de novo'
+        : 'Este disparo não tem mais destinatários para enviar',
       400
     );
   }
@@ -213,7 +213,7 @@ export async function planBroadcastResume(
   if (configError || !config) {
     throw new BroadcastError(
       'whatsapp_not_configured',
-      'WhatsApp not configured. Please set up your WhatsApp integration first.',
+      'O WhatsApp não está configurado. Conecte o WhatsApp primeiro.',
       400
     );
   }
@@ -227,7 +227,7 @@ export async function planBroadcastResume(
   if (resolvedTemplate.malformed) {
     throw new BroadcastError(
       'template_malformed',
-      'Template row is malformed locally — run "Sync from Meta" in Settings to repair it before resuming.',
+      'O modelo salvo no CRM está com erro. Use "Sincronizar da Meta" em Configurações antes de retomar.',
       500
     );
   }

@@ -35,7 +35,7 @@ export async function GET() {
     error: authError,
   } = await supabase.auth.getUser()
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   }
 
   // whatsapp_config is one-row-per-account post-017. Resolve the
@@ -51,7 +51,7 @@ export async function GET() {
     return NextResponse.json({
       live: false,
       checks: { config_exists: false },
-      message: 'Your profile is not linked to an account.',
+      message: 'Seu perfil não está vinculado a uma conta.',
     })
   }
 
@@ -65,7 +65,7 @@ export async function GET() {
     return NextResponse.json({
       live: false,
       checks: { config_exists: false },
-      message: 'No WhatsApp configuration saved yet.',
+      message: 'O WhatsApp ainda não foi configurado.',
     })
   }
 
@@ -80,7 +80,7 @@ export async function GET() {
         token_decryptable: false,
       },
       message:
-        'Stored access token can\'t be decrypted — likely ENCRYPTION_KEY changed. Re-enter the token to repair.',
+        'Não foi possível ler o token salvo, porque a ENCRYPTION_KEY do servidor mudou. Conecte o WhatsApp de novo.',
     })
   }
 
@@ -108,7 +108,7 @@ export async function GET() {
     checks.phone_metadata_ok = true
   } catch (err) {
     errors.push(
-      `Phone metadata check failed: ${err instanceof Error ? err.message : String(err)}`,
+      `Falha ao consultar o número na Meta: ${err instanceof Error ? err.message : String(err)}`,
     )
   }
 
@@ -126,17 +126,17 @@ export async function GET() {
       checks.waba_subscribed_to_app = subs.length > 0
       if (!checks.waba_subscribed_to_app) {
         errors.push(
-          'WABA has no subscribed apps. Re-save the configuration to subscribe.',
+          'A conta do WhatsApp não está ligada ao app da Meta. Conecte de novo para ligar.',
         )
       }
     } catch (err) {
       errors.push(
-        `WABA subscription check failed: ${err instanceof Error ? err.message : String(err)}`,
+        `Falha ao conferir a ligação da conta com o app: ${err instanceof Error ? err.message : String(err)}`,
       )
     }
   } else {
     errors.push(
-      'No WABA ID on file — webhooks can\'t be wired without it. Add it in the form and re-save.',
+      'Falta o ID da conta do WhatsApp Business. Sem ele as mensagens não chegam ao CRM. Conecte pelo botão Conectar WhatsApp ou informe o ID e salve.',
     )
   }
 

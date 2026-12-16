@@ -6,6 +6,11 @@ import {
   subscribeWabaToApp,
   verifyPhoneNumber,
 } from '@/lib/whatsapp/meta-api'
+import {
+  getActivePlatformApp,
+  isNumberActive,
+  routeManualNumber,
+} from '@/lib/whatsapp/platform-app'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 
 /**
@@ -70,7 +75,7 @@ export async function GET() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
 
     const accountId = await resolveAccountId(supabase, user.id)
@@ -79,7 +84,7 @@ export async function GET() {
         {
           connected: false,
           reason: 'no_account',
-          message: 'Your profile is not linked to an account.',
+          message: 'Seu perfil não está vinculado a uma conta.',
         },
         { status: 200 },
       )
@@ -94,7 +99,7 @@ export async function GET() {
     if (configError) {
       console.error('Error fetching whatsapp_config:', configError)
       return NextResponse.json(
-        { connected: false, reason: 'db_error', message: 'Failed to fetch configuration' },
+        { connected: false, reason: 'db_error', message: 'Não foi possível carregar a configuração' },
         { status: 200 }
       )
     }
@@ -104,7 +109,7 @@ export async function GET() {
         {
           connected: false,
           reason: 'no_config',
-          message: 'No WhatsApp configuration saved yet. Fill in the form and click Save Configuration.',
+          message: 'O WhatsApp ainda não foi configurado. Preencha o formulário e clique em Salvar configuração.',
         },
         { status: 200 }
       )
@@ -123,7 +128,7 @@ export async function GET() {
           reason: 'token_corrupted',
           needs_reset: true,
           message:
-            'The stored access token cannot be decrypted with the current ENCRYPTION_KEY. This usually means the key changed, or it differs between environments (local vs Hostinger vs Vercel). Click "Reset Configuration" below, then re-save.',
+            'Não foi possível ler o token salvo, porque a ENCRYPTION_KEY do servidor mudou. Clique em "Desconectar WhatsApp" abaixo e conecte de novo.',
         },
         { status: 200 }
       )
@@ -137,13 +142,13 @@ export async function GET() {
       })
       return NextResponse.json({ connected: true, phone_info: phoneInfo })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown Meta API error'
+      const message = err instanceof Error ? err.message : 'Erro desconhecido da Meta'
       console.error('[whatsapp/config GET] Meta API verification failed:', message)
       return NextResponse.json(
         {
           connected: false,
           reason: 'meta_api_error',
-          message: `Meta API rejected the credentials: ${message}`,
+          message: `A Meta recusou as credenciais: ${message}`,
         },
         { status: 200 }
       )
@@ -151,7 +156,7 @@ export async function GET() {
   } catch (error) {
     console.error('Error in WhatsApp config GET:', error)
     return NextResponse.json(
-      { connected: false, reason: 'unknown', message: 'Internal server error' },
+      { connected: false, reason: 'unknown', message: 'Erro interno do servidor' },
       { status: 500 }
     )
   }
@@ -173,23 +178,42 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
 
     const accountId = await resolveAccountId(supabase, user.id)
     if (!accountId) {
       return NextResponse.json(
-        { error: 'Your profile is not linked to an account.' },
+        { error: 'Seu perfil não está vinculado a uma conta.' },
         { status: 403 },
       )
     }
 
     const body = await request.json()
-    const { phone_number_id, waba_id, access_token, verify_token, pin } = body
+    const { phone_number_id, waba_id, verify_token, pin } = body
+    let access_token: string = body.access_token
+
+    const { data: existing } = await supabase
+      .from('whatsapp_config')
+      .select('id, registered_at, phone_number_id, access_token, verify_token')
+      .eq('account_id', accountId)
+      .maybeSingle()
+
+    // Same number: the saved token is reused, so it is typed only once.
+    if (!access_token && existing && existing.phone_number_id === phone_number_id) {
+      try {
+        access_token = decrypt(existing.access_token)
+      } catch {
+        return NextResponse.json(
+          { error: 'Não foi possível ler o token salvo. Informe o token de acesso de novo.' },
+          { status: 400 }
+        )
+      }
+    }
 
     if (!access_token || !phone_number_id) {
       return NextResponse.json(
-        { error: 'access_token and phone_number_id are required' },
+        { error: 'Informe o token de acesso e o ID do número' },
         { status: 400 }
       )
     }
@@ -197,7 +221,7 @@ export async function POST(request: Request) {
     if (pin !== undefined && pin !== null && pin !== '') {
       if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) {
         return NextResponse.json(
-          { error: 'PIN must be exactly 6 digits.' },
+          { error: 'O PIN precisa ter exatamente 6 números.' },
           { status: 400 }
         )
       }
@@ -220,7 +244,7 @@ export async function POST(request: Request) {
     if (claimedError) {
       console.error('Error checking phone_number_id ownership:', claimedError)
       return NextResponse.json(
-        { error: 'Failed to validate configuration' },
+        { error: 'Não foi possível validar a configuração' },
         { status: 500 }
       )
     }
@@ -229,7 +253,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            'This WhatsApp phone number is already linked to another account on this instance. Each phone number can only be connected to one wacrm user.',
+            'Este número de WhatsApp já está conectado a outra conta do CRM. Cada número só pode ficar em uma conta.',
         },
         { status: 409 }
       )
@@ -243,10 +267,10 @@ export async function POST(request: Request) {
         accessToken: access_token,
       })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown Meta API error'
+      const message = err instanceof Error ? err.message : 'Erro desconhecido da Meta'
       console.error('Meta API verification failed during save:', message)
       return NextResponse.json(
-        { error: `Meta API error: ${message}` },
+        { error: `Erro da Meta: ${message}` },
         { status: 400 }
       )
     }
@@ -256,28 +280,23 @@ export async function POST(request: Request) {
     let encryptedVerifyToken: string | null
     try {
       encryptedAccessToken = encrypt(access_token)
-      encryptedVerifyToken = verify_token ? encrypt(verify_token) : null
+      encryptedVerifyToken = verify_token
+        ? encrypt(verify_token)
+        : (existing?.verify_token ?? null)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown encryption error'
+      const message = err instanceof Error ? err.message : 'Erro desconhecido de criptografia'
       console.error('Encryption failed:', message)
       return NextResponse.json(
         {
           error:
-            'Failed to encrypt token. Check that ENCRYPTION_KEY is a valid 64-character hex string in your environment variables.',
+            'Não foi possível proteger o token. Confira se a ENCRYPTION_KEY do servidor tem 64 caracteres hexadecimais.',
         },
         { status: 500 }
       )
     }
 
-    // Look up any pre-existing row for this account so we know whether
-    // this number is already registered with Meta — if so we can skip
-    // /register when the user didn't provide a PIN this time around.
-    const { data: existing } = await supabase
-      .from('whatsapp_config')
-      .select('id, registered_at, phone_number_id')
-      .eq('account_id', accountId)
-      .maybeSingle()
-
+    // A number that is already registered with Meta can skip /register
+    // when the user didn't provide a PIN this time around.
     const sameNumber =
       existing?.phone_number_id === phone_number_id &&
       existing?.registered_at != null
@@ -289,7 +308,8 @@ export async function POST(request: Request) {
     // when the same number is already registered and no PIN was
     // supplied — re-registering an already-active number with a
     // stale PIN would actually fail and undo the active subscription.
-    let registeredAt: string | null = existing?.registered_at ?? null
+    let registeredAt: string | null = sameNumber ? existing.registered_at : null
+    const platformApp = await getActivePlatformApp()
     let registrationError: string | null = null
     // True when registration was deliberately skipped because no PIN
     // was supplied (see below). Distinct from registrationError — this
@@ -309,6 +329,21 @@ export async function POST(request: Request) {
         // UI surfaces a separate "Not registered" banner with a path to
         // add a PIN later for users who do need inbound webhook routing.
         registrationSkipped = true
+        try {
+          // The number may have been activated before (here or elsewhere).
+          if (
+            await isNumberActive(
+              platformApp ?? { api_version: 'v21.0' },
+              phone_number_id,
+              access_token,
+            )
+          ) {
+            registeredAt = new Date().toISOString()
+            registrationSkipped = false
+          }
+        } catch (err) {
+          console.warn('Phone number status check failed:', err instanceof Error ? err.message : err)
+        }
       } else {
         try {
           await registerPhoneNumber({
@@ -319,7 +354,7 @@ export async function POST(request: Request) {
           registeredAt = new Date().toISOString()
         } catch (err) {
           registrationError =
-            err instanceof Error ? err.message : 'Unknown Meta API error'
+            err instanceof Error ? err.message : 'Erro desconhecido da Meta'
           console.error('Phone number /register failed:', registrationError)
           // We deliberately fall through and still save the row so the
           // user can retry without re-entering everything. The UI
@@ -334,16 +369,21 @@ export async function POST(request: Request) {
     // Skipped only when there's no waba_id (legacy rows from before
     // we required it).
     let subscribedAppsAt: string | null = null
+    let webhookError: string | null = null
     if (waba_id) {
       try {
         await subscribeWabaToApp({
           wabaId: waba_id,
           accessToken: access_token,
         })
+        if (platformApp) {
+          const origin = new URL(platformApp.redirect_uri || request.url).origin
+          await routeManualNumber(platformApp, phone_number_id, access_token, origin)
+        }
         subscribedAppsAt = new Date().toISOString()
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
-        console.warn('WABA subscribed_apps failed (non-fatal):', message)
+        webhookError = err instanceof Error ? err.message : String(err)
+        console.warn('WhatsApp webhook setup failed (non-fatal):', webhookError)
         // Subscription failures are rare once the App has the right
         // permissions; we don't block save on them — the diagnostic
         // endpoint surfaces this state too.
@@ -375,7 +415,7 @@ export async function POST(request: Request) {
       if (updateError) {
         console.error('Error updating whatsapp_config:', updateError)
         return NextResponse.json(
-          { error: 'Failed to update configuration' },
+          { error: 'Não foi possível atualizar a configuração' },
           { status: 500 }
         )
       }
@@ -395,7 +435,7 @@ export async function POST(request: Request) {
       if (insertError) {
         console.error('Error inserting whatsapp_config:', insertError)
         return NextResponse.json(
-          { error: 'Failed to save configuration' },
+          { error: 'Não foi possível salvar a configuração' },
           { status: 500 }
         )
       }
@@ -423,11 +463,12 @@ export async function POST(request: Request) {
       // Meta test number). The UI shows the "Not registered" banner
       // rather than claiming the number is fully live.
       registration_skipped: registrationSkipped,
+      webhook_error: webhookError,
       phone_info: phoneInfo,
     })
   } catch (error) {
     console.error('Error in WhatsApp config POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
   }
 }
 
@@ -448,13 +489,13 @@ export async function DELETE() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
 
     const accountId = await resolveAccountId(supabase, user.id)
     if (!accountId) {
       return NextResponse.json(
-        { error: 'Your profile is not linked to an account.' },
+        { error: 'Seu perfil não está vinculado a uma conta.' },
         { status: 403 },
       )
     }
@@ -467,7 +508,7 @@ export async function DELETE() {
     if (deleteError) {
       console.error('Error deleting whatsapp_config:', deleteError)
       return NextResponse.json(
-        { error: 'Failed to delete configuration' },
+        { error: 'Não foi possível excluir a configuração' },
         { status: 500 }
       )
     }
@@ -475,6 +516,6 @@ export async function DELETE() {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in WhatsApp config DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
   }
 }

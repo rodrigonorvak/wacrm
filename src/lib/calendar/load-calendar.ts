@@ -111,7 +111,7 @@ export async function loadCalendar(accountId: string, start: Date, end: Date) {
   for (const message of messages) {
     const start = new Date(message.scheduled_at);
     if (Number.isNaN(start.getTime())) {
-      throw new Error(`Invalid scheduled message date: ${message.id}`);
+      throw new Error(`Data inválida na mensagem agendada: ${message.id}`);
     }
     events.push({
       id: message.id, start, kind: "message", name: first(message.contact)?.name || "",

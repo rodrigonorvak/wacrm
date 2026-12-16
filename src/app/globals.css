@@ -25,6 +25,13 @@
   background-color: #d9fdd3;
 }
 
+/* Phone: received messages are white, so both sides read apart at a glance. */
+@media (max-width: 1023px) {
+  .inbox-message-incoming {
+    background-color: #ffffff;
+  }
+}
+
 .dark .inbox-chat-surface {
   background-color: #0b141a;
 }

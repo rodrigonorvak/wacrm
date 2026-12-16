@@ -121,7 +121,7 @@ async function graphList<T>(
     }
     if (!res.ok || body.error) {
       throw new MetaAdsError(
-        body.error?.message ?? `Meta API error: ${res.status}`,
+        body.error?.message ?? `Erro da Meta: ${res.status}`,
         body.error?.code === 190,
       )
     }
@@ -177,7 +177,7 @@ async function graphGet<T>(client: MetaAdsClient, path: string, params: Record<s
   })
   const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
   if (!res.ok || body.error) {
-    throw new MetaAdsError(body.error?.message ?? `Meta API error: ${res.status}`, body.error?.code === 190)
+    throw new MetaAdsError(body.error?.message ?? `Erro da Meta: ${res.status}`, body.error?.code === 190)
   }
   return body
 }

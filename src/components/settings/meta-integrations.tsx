@@ -234,14 +234,14 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
               </div>
               {sourceType === "meta_instant_form" ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-2"><Label>Meta Page ID</Label><Input value={pageId} onChange={(event) => setPageId(event.target.value)} disabled={!canEditSettings} placeholder="ID da página Meta" /></div>
-                  <div className="grid gap-2"><Label>Page Access Token</Label><Input type="password" value={pageAccessToken} onChange={(event) => setPageAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Token da página Meta"} /></div>
+                  <div className="grid gap-2"><Label>ID da Página da Meta</Label><Input value={pageId} onChange={(event) => setPageId(event.target.value)} disabled={!canEditSettings} placeholder="ID da página Meta" /></div>
+                  <div className="grid gap-2"><Label>Token de acesso da Página</Label><Input type="password" value={pageAccessToken} onChange={(event) => setPageAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Token da página Meta"} /></div>
                 </div>
               ) : null}
               <p className="text-xs text-muted-foreground">O nome da coluna pode ser personalizado; o evento é definido pelo tipo selecionado nos três pontos da coluna ou nas configurações do funil.</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-2"><Label>Dataset ID</Label><Input value={datasetId} onChange={(event) => setDatasetId(event.target.value)} disabled={!canEditSettings} autoComplete="off" placeholder="ID do conjunto de dados" /></div>
-                  <div className="grid gap-2"><Label>Access Token</Label><Input type="password" autoComplete="new-password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Cole o token da Meta"} /></div>
+                <div className="grid gap-2"><Label>ID do conjunto de dados</Label><Input value={datasetId} onChange={(event) => setDatasetId(event.target.value)} disabled={!canEditSettings} autoComplete="off" placeholder="ID do conjunto de dados" /></div>
+                  <div className="grid gap-2"><Label>Token de acesso</Label><Input type="password" autoComplete="new-password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Cole o token da Meta"} /></div>
               </div>
               {canEditSettings ? (
                 <div className="flex flex-wrap gap-2">
@@ -253,7 +253,7 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
                 <p className="text-sm font-medium text-foreground">Últimos eventos</p>
                 {events.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">Nenhum evento enviado ainda.</p> : (
                   <div className="mt-2 space-y-2">
-                    {events.slice(0, 8).map((event) => <div key={event.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-foreground">{event.event_name}</span><span className="flex items-center gap-2 text-muted-foreground">{event.status}{event.error_message ? ` — ${event.error_message}` : ""}{event.status === "failed" ? <Button variant="outline" size="sm" onClick={() => handleRetry(event.id)} disabled={retryingEventId === event.id}>{retryingEventId === event.id ? <Loader2 className="size-3 animate-spin" /> : "Retry"}</Button> : null}</span></div>)}
+                    {events.slice(0, 8).map((event) => <div key={event.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-foreground">{event.event_name}</span><span className="flex items-center gap-2 text-muted-foreground">{event.status}{event.error_message ? ` — ${event.error_message}` : ""}{event.status === "failed" ? <Button variant="outline" size="sm" onClick={() => handleRetry(event.id)} disabled={retryingEventId === event.id}>{retryingEventId === event.id ? <Loader2 className="size-3 animate-spin" /> : "Tentar de novo"}</Button> : null}</span></div>)}
                   </div>
                 )}
               </div>

@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       }
       userId = profile.user_id as string
     } else if (error || !userId) {
-      throw error ?? new Error('createUser returned no user')
+      throw error ?? new Error('o usuário não foi criado')
     } else {
       // The signup trigger only warns when it fails.
       const { data: profile } = await admin
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         .maybeSingle()
       if (!profile || profile.account_id) {
         await admin.auth.admin.deleteUser(userId)
-        throw new Error('collaborator profile was not created')
+        throw new Error('o perfil do colaborador não foi criado')
       }
     }
 

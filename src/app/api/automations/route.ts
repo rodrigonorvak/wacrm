@@ -16,7 +16,7 @@ export async function GET() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   let supportSession
   try {
@@ -34,7 +34,7 @@ export async function GET() {
       .order('created_at', { ascending: false })
     if (error) {
       console.error('[automations] support-mode list failed:', error.message)
-      return NextResponse.json({ error: 'Could not load automations' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar as automações' }, { status: 500 })
     }
     return NextResponse.json({ automations: data ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
   }
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   let supportSession
   try {
@@ -91,18 +91,18 @@ export async function POST(request: Request) {
   const accountId = supportSession?.accountId ?? profile?.account_id as string | undefined
   if (!accountId) {
     return NextResponse.json(
-      { error: 'Your profile is not linked to an account.' },
+      { error: 'Seu perfil não está vinculado a uma conta.' },
       { status: 403 },
     )
   }
 
   const body = await request.json().catch(() => null)
-  if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  if (!body) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
 
   const { name, description, trigger_type, trigger_config, is_active, steps, template } = body
   if (supportSession && is_active !== undefined && is_active !== false) {
     return NextResponse.json(
-      { error: 'Automations created during support access must remain drafts until approved by the account owner.' },
+      { error: 'Automações criadas durante o acesso de suporte ficam como rascunho até o dono da conta aprovar.' },
       { status: 403 },
     )
   }
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
 
   if (!effectiveName || !effectiveTriggerType) {
     return NextResponse.json(
-      { error: 'name and trigger_type are required' },
+      { error: 'Informe o nome e o gatilho' },
       { status: 400 },
     )
   }
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
     ]
     if (issues.length > 0) {
       return NextResponse.json(
-        { error: 'Cannot activate automation with invalid configuration', issues },
+        { error: 'Não é possível ativar a automação com a configuração incompleta', issues },
         { status: 400 },
       )
     }
@@ -169,7 +169,7 @@ export async function POST(request: Request) {
 
   if (insertErr || !automation) {
     return NextResponse.json(
-      { error: insertErr?.message ?? 'insert failed' },
+      { error: insertErr?.message ?? 'falha ao salvar' },
       { status: 500 },
     )
   }
@@ -190,7 +190,7 @@ export async function POST(request: Request) {
     if (auditError) {
       console.error('[automations] support-mode audit failed:', auditError.message)
       await supabaseAdmin().from('automations').delete().eq('id', automation.id).eq('account_id', accountId)
-      return NextResponse.json({ error: 'Could not record support action audit' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível registrar a ação de suporte' }, { status: 500 })
     }
   }
 

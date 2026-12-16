@@ -172,7 +172,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         .from('contacts')
         .select('*')
         .not('phone', 'is', null);
-      if (error) throw new Error(`Failed to fetch contacts: ${error.message}`);
+      if (error) throw new Error(`Não foi possível carregar os contatos: ${error.message}`);
       contacts = (data ?? []) as Contact[];
     } else if (
       audience.type === 'tags' &&
@@ -185,7 +185,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         .in('tag_id', audience.tagIds);
 
       if (tagError)
-        throw new Error(`Failed to fetch contact tags: ${tagError.message}`);
+        throw new Error(`Não foi possível carregar as etiquetas dos contatos: ${tagError.message}`);
 
       if (contactTags && contactTags.length > 0) {
         const uniqueContactIds = [
@@ -196,7 +196,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
           .select('*')
           .in('id', uniqueContactIds)
           .not('phone', 'is', null);
-        if (error) throw new Error(`Failed to fetch contacts: ${error.message}`);
+        if (error) throw new Error(`Não foi possível carregar os contatos: ${error.message}`);
         contacts = (data ?? []) as Contact[];
       }
     } else if (audience.type === 'custom_field' && audience.customField) {
@@ -244,10 +244,10 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
     } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) {
-      throw new Error('You are not signed in.');
+      throw new Error('Entre na sua conta para continuar.');
     }
     if (!accountId) {
-      throw new Error('Your profile is not linked to an account.');
+      throw new Error('Seu perfil não está vinculado a uma conta.');
     }
 
     // De-duplicate within the CSV on the NORMALIZED number — the same
@@ -272,7 +272,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       .eq('account_id', accountId)
       .in('phone_normalized', keys);
     if (lookupErr) {
-      throw new Error(`Failed to look up CSV contacts: ${lookupErr.message}`);
+      throw new Error(`Não foi possível buscar os contatos do CSV: ${lookupErr.message}`);
     }
 
     const byKey = new Map<string, Contact>();
@@ -302,7 +302,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         .insert(chunk)
         .select();
       if (insertErr) {
-        throw new Error(`Failed to create CSV contacts: ${insertErr.message}`);
+        throw new Error(`Não foi possível criar os contatos do CSV: ${insertErr.message}`);
       }
       for (const c of (inserted ?? []) as Contact[]) {
         const key = normalizeKey(c.phone ?? '');
@@ -336,7 +336,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
 
     const { data: matches, error: matchErr } = await query;
     if (matchErr)
-      throw new Error(`Custom-field filter failed: ${matchErr.message}`);
+      throw new Error(`Falha no filtro por campo personalizado: ${matchErr.message}`);
 
     const contactIds = [...new Set((matches ?? []).map((m) => m.contact_id))];
     if (contactIds.length === 0) return [];
@@ -346,7 +346,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       .select('*')
       .in('id', contactIds)
       .not('phone', 'is', null);
-    if (error) throw new Error(`Failed to fetch contacts: ${error.message}`);
+    if (error) throw new Error(`Não foi possível carregar os contatos: ${error.message}`);
     return (data ?? []) as Contact[];
   }
 
@@ -367,10 +367,10 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       } = await supabase.auth.getSession();
       const user = session?.user;
       if (!user) {
-        throw new Error('You are not signed in.');
+        throw new Error('Entre na sua conta para continuar.');
       }
       if (!accountId) {
-        throw new Error('Your profile is not linked to an account.');
+        throw new Error('Seu perfil não está vinculado a uma conta.');
       }
 
       // ── Step 1: Resolve audience contacts ─────────────────────────
@@ -378,7 +378,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       const contacts = await resolveAudience(payload.audience);
 
       if (contacts.length === 0) {
-        throw new Error('No contacts found for this audience.');
+        throw new Error('Nenhum contato encontrado para este público.');
       }
 
       // ── Step 2: Create broadcast row ──────────────────────────────
@@ -411,7 +411,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
 
       if (broadcastError || !broadcast) {
         throw new Error(
-          `Failed to create broadcast: ${broadcastError?.message ?? 'unknown error'}`,
+          `Não foi possível criar o disparo: ${broadcastError?.message ?? 'erro desconhecido'}`,
         );
       }
 
@@ -464,7 +464,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             })
             .eq('id', broadcast.id);
           throw new Error(
-            `Failed to insert recipient batch ${i / INSERT_BATCH_SIZE + 1}: ${recipientError.message}`,
+            `Não foi possível salvar o lote ${i / INSERT_BATCH_SIZE + 1} de destinatários: ${recipientError.message}`,
           );
         }
       }
@@ -477,7 +477,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         .eq('broadcast_id', broadcast.id);
 
       if (recipientsFetchError || !recipients) {
-        throw new Error('Failed to fetch broadcast recipients');
+        throw new Error('Não foi possível carregar os destinatários do disparo');
       }
 
       let failedCount = 0;
@@ -535,7 +535,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
                 ? batchRetryDelayMs(res.status, res.headers.get('Retry-After'))
                 : null;
             if (retryIn === null) {
-              throw new Error(data.error || 'Broadcast API request failed');
+              throw new Error(data.error || 'Falha ao enviar o disparo');
             }
             await sleep(retryIn);
           }
@@ -577,7 +577,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
                 .from('broadcast_recipients')
                 .update({
                   status: 'failed',
-                  error_message: result.error ?? 'Unknown error',
+                  error_message: result.error ?? 'Erro desconhecido',
                 })
                 .eq('id', recipient.id);
             }
@@ -589,7 +589,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
               .from('broadcast_recipients')
               .update({
                 status: 'failed',
-                error_message: err instanceof Error ? err.message : 'Unknown error',
+                error_message: err instanceof Error ? err.message : 'Erro desconhecido',
               })
               .eq('id', recipient.id);
           }

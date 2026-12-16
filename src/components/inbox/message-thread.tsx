@@ -27,6 +27,8 @@ import {
   RefreshCw,
   PanelRightOpen,
   PanelRightClose,
+  MoreVertical,
+  UserRound,
 } from "lucide-react";
 import { format, isToday, isYesterday, differenceInHours } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
@@ -42,7 +44,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
 import { MessageActions } from "./message-actions";
-import { InboxLeadActions } from "./inbox-lead-actions";
+import { InboxLeadActions, SHEET_ROW } from "./inbox-lead-actions";
+import { ContactSidebar } from "./contact-sidebar";
+import { InitialAvatar } from "@/components/ui/initial-avatar";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useIsPhone } from "@/hooks/use-is-phone";
 import { MediaLightbox } from "./media-lightbox";
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
@@ -186,6 +192,9 @@ export function MessageThread({
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhone();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
@@ -476,6 +485,20 @@ export function MessageThread({
       el.scrollTop = el.scrollHeight;
     }
   }, [messages]);
+
+  // The keyboard opening shrinks the list: keep the last message in view.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !isPhone || typeof ResizeObserver === "undefined") return;
+    let height = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const lost = height - el.clientHeight;
+      height = el.clientHeight;
+      if (lost > 0) el.scrollTop += lost;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [conversationId, isPhone]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string) => {
@@ -915,23 +938,66 @@ export function MessageThread({
     // root shrink lets the bubbles' break-words / max-w caps apply.
     // Issue #257.
     <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", CHAT_BG_CLASSES)}>
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          {/* Back-to-list button — mobile only. Hidden on lg+ where the
-              conversation list is always visible next to the thread. */}
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label={t("backToConversations")}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+      {/* Phone header: who it is and one menu. Everything else is in the sheet. */}
+      <header className="flex shrink-0 items-center gap-1 bg-[var(--m-sheet)] px-2 pt-[calc(8px+env(safe-area-inset-top))] pb-2 shadow-[0_1px_0_var(--border)] lg:hidden">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t("backToConversations")}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground active:bg-[var(--m-tile)]"
+          >
+            <ArrowLeft className="size-[22px]" strokeWidth={1.9} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setContactOpen(true)}
+          aria-label={`Ver dados de ${displayName}`}
+          className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl px-1 text-left active:opacity-60 [-webkit-tap-highlight-color:transparent]"
+        >
+          <InitialAvatar name={displayName} src={contact.avatar_url} className="size-11" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[17px] leading-tight font-semibold text-foreground">{displayName}</span>
+            <span
+              className={cn(
+                "mt-0.5 block truncate text-[13px] leading-tight",
+                sessionInfo.expired ? "text-red-500" : "text-muted-foreground",
+              )}
             >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-          )}
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
+              {!sessionInfo.remaining
+                ? contact.phone || contact.email || "Telefone não informado"
+                : sessionInfo.expired
+                  ? "Só com modelo aprovado"
+                  : `${sessionInfo.remaining} para responder`}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActionsOpen(true)}
+          aria-label="Ações da conversa"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground active:bg-[var(--m-tile)]"
+        >
+          <MoreVertical className="size-[22px]" strokeWidth={1.9} />
+        </button>
+      </header>
+
+      {isPhone && (
+        <Sheet open={contactOpen} onOpenChange={setContactOpen}>
+          <SheetContent
+            side="bottom"
+            className="!h-[82dvh] gap-0 overflow-hidden rounded-t-[28px] !border-0 bg-[var(--m-sheet)] pt-4"
+          >
+            <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+            <ContactSidebar contact={contact} className="min-h-0 w-full flex-1 border-0 bg-transparent" />
+          </SheetContent>
+        </Sheet>
+      )}
+
+      <div className="hidden shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4 lg:flex">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <InitialAvatar name={displayName} src={contact.avatar_url} className="size-9 text-sm" />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
             <div className="flex min-w-0 items-center gap-1">
@@ -953,8 +1019,6 @@ export function MessageThread({
               </Badge>
             </div>
           </div>
-          {/* Session timer badge — hidden on the narrowest phones so
-              the name + back arrow keep their room. */}
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -1100,7 +1164,7 @@ export function MessageThread({
 
       {/* Messages Area. The lead actions float here, above the composer, so they do not cover Send. */}
       <div className="relative min-h-0 flex-1">
-      <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 pb-16">
+      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain px-4 py-4 pb-16 max-lg:px-3 max-lg:pb-3">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -1118,12 +1182,12 @@ export function MessageThread({
               <div key={group.date}>
                 {/* Date separator */}
                 <div className="mb-4 flex items-center justify-center">
-                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground max-lg:bg-[var(--m-sheet)] max-lg:text-[12px] max-lg:shadow-sm">
                     {formatDateSeparator(group.date, t, locale)}
                   </span>
                 </div>
                 {/* Messages */}
-                <div className="space-y-2">
+                <div className="space-y-2 max-lg:space-y-1.5">
                   {group.messages.map((msg) => {
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
@@ -1181,6 +1245,71 @@ export function MessageThread({
         contactName={contact.name}
         onDealUpdated={onDealUpdated}
         onOpenScripts={onOpenScripts}
+        sheet={isPhone ? {
+          open: actionsOpen,
+          onOpenChange: setActionsOpen,
+          children: (
+            <>
+              <button
+                type="button"
+                onClick={() => { setActionsOpen(false); setContactOpen(true); }}
+                className={SHEET_ROW}
+              >
+                <UserRound className="size-5 text-muted-foreground" /> Dados do contato
+              </button>
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={() => { setActionsOpen(false); handleRefreshClick(); }}
+                  className={SHEET_ROW}
+                >
+                  <RefreshCw className="size-5 text-muted-foreground" /> {t("refreshConversation")}
+                </button>
+              )}
+              <p className="px-3 pt-4 pb-2 text-[13px] font-medium text-muted-foreground">Situação da conversa</p>
+              <div className="flex gap-1.5 rounded-full bg-[var(--m-tile)] p-1">
+                {STATUS_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={conversation.status === opt.value}
+                    onClick={() => void handleStatusChange(opt.value)}
+                    className={cn(
+                      "min-h-11 flex-1 rounded-full text-[14px] font-medium",
+                      conversation.status === opt.value ? "bg-primary text-white" : "text-foreground",
+                    )}
+                  >
+                    {t(`status${opt.label}`)}
+                  </button>
+                ))}
+              </div>
+              {profiles.length > 0 && (
+                <>
+                  <p className="px-3 pt-5 pb-1 text-[13px] font-medium text-muted-foreground">Responsável</p>
+                  {profiles.map((p) => {
+                    const selected = p.user_id === assignedAgentId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => void handleAssignChange(selected ? null : p.user_id)}
+                        className={SHEET_ROW}
+                      >
+                        <InitialAvatar name={p.full_name || p.email || "?"} src={p.avatar_url} className="size-8 text-[13px]" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {p.full_name}
+                          {p.user_id === user?.id ? t("me") : ""}
+                        </span>
+                        {selected && <Check className="size-5 text-primary" />}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </>
+          ),
+        } : undefined}
       />
       </div>
 

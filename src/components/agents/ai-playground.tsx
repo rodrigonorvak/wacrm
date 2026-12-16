@@ -43,9 +43,9 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data.code === 'ai_not_configured') {
-          toast.error('No agent configured yet — finish Setup first.');
+          toast.error('Nenhum agente configurado ainda. Termine a Configuração primeiro.');
         } else {
-          toast.error(data.error ?? "Couldn't get a reply.");
+          toast.error(data.error ?? "Não foi possível obter uma resposta.");
         }
         // Roll the unsent user turn back so the transcript stays clean.
         setTurns(turns);

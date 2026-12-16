@@ -51,7 +51,7 @@ export async function GET() {
     if (error) {
       console.error('[GET /api/account/members] fetch error:', error);
       return NextResponse.json(
-        { error: 'Failed to load members' },
+        { error: 'Não foi possível carregar os membros' },
         { status: 500 }
       );
     }
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
         );
         return NextResponse.json(
           {
-            error: 'Could not verify existing account',
+            error: 'Não foi possível verificar a conta existente',
             code: 'profile_lookup_failed',
           },
           { status: 500 }
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
           );
           return NextResponse.json(
             {
-              error: 'Could not set the member password',
+              error: 'Não foi possível definir a senha do membro',
               code: passwordError.code ?? 'auth_update_failed',
             },
             { status: passwordError.code === 'weak_password' ? 400 : 500 }
@@ -179,7 +179,7 @@ export async function POST(request: Request) {
           );
           return NextResponse.json(
             {
-              error: 'Could not add the pending user to this account',
+              error: 'Não foi possível adicionar o usuário pendente a esta conta',
               code: promoteError?.code ?? 'profile_promotion_failed',
             },
             { status: 500 }
@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       if (error?.code === 'email_exists') {
         return NextResponse.json(
           {
-            error: 'An account with this email already exists',
+            error: 'Já existe uma conta com este e-mail',
             code: 'email_exists',
           },
           { status: 409 }
@@ -270,7 +270,7 @@ export async function POST(request: Request) {
       );
       return NextResponse.json(
         {
-          error: 'Failed to create member',
+          error: 'Não foi possível criar o membro',
           code: error?.code ?? 'auth_create_failed',
         },
         { status: 500 }
@@ -324,7 +324,7 @@ export async function POST(request: Request) {
       });
       return NextResponse.json(
         {
-          error: 'Member setup did not complete; no access was granted',
+          error: 'O cadastro do membro não foi concluído e nenhum acesso foi liberado',
           code: insertErrorCode
             ? `profile_not_created:${insertErrorCode}`
             : 'profile_not_created',

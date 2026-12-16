@@ -24,7 +24,7 @@ export async function GET(_request: Request, context: RouteContext) {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (!canUseArea(platformAdmin, "users")) {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
     const { id } = await context.params;
     const admin = supabaseAdmin();
@@ -65,12 +65,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (!canUseArea(platformAdmin, "users")) {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
     const { id } = await context.params;
     const body = (await request.json()) as { action?: unknown };
     if (body.action !== "suspend" && body.action !== "reactivate") {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "Ação inválida" }, { status: 400 });
     }
 
     const reason = await protectedReason(id, platformAdmin.role === "super_admin");
@@ -83,7 +83,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     });
     if (authError) {
       console.error("[platform-admin/users] access update failed:", authError.message);
-      return NextResponse.json({ error: "Failed to update user access" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível atualizar o acesso do usuário" }, { status: 500 });
     }
     const { error: profileError } = await admin
       .from("profiles")
@@ -91,7 +91,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       .eq("user_id", id);
     if (profileError) {
       console.error("[platform-admin/users] profile access update failed:", profileError.message);
-      return NextResponse.json({ error: "Failed to update profile access" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível atualizar o acesso do perfil" }, { status: 500 });
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -103,11 +103,11 @@ export async function DELETE(_request: Request, context: RouteContext) {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (platformAdmin.role !== "super_admin") {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
     const { id } = await context.params;
     if (id === platformAdmin.userId) {
-      return NextResponse.json({ error: "You cannot delete your own administrator account" }, { status: 400 });
+      return NextResponse.json({ error: "Você não pode excluir sua própria conta de administrador" }, { status: 400 });
     }
     const reason = await protectedReason(id, true);
     if (reason) return NextResponse.json({ error: reason }, { status: 403 });
@@ -118,12 +118,12 @@ export async function DELETE(_request: Request, context: RouteContext) {
       .eq("owner_user_id", id);
     if (accountError) {
       console.error("[platform-admin/users] owned account deletion failed:", accountError.message);
-      return NextResponse.json({ error: "Failed to delete the user's account data" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível excluir os dados da conta do usuário" }, { status: 500 });
     }
     const { error } = await admin.auth.admin.deleteUser(id);
     if (error) {
       console.error("[platform-admin/users] deletion failed:", error.message);
-      return NextResponse.json({ error: "Failed to delete user" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível excluir o usuário" }, { status: 500 });
     }
     return NextResponse.json({ ok: true });
   } catch (error) {

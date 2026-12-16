@@ -708,9 +708,9 @@ function InboxPageInner() {
           }}
           className={cn(
             "fixed bottom-6 left-6 z-30 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 max-lg:right-4 max-lg:left-auto",
-            // Phone: above the composer in a thread, above the tab bar in the list.
+            // Phone: above the tab bar in the list; in a thread it lives in the "⋮" menu.
             hasActiveConv
-              ? "max-lg:bottom-[calc(132px+env(safe-area-inset-bottom))]"
+              ? "max-lg:hidden"
               : "max-lg:bottom-[calc(88px+env(safe-area-inset-bottom))]",
           )}
         >

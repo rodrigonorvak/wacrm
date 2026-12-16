@@ -445,7 +445,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void fetch("/api/platform-admin/support-session", { cache: "no-store" })
       .then(async (response) => {
         if (response.status === 401 || response.status === 403) return null;
-        if (!response.ok) throw new Error(`Support session lookup failed (${response.status})`);
+        if (!response.ok) throw new Error(`Falha ao verificar o acesso de suporte (${response.status})`);
         return response.json() as Promise<{ session: PlatformAdminSupportSession | null }>;
       })
       .then((body) => {

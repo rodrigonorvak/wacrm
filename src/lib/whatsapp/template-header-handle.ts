@@ -49,18 +49,18 @@ async function getImageUploadAppId(platformAppId?: string | null): Promise<strin
       .maybeSingle()
     if (error) {
       console.error('[template-image] platform app lookup failed:', error.message)
-      throw new ImageHeaderError('image_app_lookup_failed', 'Could not load the linked Meta app.')
+      throw new ImageHeaderError('image_app_lookup_failed', 'Não foi possível carregar o app da Meta vinculado.')
     }
     if (typeof data?.app_id === 'string' && data.app_id.trim()) {
       return data.app_id.trim()
     }
-    throw new ImageHeaderError('image_app_id_missing', 'The linked Meta app has no app ID.')
+    throw new ImageHeaderError('image_app_id_missing', 'O app da Meta vinculado está sem App ID.')
   }
   const appId = process.env.META_APP_ID?.trim()
   if (!appId) {
     throw new ImageHeaderError(
       'image_app_id_missing',
-      'Image-header templates need META_APP_ID set (used for Meta’s Resumable Upload). Add it to your environment, or remove the image header.',
+      'Modelos com imagem no cabeçalho precisam do META_APP_ID configurado no servidor. Configure ou remova a imagem.',
     )
   }
   return appId
@@ -84,7 +84,7 @@ export async function ensureImageHeaderHandle(
   // other outbound-fetch call sites (see lib/webhooks/ssrf.ts) — matching
   // the unreachable-host message keeps the failure from being an oracle.
   if (!(await isDeliverableUrl(payload.header_media_url))) {
-    throw new ImageHeaderError('image_unreachable', 'Could not fetch the header image URL. Make sure it is publicly reachable.')
+    throw new ImageHeaderError('image_unreachable', 'Não foi possível abrir a imagem do cabeçalho. Confira se o link é público.')
   }
 
   // Fetch the sample image bytes (works for our uploaded chat-media URL
@@ -99,25 +99,25 @@ export async function ensureImageHeaderHandle(
       signal: AbortSignal.timeout(10_000),
     })
   } catch {
-    throw new ImageHeaderError('image_unreachable', 'Could not fetch the header image URL. Make sure it is publicly reachable.')
+    throw new ImageHeaderError('image_unreachable', 'Não foi possível abrir a imagem do cabeçalho. Confira se o link é público.')
   }
   if (!res.ok) {
-    throw new ImageHeaderError('image_http_error', `Header image URL returned ${res.status}. It must be publicly reachable.`, String(res.status))
+    throw new ImageHeaderError('image_http_error', `O link da imagem do cabeçalho respondeu ${res.status}. Ele precisa ser público.`, String(res.status))
   }
 
   const contentType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
   if (contentType && !ALLOWED_IMAGE_TYPES.includes(contentType)) {
-    throw new ImageHeaderError('image_invalid_type', `Header image must be JPEG or PNG (got ${contentType}).`, contentType)
+    throw new ImageHeaderError('image_invalid_type', `A imagem do cabeçalho precisa ser JPEG ou PNG (recebido: ${contentType}).`, contentType)
   }
 
   const bytes = new Uint8Array(await res.arrayBuffer())
   if (bytes.byteLength === 0) {
-    throw new ImageHeaderError('image_empty', 'Header image is empty.')
+    throw new ImageHeaderError('image_empty', 'A imagem do cabeçalho está vazia.')
   }
   if (bytes.byteLength > IMAGE_MAX_BYTES) {
     throw new ImageHeaderError(
       'image_too_large',
-      `Header image is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB — Meta's limit is 5 MB.`,
+      `A imagem do cabeçalho tem ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB. O limite da Meta é 5 MB.`,
       (bytes.byteLength / 1024 / 1024).toFixed(1),
     )
   }

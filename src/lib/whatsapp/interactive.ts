@@ -89,12 +89,12 @@ function validateHeaderFooter(
 ): InteractiveValidation {
   if (header && header.length > INTERACTIVE_LIMITS.headerTextMaxLength) {
     return fail(
-      `Header exceeds the ${INTERACTIVE_LIMITS.headerTextMaxLength}-character limit.`,
+      `O cabeçalho passa do limite de ${INTERACTIVE_LIMITS.headerTextMaxLength} caracteres.`,
     )
   }
   if (footer && footer.length > INTERACTIVE_LIMITS.footerMaxLength) {
     return fail(
-      `Footer exceeds the ${INTERACTIVE_LIMITS.footerMaxLength}-character limit.`,
+      `O rodapé passa do limite de ${INTERACTIVE_LIMITS.footerMaxLength} caracteres.`,
     )
   }
   return ok()
@@ -113,16 +113,16 @@ export function validateInteractivePayload(
   payload: unknown,
 ): InteractiveValidation {
   if (!payload || typeof payload !== 'object') {
-    return fail('Interactive message payload is required.')
+    return fail('Preencha a mensagem interativa.')
   }
   const p = payload as Partial<InteractiveMessagePayload>
 
   if (typeof p.body !== 'string' || p.body.trim() === '') {
-    return fail('Interactive message body text is required.')
+    return fail('Escreva o texto da mensagem interativa.')
   }
   if (p.body.length > INTERACTIVE_LIMITS.bodyMaxLength) {
     return fail(
-      `Body text exceeds the ${INTERACTIVE_LIMITS.bodyMaxLength}-character limit.`,
+      `O texto passa do limite de ${INTERACTIVE_LIMITS.bodyMaxLength} caracteres.`,
     )
   }
   const hf = validateHeaderFooter(p.header, p.footer)
@@ -131,11 +131,11 @@ export function validateInteractivePayload(
   if (p.kind === 'buttons') {
     const buttons = (p as InteractiveButtonsPayload).buttons
     if (!Array.isArray(buttons) || buttons.length < 1) {
-      return fail('Add at least one reply button.')
+      return fail('Adicione pelo menos um botão de resposta.')
     }
     if (buttons.length > INTERACTIVE_LIMITS.maxButtons) {
       return fail(
-        `A reply-button message allows at most ${INTERACTIVE_LIMITS.maxButtons} buttons.`,
+        `A mensagem pode ter no máximo ${INTERACTIVE_LIMITS.maxButtons} botões.`,
       )
     }
     const seen = new Set<string>()
@@ -152,7 +152,7 @@ export function validateInteractivePayload(
       }
       if (b.title.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
         return fail(
-          `Button label "${b.title}" exceeds the ${INTERACTIVE_LIMITS.buttonTitleMaxLength}-character limit.`,
+          `O botão "${b.title}" passa do limite de ${INTERACTIVE_LIMITS.buttonTitleMaxLength} caracteres.`,
         )
       }
     }
@@ -165,15 +165,15 @@ export function validateInteractivePayload(
       typeof list.button_label !== 'string' ||
       list.button_label.trim() === ''
     ) {
-      return fail('The list needs a button label.')
+      return fail('Escreva o texto do botão da lista.')
     }
     if (list.button_label.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
       return fail(
-        `List button label exceeds the ${INTERACTIVE_LIMITS.buttonTitleMaxLength}-character limit.`,
+        `O texto do botão da lista passa do limite de ${INTERACTIVE_LIMITS.buttonTitleMaxLength} caracteres.`,
       )
     }
     if (!Array.isArray(list.sections) || list.sections.length < 1) {
-      return fail('Add at least one list section.')
+      return fail('Adicione pelo menos uma seção à lista.')
     }
     if (list.sections.length > INTERACTIVE_LIMITS.maxListSections) {
       return fail(
@@ -200,7 +200,7 @@ export function validateInteractivePayload(
         }
         if (row.title.length > INTERACTIVE_LIMITS.listRowTitleMaxLength) {
           return fail(
-            `List row title "${row.title}" exceeds the ${INTERACTIVE_LIMITS.listRowTitleMaxLength}-character limit.`,
+            `O título "${row.title}" passa do limite de ${INTERACTIVE_LIMITS.listRowTitleMaxLength} caracteres.`,
           )
         }
         if (
@@ -209,12 +209,12 @@ export function validateInteractivePayload(
             INTERACTIVE_LIMITS.listRowDescriptionMaxLength
         ) {
           return fail(
-            `List row description exceeds the ${INTERACTIVE_LIMITS.listRowDescriptionMaxLength}-character limit.`,
+            `A descrição da linha passa do limite de ${INTERACTIVE_LIMITS.listRowDescriptionMaxLength} caracteres.`,
           )
         }
       }
     }
-    if (total < 1) return fail('Add at least one list row.')
+    if (total < 1) return fail('Adicione pelo menos uma linha à lista.')
     if (total > INTERACTIVE_LIMITS.maxListRowsTotal) {
       return fail(
         `A list allows at most ${INTERACTIVE_LIMITS.maxListRowsTotal} rows in total.`,
@@ -223,7 +223,7 @@ export function validateInteractivePayload(
     return ok()
   }
 
-  return fail('Interactive message must be reply buttons or a list.')
+  return fail('A mensagem interativa precisa ter botões de resposta ou uma lista.')
 }
 
 /**

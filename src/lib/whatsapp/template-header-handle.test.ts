@@ -153,7 +153,7 @@ describe('ensureImageHeaderHandle', () => {
     vi.stubGlobal('fetch', fetchSpy);
 
     const p = payload({ header_media_url: 'http://169.254.169.254/latest/meta-data/' });
-    await expect(ensureImageHeaderHandle(p, 'tok')).rejects.toThrow(/publicly reachable/);
+    await expect(ensureImageHeaderHandle(p, 'tok')).rejects.toThrow(/link é público/);
 
     expect(isDeliverableUrl).toHaveBeenCalledWith('http://169.254.169.254/latest/meta-data/');
     expect(fetchSpy).not.toHaveBeenCalled();

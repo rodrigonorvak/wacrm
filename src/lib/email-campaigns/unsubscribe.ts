@@ -32,14 +32,14 @@ function normalizeEmail(email: string): string {
     !EMAIL_PATTERN.test(normalized) ||
     /[\r\n]/.test(normalized)
   ) {
-    throw new Error('A valid email address is required');
+    throw new Error('Informe um e-mail válido');
   }
   return normalized;
 }
 
 export function hashEmailAddress(accountId: string, email: string): string {
   if (!UUID_PATTERN.test(accountId)) {
-    throw new Error('A valid account ID is required');
+    throw new Error('Conta inválida');
   }
   return crypto
     .createHmac('sha256', getUnsubscribeKey('address-hash'))
@@ -53,10 +53,10 @@ export function createEmailUnsubscribeToken(
   sourceCampaignId: string | null = null
 ): string {
   if (!UUID_PATTERN.test(accountId)) {
-    throw new Error('A valid account ID is required');
+    throw new Error('Conta inválida');
   }
   if (sourceCampaignId !== null && !UUID_PATTERN.test(sourceCampaignId)) {
-    throw new Error('A valid campaign ID is required');
+    throw new Error('Campanha inválida');
   }
 
   const payload = Buffer.from(

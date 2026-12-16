@@ -50,7 +50,7 @@ async function findContact(
       .eq('phone_normalized', phone)
       .limit(1)
       .maybeSingle();
-    if (error) throw new Error('Failed to find contact by phone');
+    if (error) throw new Error('Não foi possível buscar o contato pelo telefone');
     if (data) return data as ExistingContact;
   }
 
@@ -62,7 +62,7 @@ async function findContact(
       .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
       .limit(1)
       .maybeSingle();
-    if (error) throw new Error('Failed to find contact by email');
+    if (error) throw new Error('Não foi possível buscar o contato pelo e-mail');
     if (data) return data as ExistingContact;
   }
 
@@ -101,7 +101,7 @@ async function findEventLabel(
     .select('id, name, color, webhook_move_stage_id, webhook_condition_path, webhook_condition_value')
     .eq('account_id', accountId)
     .eq('webhook_event', eventName);
-  if (error) throw new Error('Failed to find event label');
+  if (error) throw new Error('Não foi possível buscar a etiqueta do evento');
   const rules = (data ?? []) as EventLabelRule[];
 
   const matched = rules.find((rule) => {
@@ -226,7 +226,7 @@ async function seedDefaultEventLabel(
     .select(columns)
     .single();
   if (error?.code === '23505') return lookupByRule();
-  if (error || !created) throw new Error('Failed to create default event label');
+  if (error || !created) throw new Error('Não foi possível criar a etiqueta padrão do evento');
   return created as EventLabel;
 }
 
@@ -260,7 +260,7 @@ async function moveDealToLabelStage(
     .update({ stage_id: stageId })
     .eq('id', input.dealId)
     .eq('account_id', input.accountId);
-  if (error) throw new Error('Failed to move deal to label stage');
+  if (error) throw new Error('Não foi possível mover o negócio para a etapa da etiqueta');
   return { pipelineId: deal.pipeline_id as string, stageId };
 }
 
@@ -274,7 +274,7 @@ async function applyEventLabelToDeal(
     .select('id')
     .eq('account_id', input.accountId)
     .not('webhook_event', 'is', null);
-  if (error) throw new Error('Failed to list event labels');
+  if (error) throw new Error('Não foi possível listar as etiquetas do evento');
 
   const otherIds = ((eventLabels ?? []) as { id: string }[])
     .map((l) => l.id)
@@ -285,7 +285,7 @@ async function applyEventLabelToDeal(
       .delete()
       .eq('deal_id', input.dealId)
       .in('label_id', otherIds);
-    if (delError) throw new Error('Failed to remove old event labels');
+    if (delError) throw new Error('Não foi possível remover as etiquetas antigas do evento');
   }
 
   const { error: linkError } = await db.from('deal_label_links').upsert(
@@ -296,7 +296,7 @@ async function applyEventLabelToDeal(
     },
     { onConflict: 'deal_id,label_id', ignoreDuplicates: true }
   );
-  if (linkError) throw new Error('Failed to link event label');
+  if (linkError) throw new Error('Não foi possível aplicar a etiqueta do evento');
 }
 
 // Mirrors the event label as a contact tag so tag_added automations can use it.
@@ -352,7 +352,7 @@ async function syncEventContactTag(
       })
       .select('id')
       .single();
-    if (error || !created) throw new Error('Failed to create event tag');
+    if (error || !created) throw new Error('Não foi possível criar a etiqueta do evento');
     tag = created;
   }
 
@@ -375,7 +375,7 @@ export async function processUniversalLeadEvent(
     .select('deal_id, contact_id')
     .eq('id', eventId)
     .maybeSingle();
-  if (eventLookupError) throw new Error('Failed to load webhook event');
+  if (eventLookupError) throw new Error('Não foi possível carregar o evento do webhook');
   if (existingEvent?.deal_id) {
     // Already has a card: just apply an event label created after the fact.
     const eventName = readEventName(payload);
@@ -422,7 +422,7 @@ export async function processUniversalLeadEvent(
     .from('lead_integration_mappings')
     .select('source_field_id, target_type, target_key, is_required')
     .eq('integration_id', integration.id);
-  if (mappingsError) throw new Error('Failed to load webhook mappings');
+  if (mappingsError) throw new Error('Não foi possível carregar os campos do webhook');
   const mappingRows = (mappings ?? []) as unknown as UniversalMapping[];
   if (!mappingRows.length) return 'awaiting_mapping';
 
@@ -503,7 +503,7 @@ export async function processUniversalLeadEvent(
           email
         );
       }
-      if (!existingContact) throw new Error('Failed to create webhook contact');
+      if (!existingContact) throw new Error('Não foi possível criar o contato do webhook');
     } else {
       existingContact = {
         id: contact.id as string,
@@ -534,7 +534,7 @@ export async function processUniversalLeadEvent(
       .from('contacts')
       .update(contactUpdates)
       .eq('id', contactId);
-    if (contactUpdateError) throw new Error('Failed to update webhook contact');
+    if (contactUpdateError) throw new Error('Não foi possível atualizar o contato do webhook');
   }
 
   for (const mapping of values) {
@@ -547,7 +547,7 @@ export async function processUniversalLeadEvent(
       .eq('account_id', integration.account_id)
       .eq('field_name', mapping.target_key)
       .maybeSingle();
-    if (fieldLookupError) throw new Error('Failed to find custom field');
+    if (fieldLookupError) throw new Error('Não foi possível buscar o campo personalizado');
     let customFieldId = existingField?.id as string | undefined;
     if (!customFieldId) {
       const { data: createdField, error: fieldError } = await db
@@ -561,7 +561,7 @@ export async function processUniversalLeadEvent(
         .select('id')
         .single();
       if (fieldError || !createdField) {
-        throw new Error('Failed to create custom field');
+        throw new Error('Não foi possível criar o campo personalizado');
       }
       customFieldId = createdField.id as string;
     }
@@ -586,7 +586,7 @@ export async function processUniversalLeadEvent(
     .limit(1)
     .single();
   if (stageError || !stage)
-    throw new Error('Integrated pipeline has no stages');
+    throw new Error('O funil integrado não tem etapas');
 
   const eventName = readEventName(payload);
   const eventLabel = eventName
@@ -606,7 +606,7 @@ export async function processUniversalLeadEvent(
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (openDealError) throw new Error('Failed to find existing deal');
+    if (openDealError) throw new Error('Não foi possível buscar o negócio existente');
     dealId = (openDeal?.id as string | undefined) ?? null;
   }
 
@@ -632,7 +632,7 @@ export async function processUniversalLeadEvent(
       })
       .select('id')
       .single();
-    if (dealError || !deal) throw new Error('Failed to create webhook deal');
+    if (dealError || !deal) throw new Error('Não foi possível criar o negócio do webhook');
     dealId = deal.id as string;
     createdDeal = true;
   }
@@ -663,7 +663,7 @@ export async function processUniversalLeadEvent(
       deal_id: dealId,
     })
     .eq('id', eventId);
-  if (updateError) throw new Error('Failed to mark webhook event processed');
+  if (updateError) throw new Error('Não foi possível marcar o evento do webhook como processado');
 
   after(async () => {
     if (eventLabel) {

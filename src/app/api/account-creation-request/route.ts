@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (authError || !user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const { data: request, error } = await supabase
     .from("account_creation_requests")
@@ -23,7 +23,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (authError || !user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   let body: unknown;
   try {

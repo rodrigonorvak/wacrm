@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpenText, CalendarClock, CircleCheck, Plus, Tag, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AppSelect } from "@/components/ui/app-select";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 interface InboxDeal {
   id: string;
@@ -42,14 +43,20 @@ interface InboxLeadActionsProps {
   contactName?: string | null;
   onDealUpdated?: () => void;
   onOpenScripts?: () => void;
+  /** Phone: the actions open as a bottom sheet controlled by the thread header. */
+  sheet?: { open: boolean; onOpenChange: (open: boolean) => void; children?: ReactNode };
 }
+
+/** One row of the phone sheet. */
+export const SHEET_ROW =
+  "flex min-h-[54px] w-full items-center gap-3.5 rounded-2xl px-3 text-left text-[16px] text-foreground transition-colors active:bg-[var(--m-tile)] disabled:opacity-45 [-webkit-tap-highlight-color:transparent]";
 
 type Action = "labels" | "stage";
 type DealRow = Omit<InboxDeal, "labels"> & {
   deal_label_links?: { label: DealLabel | null }[];
 };
 
-export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpenScripts }: InboxLeadActionsProps) {
+export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpenScripts, sheet }: InboxLeadActionsProps) {
   const t = useTranslations("Inbox.leadActions");
   const tScheduled = useTranslations("ScheduledMessages");
   const { accountId } = useAuth();
@@ -152,6 +159,7 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
 
   function chooseAction(action: Action) {
     setExpanded(false);
+    sheet?.onOpenChange(false);
     if (!canEdit) return;
     if (deals.length === 0) {
       toast.error(t("noDeals"));
@@ -225,6 +233,37 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
 
   return (
     <>
+      {sheet ? (
+        <Sheet open={sheet.open} onOpenChange={sheet.onOpenChange}>
+          <SheetContent
+            side="bottom"
+            showCloseButton={false}
+            className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[28px] !border-0 bg-[var(--m-sheet)] px-3 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]"
+          >
+            <span aria-hidden="true" className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-foreground/15" />
+            <SheetTitle className="sr-only">Ações da conversa</SheetTitle>
+            {onOpenScripts && (
+              <button type="button" onClick={() => { sheet.onOpenChange(false); onOpenScripts(); }} className={SHEET_ROW}>
+                <BookOpenText className="size-5 text-muted-foreground" /> Script de atendimento
+              </button>
+            )}
+            <button type="button" onClick={() => { sheet.onOpenChange(false); setScheduledMessageOpen(true); }} className={SHEET_ROW}>
+              <CalendarClock className="size-5 text-muted-foreground" /> {tScheduled("title")}
+            </button>
+            {!loadingDeals && deals.length > 0 && (
+              <>
+                <button type="button" onClick={() => chooseAction("stage")} disabled={!canEdit} className={SHEET_ROW}>
+                  <CircleCheck className="size-5 text-muted-foreground" /> {t("changeStage")}
+                </button>
+                <button type="button" onClick={() => chooseAction("labels")} disabled={!canEdit} className={SHEET_ROW}>
+                  <Tag className="size-5 text-muted-foreground" /> {t("editLabels")}
+                </button>
+              </>
+            )}
+            {sheet.children}
+          </SheetContent>
+        </Sheet>
+      ) : (
       <div className="absolute bottom-3 left-3 z-20 flex flex-col items-start gap-2">
         {expanded && (
           <nav aria-label={t("actionsTitle")} className="flex flex-col items-start gap-2">
@@ -286,6 +325,7 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
           {expanded ? <X className="size-5" /> : <Plus className="size-5" />}
         </button>
       </div>
+      )}
 
       <ScheduledMessageDialog
         contactId={contactId}

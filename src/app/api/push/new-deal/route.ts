@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const supplied = request.headers.get("x-push-secret") ?? "";
   const { data: secret } = await db.from("app_secrets").select("value").eq("key", "push_hook_secret").maybeSingle();
   if (!secret?.value || !supplied || !sameSecret(supplied, secret.value as string)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
   const body = (await request.json().catch(() => ({}))) as { deal_id?: string };

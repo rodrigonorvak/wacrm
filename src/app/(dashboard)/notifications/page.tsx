@@ -253,7 +253,7 @@ export default function NotificationsPage() {
                       </span>
                       {isUnread && (
                         <span
-                          aria-label="Unread"
+                          aria-label="Não lida"
                           className="h-2 w-2 flex-shrink-0 rounded-full bg-primary"
                         />
                       )}

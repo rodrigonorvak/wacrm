@@ -48,7 +48,7 @@ async function requireOwnership(
     .eq('account_id', account.accountId)
     .maybeSingle()
   if (!flow) {
-    return { ok: false, status: 404, body: { error: 'Not found' } }
+    return { ok: false, status: 404, body: { error: 'Não encontrado' } }
   }
   return {
     ok: true,
@@ -76,7 +76,7 @@ export async function GET(
       .order('created_at', { ascending: true }),
   ])
   if (!flow) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
   }
   return NextResponse.json({ flow, nodes: nodes ?? [] })
 }
@@ -117,11 +117,11 @@ export async function PUT(
 
   const body = (await request.json().catch(() => null)) as PutBody | null
   if (!body) {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
   }
   if (body.name !== undefined && !body.name.trim()) {
     return NextResponse.json(
-      { error: 'name cannot be empty' },
+      { error: 'O nome não pode ficar vazio' },
       { status: 400 },
     )
   }

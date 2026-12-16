@@ -56,11 +56,11 @@ export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('admin');
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body) return bad('Invalid request body');
+    if (!body) return bad('Dados inválidos');
 
     const sourceType = body.source_type;
     if (!SOURCE_TYPES.includes(sourceType as SourceType)) {
-      return bad('source_type must be elementor or meta_instant_form');
+      return bad('A origem precisa ser Elementor ou Formulário Instantâneo da Meta');
     }
 
     const pipelineId = typeof body.pipeline_id === 'string' ? body.pipeline_id : '';
@@ -73,10 +73,10 @@ export async function POST(request: Request) {
       : 'v25.0';
 
     if (!pipelineId || !datasetId) {
-      return bad('pipeline_id and dataset_id are required');
+      return bad('Informe o funil e o ID do conjunto de dados');
     }
     if (sourceType === 'meta_instant_form' && !pageId) {
-      return bad('meta_page_id is required for Meta Instant Forms');
+      return bad('Informe o ID da Página para usar os Formulários Instantâneos da Meta');
     }
     if ((accessToken || pageAccessToken) && !hasValidEncryptionKey()) {
       return NextResponse.json(
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       .eq('id', pipelineId)
       .eq('account_id', accountId)
       .maybeSingle();
-    if (!pipeline) return bad('Pipeline not found for this account');
+    if (!pipeline) return bad('Funil não encontrado nesta conta');
 
     const { data: existing, error: existingError } = await supabase
       .from('meta_integrations')
@@ -108,12 +108,12 @@ export async function POST(request: Request) {
     const encryptedToken = accessToken
       ? encrypt(accessToken)
       : existing?.access_token_encrypted;
-    if (!encryptedToken) return bad('access_token is required for the first save');
+    if (!encryptedToken) return bad('Informe o token de acesso na primeira configuração');
     const encryptedPageToken = pageAccessToken
       ? encrypt(pageAccessToken)
       : existing?.page_access_token_encrypted;
     if (sourceType === 'meta_instant_form' && !encryptedPageToken) {
-      return bad('page_access_token is required for Meta Instant Forms');
+      return bad('Informe o token da Página para usar os Formulários Instantâneos da Meta');
     }
 
     const { data, error } = await supabase
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
       if (response) return response;
       throw error;
     }
-    if (!data) throw new Error('Failed to save Meta integration');
+    if (!data) throw new Error('Não foi possível salvar a integração com a Meta');
     return NextResponse.json({ integration: data });
   } catch (error) {
     return toErrorResponse(error);

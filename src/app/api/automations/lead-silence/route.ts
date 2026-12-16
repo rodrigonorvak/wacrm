@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const pipelineId = typeof body.pipeline_id === 'string' ? body.pipeline_id : ''
   if (!pipelineId) {
-    return NextResponse.json({ error: 'pipeline_id is required' }, { status: 400 })
+    return NextResponse.json({ error: 'Informe o funil' }, { status: 400 })
   }
 
   const { data: pipeline } = await account.supabase
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     .eq('id', pipelineId)
     .eq('account_id', account.accountId)
     .maybeSingle()
-  if (!pipeline) return NextResponse.json({ error: 'Pipeline not found' }, { status: 404 })
+  if (!pipeline) return NextResponse.json({ error: 'Funil não encontrado' }, { status: 404 })
 
   await ensureLeadSilenceAutomation(supabaseAdmin(), {
     accountId: account.accountId,

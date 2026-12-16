@@ -50,17 +50,17 @@ export async function GET(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (!canUseArea(platformAdmin, "results")) {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
 
     const url = new URL(request.url);
     const from = isoDate(url.searchParams.get("from"));
     const to = isoDate(url.searchParams.get("to"));
     if (url.searchParams.get("from") && !from) {
-      return NextResponse.json({ error: "from must be a date" }, { status: 400 });
+      return NextResponse.json({ error: "A data inicial é inválida" }, { status: 400 });
     }
     if (url.searchParams.get("to") && !to) {
-      return NextResponse.json({ error: "to must be a date" }, { status: 400 });
+      return NextResponse.json({ error: "A data final é inválida" }, { status: 400 });
     }
 
     const admin = supabaseAdmin();
@@ -71,7 +71,7 @@ export async function GET(request: Request) {
       .limit(100);
     if (accountsError) {
       console.error("[platform-admin/overview] accounts failed:", accountsError.message);
-      return NextResponse.json({ error: "Failed to load accounts" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível carregar as contas" }, { status: 500 });
     }
 
     const accountRows = accounts ?? [];
@@ -86,7 +86,7 @@ export async function GET(request: Request) {
       .in("account_id", accountIds);
     if (profilesError) {
       console.error("[platform-admin/overview] profiles failed:", profilesError.message);
-      return NextResponse.json({ error: "Failed to load account members" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível carregar os membros da conta" }, { status: 500 });
     }
 
     const [contacts, deals, appointments, messages, broadcasts, emails] = await Promise.all([

@@ -138,7 +138,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'cron not configured' }, { status: 503 });
   }
   if (!isAuthorized(request, secrets)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
   return processDeliveryBatch(request);
 }
@@ -164,7 +164,7 @@ async function processDeliveryBatch(request: Request) {
       recoverError.message
     );
     return NextResponse.json(
-      { error: 'Could not recover interrupted campaign deliveries.' },
+      { error: 'Não foi possível recuperar os envios interrompidos da campanha.' },
       { status: 500 }
     );
   }
@@ -178,7 +178,7 @@ async function processDeliveryBatch(request: Request) {
       finalizeError.message
     );
     return NextResponse.json(
-      { error: 'Could not finalize completed campaigns.' },
+      { error: 'Não foi possível finalizar as campanhas concluídas.' },
       { status: 500 }
     );
   }
@@ -193,7 +193,7 @@ async function processDeliveryBatch(request: Request) {
       claimError.message
     );
     return NextResponse.json(
-      { error: 'Could not claim campaign deliveries.' },
+      { error: 'Não foi possível separar os envios da campanha.' },
       { status: 500 }
     );
   }
@@ -219,7 +219,7 @@ async function processDeliveryBatch(request: Request) {
       campaignsError.message
     );
     return NextResponse.json(
-      { error: 'Could not load campaigns for delivery.' },
+      { error: 'Não foi possível carregar as campanhas para envio.' },
       { status: 500 }
     );
   }
@@ -243,7 +243,7 @@ async function processDeliveryBatch(request: Request) {
       sendersError.message
     );
     return NextResponse.json(
-      { error: 'Could not load campaign senders.' },
+      { error: 'Não foi possível carregar os remetentes da campanha.' },
       { status: 500 }
     );
   }
@@ -292,7 +292,7 @@ async function processDeliveryBatch(request: Request) {
       });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Unknown decryption error';
+        error instanceof Error ? error.message : 'Erro desconhecido ao ler a credencial';
       console.error(
         '[email-campaigns/dispatch] sender credential decrypt failed:',
         message
@@ -330,7 +330,7 @@ async function processDeliveryBatch(request: Request) {
       }
       if (!recorded) {
         return NextResponse.json(
-          { error: 'Could not record failed campaign deliveries.' },
+          { error: 'Não foi possível registrar as falhas de envio da campanha.' },
           { status: 500 }
         );
       }
@@ -351,7 +351,7 @@ async function processDeliveryBatch(request: Request) {
     if (preparationError) {
       if (!(await recordDelivery(admin, job, 'failed', preparationError))) {
         return NextResponse.json(
-          { error: 'Could not record failed campaign deliveries.' },
+          { error: 'Não foi possível registrar as falhas de envio da campanha.' },
           { status: 500 }
         );
       }
@@ -365,7 +365,7 @@ async function processDeliveryBatch(request: Request) {
         !(await recordDelivery(admin, job, 'failed', 'CAMPAIGN_UNAVAILABLE'))
       ) {
         return NextResponse.json(
-          { error: 'Could not record failed campaign deliveries.' },
+          { error: 'Não foi possível registrar as falhas de envio da campanha.' },
           { status: 500 }
         );
       }
@@ -379,7 +379,7 @@ async function processDeliveryBatch(request: Request) {
         !(await recordDelivery(admin, job, 'skipped', 'RECIPIENT_UNSUBSCRIBED'))
       ) {
         return NextResponse.json(
-          { error: 'Could not record skipped campaign deliveries.' },
+          { error: 'Não foi possível registrar os envios ignorados da campanha.' },
           { status: 500 }
         );
       }
@@ -398,7 +398,7 @@ async function processDeliveryBatch(request: Request) {
       );
       const baseUrl = resolveInviteBaseUrl(request);
       if (!baseUrl) {
-        throw new Error('Could not resolve the public URL for open tracking');
+        throw new Error('Não foi possível definir a URL pública do rastreio de abertura');
       }
       const rendered = renderEmailCampaign(
         prepared.campaign.subject,
@@ -429,7 +429,7 @@ async function processDeliveryBatch(request: Request) {
 
     if (!(await recordDelivery(admin, job, deliveryStatus, deliveryError))) {
       return NextResponse.json(
-        { error: 'Could not record campaign delivery result.' },
+        { error: 'Não foi possível registrar o resultado do envio da campanha.' },
         { status: 500 }
       );
     }
@@ -447,7 +447,7 @@ async function processDeliveryBatch(request: Request) {
       releaseError.message
     );
     return NextResponse.json(
-      { error: 'Could not release campaign delivery leases.' },
+      { error: 'Não foi possível liberar os envios da campanha.' },
       { status: 500 }
     );
   }
@@ -461,7 +461,7 @@ async function processDeliveryBatch(request: Request) {
       finalizationError.message
     );
     return NextResponse.json(
-      { error: 'Could not finalize completed campaigns.' },
+      { error: 'Não foi possível finalizar as campanhas concluídas.' },
       { status: 500 }
     );
   }

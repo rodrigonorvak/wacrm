@@ -99,7 +99,7 @@ export async function POST(
       );
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Unknown decryption error';
+        error instanceof Error ? error.message : 'Erro desconhecido ao ler a credencial';
       console.error('[email-senders/test] credential decrypt failed:', message);
       return NextResponse.json(
         {

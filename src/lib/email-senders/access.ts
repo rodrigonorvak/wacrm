@@ -23,7 +23,7 @@ export async function requireEmailSenderAdmin() {
       '[email-senders/access] feature lookup failed:',
       platformAdminResult.error?.message ?? featureResult.error?.message
     );
-    throw new Error('Could not verify email sender access');
+    throw new Error('Não foi possível verificar o acesso ao remetente de e-mail');
   }
   if (
     (platformAdminResult.data?.active !== true || platformAdminResult.data.role === 'collaborator') &&

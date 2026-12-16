@@ -28,7 +28,7 @@ export function AutomationEmailHistory() {
     setError(false);
     try {
       const response = await fetch(`/api/email/automation-history?page=${page}`, { signal, cache: 'no-store' });
-      if (!response.ok) throw new Error(`Automation history request failed: ${response.status}`);
+      if (!response.ok) throw new Error(`Falha ao carregar o histórico da automação: ${response.status}`);
       const payload = await response.json() as { emails: AutomationEmail[]; hasMore: boolean };
       if (signal.aborted) return;
       setEmails(payload.emails);

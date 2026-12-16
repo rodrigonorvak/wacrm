@@ -49,7 +49,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
     await expectSendError(
       { ...base, messageType: 'carrier-pigeon' },
       400,
-      /Unsupported message_type/
+      /Tipo de mensagem não compatível/
     );
   });
 
@@ -57,7 +57,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
     await expectSendError(
       { ...base, messageType: 'text' },
       400,
-      /content_text is required/
+      /Escreva o texto da mensagem/
     );
   });
 
@@ -65,7 +65,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
     await expectSendError(
       { ...base, messageType: 'template' },
       400,
-      /template_name is required/
+      /Escolha o modelo/
     );
   });
 
@@ -74,7 +74,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
       await expectSendError(
         { ...base, messageType: kind },
         400,
-        /media_url is required/
+        /Envie o arquivo/
       );
     }
   });
@@ -88,7 +88,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
         contentText: 'a'.repeat(1025),
       },
       400,
-      /1024-character limit/
+      /limite de 1024 caracteres/
     );
   });
 
@@ -97,7 +97,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
     await expectSendError(
       { ...base, messageType: 'interactive' },
       400,
-      /payload is required/
+      /Preencha a mensagem interativa/
     );
     // Too many buttons.
     await expectSendError(
@@ -116,7 +116,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
         },
       },
       400,
-      /at most 3 buttons/
+      /no máximo 3 botões/
     );
     // Over-long button title.
     await expectSendError(
@@ -130,7 +130,7 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
         },
       },
       400,
-      /20-character limit/
+      /limite de 20 caracteres/
     );
   });
 

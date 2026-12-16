@@ -378,7 +378,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
           return;
         }
         if (!emailResponse.ok) {
-          throw new Error(`Email history request failed with status ${emailResponse.status}`);
+          throw new Error(`Falha ao carregar o histórico de e-mails: ${emailResponse.status}`);
         }
         const emailResult = (await emailResponse.json()) as { emails: EmailHistoryEntry[] };
         const rows = (historyResult.data as unknown as DealStageHistoryRow[] | null) ?? [];

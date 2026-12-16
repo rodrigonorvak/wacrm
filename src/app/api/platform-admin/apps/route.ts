@@ -13,14 +13,14 @@ async function requireSuperAdmin() {
 export async function GET() {
   try {
     const ctx = await requireSuperAdmin()
-    if (!ctx) return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+    if (!ctx) return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     const { data, error } = await supabaseAdmin()
       .from('platform_meta_apps')
       .select('*')
       .order('created_at', { ascending: false })
     if (error) {
       console.error('[platform-admin/apps] list failed:', error.message)
-      return NextResponse.json({ error: 'Failed to load apps' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar os apps' }, { status: 500 })
     }
     return NextResponse.json({ apps: (data as MetaAppRow[]).map(toPublicMetaApp) })
   } catch (error) {
@@ -31,9 +31,9 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const ctx = await requireSuperAdmin()
-    if (!ctx) return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+    if (!ctx) return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-    if (!body) return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
+    if (!body) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
 
     const patch = buildMetaAppPatch(body, false)
     if (!patch.name || !patch.app_id) {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       const duplicate = error.code === '23505'
       if (!duplicate) console.error('[platform-admin/apps] create failed:', error.message)
       return NextResponse.json(
-        { error: duplicate ? 'Já existe um app com esse App ID' : 'Failed to create app' },
+        { error: duplicate ? 'Já existe um app com esse App ID' : 'Não foi possível criar o app' },
         { status: duplicate ? 409 : 500 },
       )
     }

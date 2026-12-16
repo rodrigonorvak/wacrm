@@ -19,7 +19,7 @@ export async function GET(
 
   const { userId, fileName } = await params
   if (!USER_ID_PATTERN.test(userId) || !FILE_NAME_PATTERN.test(fileName)) {
-    return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Foto não encontrada' }, { status: 404 })
   }
 
   const { data: profile, error: profileError } = await ctx.supabase
@@ -30,12 +30,12 @@ export async function GET(
     .maybeSingle()
 
   if (profileError || !profile?.avatar_url) {
-    return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Foto não encontrada' }, { status: 404 })
   }
 
   const avatar = parseAvatarObjectPath(profile.avatar_url, userId)
   if (!avatar || avatar.fileName !== fileName) {
-    return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Foto não encontrada' }, { status: 404 })
   }
 
   const { data, error } = await supabaseAdmin()
@@ -44,7 +44,7 @@ export async function GET(
     .createSignedUrl(avatar.path, 60)
 
   if (error || !data?.signedUrl) {
-    return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Foto não encontrada' }, { status: 404 })
   }
 
   const response = NextResponse.redirect(data.signedUrl, 307)

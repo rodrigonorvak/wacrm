@@ -21,7 +21,7 @@ import { decrypt } from '@/lib/whatsapp/encryption'
 /** Connecting portfolios and reading the whole list again: only the owner. */
 export async function requireAdsOwner(): Promise<PlatformAdminContext> {
   const context = await requirePlatformAdmin()
-  if (context.role !== 'super_admin') throw new ForbiddenError('Super administrator access required')
+  if (context.role !== 'super_admin') throw new ForbiddenError('Acesso restrito ao administrador mestre')
   return context
 }
 

@@ -85,7 +85,7 @@ function buildHeaderComponent(
     const value = params.headerText;
     if (!value || !value.trim()) {
       throw new Error(
-        'Header text variable {{1}} requires a value — pass headerText.',
+        'Preencha o valor da variável {{1}} do cabeçalho.',
       );
     }
     return {
@@ -132,7 +132,7 @@ function buildBodyComponent(
   if (varCount === 0 && body.length === 0) return null;
   if (body.length < varCount) {
     throw new Error(
-      `Body has ${varCount} variable(s) but only ${body.length} value(s) were supplied.`,
+      `O texto tem ${varCount} variável(is), mas só ${body.length} valor(es) foram informados.`,
     );
   }
   // Trim to the variable count — extra values are dropped silently so
@@ -175,7 +175,7 @@ function buildButtonComponent(
       // the button's index in the template's buttons array.
       if (!override || !override.trim()) {
         throw new Error(
-          `URL button #${index + 1} uses {{1}} — requires a buttonParams[${index}] value.`,
+          `Preencha o valor da variável {{1}} do botão de link ${index + 1}.`,
         );
       }
       return {

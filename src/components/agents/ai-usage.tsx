@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/dashboard/skeleton';
 import { BarChart } from '@/components/tremor/bar-chart';
 import { formatCompactNumber } from '@/lib/currency';
 import { format, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 interface UsageResponse {
   window_days: number;
@@ -70,13 +71,13 @@ export function AiUsageCard() {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(json?.error ?? 'Failed to load usage');
+        toast.error(json?.error ?? 'Não foi possível carregar o uso');
         setData(null);
         return;
       }
       setData(json as UsageResponse);
     } catch {
-      toast.error('Failed to load usage');
+      toast.error('Não foi possível carregar o uso');
       setData(null);
     } finally {
       setLoading(false);
@@ -95,7 +96,7 @@ export function AiUsageCard() {
   if (profileLoading || !canView) return null;
 
   const chartData =
-    data?.daily.map((d) => ({ day: format(parseISO(d.date), 'MMM d'), Tokens: d.tokens })) ??
+    data?.daily.map((d) => ({ day: format(parseISO(d.date), 'd MMM', { locale: ptBR }), Tokens: d.tokens })) ??
     [];
   const hasSpend = (data?.totals.total_tokens ?? 0) > 0;
 
@@ -105,11 +106,10 @@ export function AiUsageCard() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
-              <BarChart3 className="h-4 w-4 text-primary" /> Token usage
+              <BarChart3 className="h-4 w-4 text-primary" /> Uso de tokens
             </CardTitle>
             <CardDescription>
-              Tokens spent on your provider key by drafts and the auto-reply
-              bot. Counts only — no message content is stored here.
+              Tokens gastos na sua chave do provedor com rascunhos e respostas automáticas. Só os totais: nenhum conteúdo de mensagem fica salvo aqui.
             </CardDescription>
           </div>
           <Select
@@ -122,7 +122,7 @@ export function AiUsageCard() {
             <SelectContent>
               {WINDOWS.map((w) => (
                 <SelectItem key={w} value={String(w)}>
-                  Last {w} days
+                  Últimos {w} dias
                 </SelectItem>
               ))}
             </SelectContent>
@@ -135,23 +135,23 @@ export function AiUsageCard() {
         ) : !hasSpend ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground">
             <BarChart3 className="h-8 w-8 opacity-40" />
-            <p>No AI usage in the last {data.window_days} days yet.</p>
+            <p>Ainda não houve uso de IA nos últimos {data.window_days} dias.</p>
             <p className="text-xs">
-              This fills in as the assistant drafts and auto-replies.
+              Os dados aparecem conforme o assistente cria rascunhos e responde.
             </p>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Total tokens" value={formatCompactNumber(data.totals.total_tokens)} />
-              <Stat label="LLM calls" value={String(data.totals.calls)} />
+              <Stat label="Total de tokens" value={formatCompactNumber(data.totals.total_tokens)} />
+              <Stat label="Chamadas à IA" value={String(data.totals.calls)} />
               <Stat
-                label="Auto-reply"
+                label="Resposta automática"
                 value={formatCompactNumber(data.by_mode.auto_reply.tokens)}
                 icon={Bot}
               />
               <Stat
-                label="Drafts"
+                label="Rascunhos"
                 value={formatCompactNumber(data.by_mode.draft.tokens)}
                 icon={PencilLine}
               />
@@ -159,7 +159,7 @@ export function AiUsageCard() {
 
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">
-                Tokens per day
+                Tokens por dia
               </p>
               <BarChart
                 data={chartData}
@@ -176,7 +176,7 @@ export function AiUsageCard() {
             {data.by_model.length > 0 && (
               <div>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  By model
+                  Por modelo
                 </p>
                 <ul className="divide-y divide-border rounded-md border border-border">
                   {data.by_model.map((m) => (
@@ -191,8 +191,8 @@ export function AiUsageCard() {
                         </span>
                       </span>
                       <span className="flex-shrink-0 tabular-nums text-muted-foreground">
-                        {formatCompactNumber(m.tokens)} tok · {m.calls}{' '}
-                        {m.calls === 1 ? 'call' : 'calls'}
+                        {formatCompactNumber(m.tokens)} tokens · {m.calls}{' '}
+                        {m.calls === 1 ? 'chamada' : 'chamadas'}
                       </span>
                     </li>
                   ))}
@@ -202,8 +202,7 @@ export function AiUsageCard() {
 
             {data.truncated && (
               <p className="text-xs text-muted-foreground">
-                Showing a partial window — usage is high enough that only the
-                most recent records are summarized here.
+                Mostrando só uma parte do período: o uso é alto, então só os registros mais recentes entram no resumo.
               </p>
             )}
           </>

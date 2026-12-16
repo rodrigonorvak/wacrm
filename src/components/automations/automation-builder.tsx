@@ -319,7 +319,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
       try {
         const response = await fetch("/api/email/templates", { cache: "no-store" })
         const payload = (await response.json()) as { templates?: EmailAutomationTemplate[]; error?: string }
-        if (!response.ok) throw new Error(payload.error ?? "Failed to load email templates")
+        if (!response.ok) throw new Error(payload.error ?? "Não foi possível carregar os modelos de e-mail")
         if (!cancelled) setEmailTemplates(payload.templates ?? [])
       } catch (error) {
         console.error("[automations] email templates could not be loaded:", error)
@@ -786,7 +786,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
           body?.issues?.[0]
         if (firstIssue?.message) {
           toast.error(firstIssue.message, {
-            description: firstIssue.path ? `at ${firstIssue.path}` : undefined,
+            description: firstIssue.path ? `em ${firstIssue.path}` : undefined,
           })
         } else {
           toast.error(body?.error ?? t("toasts.saveFailed"))

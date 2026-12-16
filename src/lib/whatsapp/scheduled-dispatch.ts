@@ -27,7 +27,7 @@ async function setResult(
     })
     .eq('id', id).in('status', ['processing', 'uncertain'])
     .select('id').maybeSingle();
-  if (error || !data) throw new Error(`Unable to record scheduled message result: ${error?.message ?? 'row not found'}`);
+  if (error || !data) throw new Error(`Não foi possível registrar o resultado da mensagem agendada: ${error?.message ?? 'registro não encontrado'}`);
 }
 
 async function processSchedule(db: SupabaseClient, row: Schedule) {

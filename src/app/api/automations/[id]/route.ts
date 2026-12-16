@@ -21,7 +21,7 @@ export async function GET(
   const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   let supportSession
   try {
     supportSession = await getPlatformAdminSupportSession(user.id)
@@ -36,8 +36,8 @@ export async function GET(
       .eq('account_id', supportSession.accountId)
       .eq('user_id', user.id)
       .maybeSingle()
-    if (error) return NextResponse.json({ error: 'Could not load automation' }, { status: 500 })
-    if (!automation) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (error) return NextResponse.json({ error: 'Não foi possível carregar a automação' }, { status: 500 })
+    if (!automation) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
     return NextResponse.json(
       { automation, steps: await loadStepsTree(id) },
       { headers: { 'Cache-Control': 'no-store' } },
@@ -61,7 +61,7 @@ export async function GET(
     .maybeSingle()
 
   if (error) return serverError(error)
-  if (!automation) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (!automation) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const steps = await loadStepsTree(id)
   return NextResponse.json({ automation, steps })
@@ -75,7 +75,7 @@ export async function PATCH(
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   let supportSession
   try {
     supportSession = await getPlatformAdminSupportSession(user.id)
@@ -94,9 +94,9 @@ export async function PATCH(
   }
 
   const body = await request.json().catch(() => null)
-  if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  if (!body) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
   if ('is_active' in body && typeof body.is_active !== 'boolean') {
-    return NextResponse.json({ error: 'is_active must be a boolean' }, { status: 400 })
+    return NextResponse.json({ error: 'Informe se a automação deve ficar ativa' }, { status: 400 })
   }
 
   const admin = supabaseAdmin()
@@ -110,10 +110,10 @@ export async function PATCH(
     .eq('account_id', accountId)
     .maybeSingle()
   if (!existing || existing.user_id !== user.id) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
   }
   if (supportSession && existing.is_active) {
-    return NextResponse.json({ error: 'Active automations cannot be changed during support access.' }, { status: 403 })
+    return NextResponse.json({ error: 'Automações ativas não podem ser alteradas durante o acesso de suporte.' }, { status: 403 })
   }
 
   const update: Record<string, unknown> = {}
@@ -135,7 +135,7 @@ export async function PATCH(
     typeof update.is_active === 'boolean' ? update.is_active : existing.is_active
   if (supportSession && willBeActive) {
     return NextResponse.json(
-      { error: 'Automations created during support access must remain drafts until approved by the account owner.' },
+      { error: 'Automações criadas durante o acesso de suporte ficam como rascunho até o dono da conta aprovar.' },
       { status: 403 },
     )
   }
@@ -154,7 +154,7 @@ export async function PATCH(
     if (issues.length > 0) {
       return NextResponse.json(
         {
-          error: 'Cannot keep automation active with invalid configuration',
+          error: 'Não é possível manter a automação ativa com a configuração incompleta',
           issues,
         },
         { status: 400 },
@@ -173,7 +173,7 @@ export async function PATCH(
       })
       if (auditError) {
         console.error('[automations] support-mode audit failed:', auditError.message)
-        return NextResponse.json({ error: 'Could not record support action audit' }, { status: 500 })
+        return NextResponse.json({ error: 'Não foi possível registrar a ação de suporte' }, { status: 500 })
       }
     }
     const { error: updErr } = await admin
@@ -195,7 +195,7 @@ export async function PATCH(
       })
       if (auditError) {
         console.error('[automations] support-mode audit failed:', auditError.message)
-        return NextResponse.json({ error: 'Could not record support action audit' }, { status: 500 })
+        return NextResponse.json({ error: 'Não foi possível registrar a ação de suporte' }, { status: 500 })
       }
     }
     const err = await replaceSteps(id, body.steps as BuilderStepInput[])
@@ -213,7 +213,7 @@ export async function DELETE(
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   let supportSession
   try {
     supportSession = await getPlatformAdminSupportSession(user.id)
@@ -238,10 +238,10 @@ export async function DELETE(
     .eq('id', id)
     .eq('account_id', accountId)
     .maybeSingle()
-  if (lookupError) return NextResponse.json({ error: 'Could not load automation' }, { status: 500 })
-  if (!automation || automation.user_id !== user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (lookupError) return NextResponse.json({ error: 'Não foi possível carregar a automação' }, { status: 500 })
+  if (!automation || automation.user_id !== user.id) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
   if (supportSession && automation.is_active) {
-    return NextResponse.json({ error: 'Active automations cannot be deleted during support access.' }, { status: 403 })
+    return NextResponse.json({ error: 'Automações ativas não podem ser excluídas durante o acesso de suporte.' }, { status: 403 })
   }
   if (supportSession) {
     const { error: auditError } = await admin.from('platform_admin_access_audit').insert({
@@ -253,7 +253,7 @@ export async function DELETE(
     })
     if (auditError) {
       console.error('[automations] support-mode audit failed:', auditError.message)
-      return NextResponse.json({ error: 'Could not record support action audit' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível registrar a ação de suporte' }, { status: 500 })
     }
   }
 

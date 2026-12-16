@@ -187,14 +187,14 @@ describe("send to pipeline", () => {
         p_pipeline_id: "p1", p_stage_id: "stage1", p_conversation_id: "conv1",
       },
     });
-    expect(JSON.stringify(h.state.logUpdates)).toContain(created ? "deal created" : "existing deal preserved");
+    expect(JSON.stringify(h.state.logUpdates)).toContain(created ? "negócio criado" : "negócio existente mantido");
   });
 
   it("records RPC errors as failures", async () => {
     prepare();
     h.state.pipelineError = { message: "invalid stage" };
     await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType: "any_inbound_message", contactId: "c1" });
-    expect(JSON.stringify(h.state.logUpdates)).toContain("send_to_pipeline failed: invalid stage");
+    expect(JSON.stringify(h.state.logUpdates)).toContain("falha ao enviar para o funil: invalid stage");
   });
 
   it("registers the reply move only for a newly created lead", async () => {
@@ -654,7 +654,7 @@ describe("tag_added — conversation policy", () => {
 
     expect(h.state.logUpdates).toContainEqual(expect.objectContaining({
       status: "failed",
-      error_message: "tag_added automation cannot send: contact has no existing conversation",
+      error_message: "automação de etiqueta adicionada não pode enviar: o contato não tem conversa aberta",
     }));
   });
 });

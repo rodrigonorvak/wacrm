@@ -42,6 +42,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#f0f0f2",
   colorScheme: "light",
+  // Android: the keyboard shrinks the page, so the composer stays above it.
+  interactiveWidget: "resizes-content",
 };
 
 // Inline boot script applies the saved accent before React hydrates.

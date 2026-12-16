@@ -835,7 +835,7 @@ export function PipelineSettings({
                             ? "var(--foreground)"
                             : "transparent",
                       }}
-                      aria-label={`Pick color ${color}`}
+                      aria-label={`Escolher a cor ${color}`}
                     />
                   ))}
                 </div>

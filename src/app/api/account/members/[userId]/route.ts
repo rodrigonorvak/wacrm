@@ -37,7 +37,7 @@ function rpcErrorToResponse(err: PostgrestError): NextResponse {
   }
   console.error("[members route] unexpected RPC error:", err);
   return NextResponse.json(
-    { error: "Failed to update member" },
+    { error: "Não foi possível atualizar o membro" },
     { status: 500 },
   );
 }
@@ -64,7 +64,7 @@ export async function PATCH(
 
     if (!isAccountRole(role)) {
       return NextResponse.json(
-        { error: "'role' must be one of owner, admin, agent, viewer" },
+        { error: "Escolha um papel válido: proprietário, administrador, atendente ou visualizador" },
         { status: 400 },
       );
     }
@@ -75,7 +75,7 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "Use POST /api/account/transfer-ownership to promote a member to owner",
+            "Para tornar um membro proprietário, use a transferência de propriedade",
         },
         { status: 400 },
       );

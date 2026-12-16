@@ -20,6 +20,8 @@ import { useIsMaster } from '@/hooks/use-is-master';
 
 interface EmbeddedConfig {
   available: boolean;
+  /** The lookup itself failed, so availability is unknown. */
+  failed?: boolean;
   appId?: string;
   configId?: string;
   apiVersion?: string;
@@ -84,10 +86,12 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
 
   const refresh = useCallback(async () => {
     const [cfg, conn] = await Promise.all([
-      fetch('/api/whatsapp/embedded/config').then((r) => r.json()).catch(() => null),
+      fetch('/api/whatsapp/embedded/config')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
       fetch('/api/whatsapp/config').then((r) => r.json()).catch(() => null),
     ]);
-    setConfig(cfg ?? { available: false });
+    setConfig(cfg ?? { available: false, failed: true });
     setStatus({
       connected: !!conn?.connected,
       phone: conn?.phone_info?.display_phone_number ?? null,
@@ -117,7 +121,16 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? 'Falha ao concluir a conexão.');
-      if (data.webhook_error) {
+      if (data.pin) {
+        toast.info(`Número ativado. Anote o PIN: ${data.pin}`, {
+          description: 'A Meta pede esse PIN se você ativar o número de novo em outro lugar.',
+          duration: Infinity,
+          closeButton: true,
+        });
+      }
+      if (data.registration_error) {
+        toast.error(`Número salvo, mas a Meta não ativou: ${data.registration_error}`);
+      } else if (data.webhook_error) {
         toast.error(`Número conectado, mas as mensagens ainda não chegam ao CRM: ${data.webhook_error}`);
       } else {
         toast.success('WhatsApp conectado!');
@@ -245,11 +258,16 @@ function WhatsAppPlugin({ onBack }: { onBack: () => void }) {
             </div>
 
             {!config.available ? (
-              <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                O Cadastro Incorporado ainda não está disponível: o administrador da
-                plataforma precisa cadastrar e ativar o app Meta (com Config ID e App
-                Secret) em Configurações → Apps.
-              </p>
+              <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                <p>
+                  {config.failed
+                    ? 'Não foi possível carregar a conexão com a Meta agora.'
+                    : 'O Cadastro Incorporado não está disponível. Se continuar assim, o administrador da plataforma precisa ativar o app Meta em Configurações → Apps.'}
+                </p>
+                <Button variant="outline" size="sm" onClick={() => void refresh()}>
+                  Tentar de novo
+                </Button>
+              </div>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <Button onClick={connect} disabled={busy}>

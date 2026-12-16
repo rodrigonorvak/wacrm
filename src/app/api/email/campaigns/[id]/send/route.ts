@@ -163,7 +163,7 @@ export async function POST(
       decryptSenderPassword(sender.encrypted_password);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Unknown decryption error';
+        error instanceof Error ? error.message : 'Erro desconhecido ao ler a credencial';
       console.error(
         '[email-campaigns/send] credential decrypt failed:',
         message

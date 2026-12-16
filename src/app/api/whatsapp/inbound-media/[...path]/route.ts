@@ -24,7 +24,7 @@ export async function GET(
     path[2] === '.' ||
     path[2] === '..'
   ) {
-    return NextResponse.json({ error: 'Media not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
   }
 
   const { data, error } = await supabaseAdmin()
@@ -33,7 +33,7 @@ export async function GET(
     .createSignedUrl(path.join('/'), 60)
 
   if (error || !data?.signedUrl) {
-    return NextResponse.json({ error: 'Media not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
   }
 
   const response = NextResponse.redirect(data.signedUrl, 307)

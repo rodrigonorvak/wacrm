@@ -105,14 +105,14 @@ export async function POST(request: Request) {
     try {
       payload = (await request.json()) as TemplatePayload
     } catch {
-      return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })
+      return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 })
     }
 
     if (payload.category === 'Authentication') {
       return NextResponse.json(
         {
           error:
-            'AUTHENTICATION templates are not yet supported here — create them in Meta WhatsApp Manager and use "Sync from Meta".',
+            'Modelos de autenticação ainda não são aceitos aqui. Crie no Gerenciador do WhatsApp da Meta e use "Sincronizar da Meta".',
         },
         { status: 400 },
       )
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       validateTemplatePayload(payload)
     } catch (e) {
       return NextResponse.json(
-        { error: e instanceof Error ? e.message : 'Validation failed.' },
+        { error: e instanceof Error ? e.message : 'Há campos inválidos.' },
         { status: 400 },
       )
     }
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              'WhatsApp not configured. Connect your WhatsApp Business account in Settings first.',
+              'O WhatsApp não está configurado. Conecte sua conta em Configurações primeiro.',
           },
           { status: 400 },
         )
@@ -156,7 +156,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              'WABA (WhatsApp Business Account) ID missing. Re-connect your account in Settings.',
+              'Falta o ID da conta do WhatsApp Business. Conecte o WhatsApp de novo em Configurações.',
           },
           { status: 400 },
         )
@@ -182,7 +182,7 @@ export async function POST(request: Request) {
           )
         }
         return NextResponse.json(
-          { error: e instanceof Error ? e.message : 'Header image upload failed.' },
+          { error: e instanceof Error ? e.message : 'Falha ao enviar a imagem do cabeçalho.' },
           { status: 400 },
         )
       }
@@ -197,7 +197,7 @@ export async function POST(request: Request) {
         metaTemplateId = meta.id
         metaStatus = meta.status
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Meta submit failed.'
+        const message = e instanceof Error ? e.message : 'A Meta não aceitou o modelo.'
         // Persist the failure so the user can retry; row stays DRAFT
         // until they fix and re-submit.
         await upsertTemplateRow(
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error: isRateLimit
-              ? 'Meta rate limit hit (100 template creates per hour). Try again later.'
+              ? 'Limite da Meta atingido (100 modelos por hora). Tente mais tarde.'
               : message,
           },
           { status: isRateLimit ? 429 : 502 },
@@ -237,7 +237,7 @@ export async function POST(request: Request) {
       // so the user can recover via "Sync from Meta".
       return NextResponse.json(
         {
-          error: `Submitted to Meta but failed to save locally: ${upsertErr.message}. Run "Sync from Meta" to recover.`,
+          error: `Enviado à Meta, mas não salvo no CRM: ${upsertErr.message}. Use "Sincronizar da Meta" para corrigir.`,
           meta_template_id: metaTemplateId,
         },
         { status: 500 },
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : 'Failed to submit template.',
+          error instanceof Error ? error.message : 'Não foi possível enviar o modelo.',
       },
       { status: 500 },
     )

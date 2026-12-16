@@ -16,11 +16,11 @@ export async function GET(
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (platformAdmin.role !== "super_admin") {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
     const { id } = await params;
     if (!UUID_PATTERN.test(id)) {
-      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+      return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
     const { data, error } = await supabaseAdmin()
@@ -29,7 +29,7 @@ export async function GET(
       .eq("account_id", id);
     if (error) {
       console.error("[platform-admin/account-features] load failed:", error.message);
-      return NextResponse.json({ error: "Could not load feature access" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível carregar o acesso aos recursos" }, { status: 500 });
     }
 
     const features = { ...DEFAULT_PLATFORM_FEATURE_ACCESS };
@@ -49,21 +49,21 @@ export async function PATCH(
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (platformAdmin.role !== "super_admin") {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
     const { id } = await params;
     if (!UUID_PATTERN.test(id)) {
-      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+      return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
     let body: { feature?: unknown; enabled?: unknown };
     try {
       body = (await request.json()) as { feature?: unknown; enabled?: unknown };
     } catch {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+      return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
     }
     if (!isPlatformFeatureKey(body.feature) || typeof body.enabled !== "boolean") {
-      return NextResponse.json({ error: "Invalid feature access update" }, { status: 400 });
+      return NextResponse.json({ error: "Alteração de acesso inválida" }, { status: 400 });
     }
 
     const admin = supabaseAdmin();
@@ -73,7 +73,7 @@ export async function PATCH(
       .eq("id", id)
       .maybeSingle();
     if (accountError || !account) {
-      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+      return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
     const { error } = await admin.from("account_feature_access").upsert(
@@ -88,7 +88,7 @@ export async function PATCH(
     );
     if (error) {
       console.error("[platform-admin/account-features] update failed:", error.message);
-      return NextResponse.json({ error: "Could not update feature access" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível atualizar o acesso aos recursos" }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true });

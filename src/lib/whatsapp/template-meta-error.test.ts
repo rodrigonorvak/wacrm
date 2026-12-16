@@ -70,7 +70,7 @@ describe('template Meta API errors', () => {
     });
     await expect(request).rejects.toMatchObject({
       name: 'MetaTemplateApiError',
-      message: 'Meta API error: 429',
+      message: 'Erro da Meta: 429',
       status: 429,
     } satisfies Partial<MetaTemplateApiError>);
   });

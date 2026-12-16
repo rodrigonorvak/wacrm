@@ -21,7 +21,7 @@ export async function POST(
     .in('status', ['failed', 'received'])
     .maybeSingle();
   if (eventError || !event) {
-    return NextResponse.json({ error: 'Failed event not found' }, { status: 404 });
+    return NextResponse.json({ error: 'Evento com falha não encontrado' }, { status: 404 });
   }
   if (event.deal_id) {
     await supabase.from('lead_integration_events').update({
@@ -43,7 +43,7 @@ export async function POST(
     .eq('account_id', accountId)
     .maybeSingle();
   if (!integration) {
-    return NextResponse.json({ error: 'Integration not found' }, { status: 404 });
+    return NextResponse.json({ error: 'Integração não encontrada' }, { status: 404 });
   }
 
   if (integration.provider === 'universal') {
@@ -62,12 +62,12 @@ export async function POST(
       }
       return NextResponse.json({ success: true, status });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to retry event';
+      const message = error instanceof Error ? error.message : 'Não foi possível reprocessar o evento';
       await supabase
         .from('lead_integration_events')
         .update({ error_message: message })
         .eq('id', id);
-      return NextResponse.json({ error: 'Failed to retry event' }, { status: 500 });
+      return NextResponse.json({ error: 'Não foi possível reprocessar o evento' }, { status: 500 });
     }
   }
 
@@ -86,7 +86,7 @@ export async function POST(
     .filter((mapping) => mapping.is_required && !values.get(mapping.target_key))
     .map((mapping) => mapping.target_key);
   if (missing.length > 0 || !values.get('phone')) {
-    const message = missing.length > 0 ? `Missing fields: ${missing.join(', ')}` : 'Phone is required';
+    const message = missing.length > 0 ? `Campos faltando: ${missing.join(', ')}` : 'Informe o telefone';
     await supabase.from('lead_integration_events').update({ error_message: message }).eq('id', id);
     return NextResponse.json({ error: message }, { status: 422 });
   }
@@ -116,7 +116,7 @@ export async function POST(
           .insert({ account_id: accountId, user_id: auditUserId, field_name: mapping.target_key, field_type: 'text' })
           .select('id')
           .single();
-        if (fieldError || !createdField) throw new Error('Failed to create custom field');
+        if (fieldError || !createdField) throw new Error('Não foi possível criar o campo personalizado');
         customFieldId = createdField.id as string;
       }
       await supabase.from('contact_custom_values').upsert(
@@ -131,7 +131,7 @@ export async function POST(
       .order('position')
       .limit(1)
       .single();
-    if (!stage) throw new Error('Integrated pipeline has no stages');
+    if (!stage) throw new Error('O funil integrado não tem etapas');
 
     const { data: deal, error: dealError } = await supabase
       .from('deals')
@@ -148,7 +148,7 @@ export async function POST(
       })
       .select('id, stage_id')
       .single();
-    if (dealError || !deal) throw new Error('Failed to create lead deal');
+    if (dealError || !deal) throw new Error('Não foi possível criar o negócio do lead');
 
     await supabase.from('lead_integration_events').update({
       status: 'processed',
@@ -168,8 +168,8 @@ export async function POST(
     });
     return NextResponse.json({ success: true, contact_id: contactId, deal_id: deal.id });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to retry event';
+    const message = error instanceof Error ? error.message : 'Não foi possível reprocessar o evento';
     await supabase.from('lead_integration_events').update({ error_message: message }).eq('id', id);
-    return NextResponse.json({ error: 'Failed to retry event' }, { status: 500 });
+    return NextResponse.json({ error: 'Não foi possível reprocessar o evento' }, { status: 500 });
   }
 }

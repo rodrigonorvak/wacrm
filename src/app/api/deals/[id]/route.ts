@@ -43,7 +43,7 @@ export async function PATCH(
 
   const { id } = await context.params;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  if (!body) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
 
   const { data: deal, error: dealError } = await account.supabase
     .from('deals')
@@ -51,11 +51,11 @@ export async function PATCH(
     .eq('id', id)
     .eq('account_id', account.accountId)
     .maybeSingle();
-  if (dealError) return NextResponse.json({ error: 'Could not load deal' }, { status: 500 });
-  if (!deal) return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+  if (dealError) return NextResponse.json({ error: 'Não foi possível carregar o negócio' }, { status: 500 });
+  if (!deal) return NextResponse.json({ error: 'Negócio não encontrado' }, { status: 404 });
 
   if (body.pipeline_id !== undefined && body.pipeline_id !== deal.pipeline_id) {
-    return NextResponse.json({ error: 'Deal cannot be moved to another pipeline' }, { status: 400 });
+    return NextResponse.json({ error: 'O negócio não pode ser movido para outro funil' }, { status: 400 });
   }
 
   const update: Record<string, unknown> = {};
@@ -69,37 +69,37 @@ export async function PATCH(
     update.silence_started_at = null
   }
   if (Object.keys(update).length === 0) {
-    return NextResponse.json({ error: 'No editable fields provided' }, { status: 400 });
+    return NextResponse.json({ error: 'Nenhum campo para alterar foi informado' }, { status: 400 });
   }
   update.currency = 'BRL';
   if (typeof update.title === 'string') update.title = update.title.trim();
   if (typeof update.value !== 'number' || !Number.isFinite(update.value)) {
     if ('value' in update) {
-      return NextResponse.json({ error: 'Deal value must be a finite number' }, { status: 400 });
+      return NextResponse.json({ error: 'O valor do negócio precisa ser um número válido' }, { status: 400 });
     }
   }
   if (typeof update.title === 'string' && !update.title) {
-    return NextResponse.json({ error: 'Deal title is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Informe o título do negócio' }, { status: 400 });
   }
   if ('scheduled_date' in update && update.scheduled_date !== null && !isValidDate(update.scheduled_date)) {
-    return NextResponse.json({ error: 'Scheduled date must be a valid YYYY-MM-DD date' }, { status: 400 });
+    return NextResponse.json({ error: 'A data do agendamento é inválida' }, { status: 400 });
   }
   if ('scheduled_time' in update && update.scheduled_time !== null && !isValidTime(update.scheduled_time)) {
-    return NextResponse.json({ error: 'Scheduled time must be a valid 24-hour time' }, { status: 400 });
+    return NextResponse.json({ error: 'A hora do agendamento é inválida' }, { status: 400 });
   }
   const resultingScheduledDate =
     'scheduled_date' in update ? update.scheduled_date : deal.scheduled_date;
   if (update.scheduled_time != null && !resultingScheduledDate) {
-    return NextResponse.json({ error: 'Scheduled time requires a scheduled date' }, { status: 400 });
+    return NextResponse.json({ error: 'Informe a data junto com a hora do agendamento' }, { status: 400 });
   }
   if ('payment_due_date' in update && update.payment_due_date !== null && !isValidDate(update.payment_due_date)) {
-    return NextResponse.json({ error: 'Payment date must be a valid YYYY-MM-DD date' }, { status: 400 });
+    return NextResponse.json({ error: 'A data do pagamento é inválida' }, { status: 400 });
   }
   if (update.scheduled_date === null) update.scheduled_time = null;
 
   if ('contact_id' in update && update.contact_id !== null) {
     if (typeof update.contact_id !== 'string') {
-      return NextResponse.json({ error: 'Invalid contact' }, { status: 400 });
+      return NextResponse.json({ error: 'Contato inválido' }, { status: 400 });
     }
     const { data: contact, error: contactError } = await account.supabase
       .from('contacts')
@@ -108,14 +108,14 @@ export async function PATCH(
       .eq('account_id', account.accountId)
       .maybeSingle();
     if (contactError || !contact) {
-      return NextResponse.json({ error: 'Contact not found' }, { status: 400 });
+      return NextResponse.json({ error: 'Contato não encontrado' }, { status: 400 });
     }
   }
 
   const nextStageId = update.stage_id;
   if (nextStageId !== undefined) {
     if (typeof nextStageId !== 'string') {
-      return NextResponse.json({ error: 'Invalid pipeline stage' }, { status: 400 });
+      return NextResponse.json({ error: 'Etapa do funil inválida' }, { status: 400 });
     }
     const { data: stage, error: stageError } = await account.supabase
       .from('pipeline_stages')
@@ -124,19 +124,19 @@ export async function PATCH(
       .eq('pipeline_id', deal.pipeline_id)
       .maybeSingle();
     if (stageError || !stage) {
-      return NextResponse.json({ error: 'Pipeline stage not found' }, { status: 400 });
+      return NextResponse.json({ error: 'Etapa do funil não encontrada' }, { status: 400 });
     }
     const resultingValue = 'value' in update ? Number(update.value) : Number(deal.value ?? 0);
     const isSale = isPaidStageName(stage.name) || stage.stage_type === 'purchase';
     // "Negociado" only makes sense while the lead is in the sale column.
     if (!isSale && nextStageId !== deal.stage_id) update.payment_due_date = null;
     if (isSale && !(resultingValue > 0)) {
-      return NextResponse.json({ error: 'Paid amount is required for this stage' }, { status: 400 });
+      return NextResponse.json({ error: 'Informe o valor pago para esta etapa' }, { status: 400 });
     }
     if (stage.stage_type === 'schedule' && nextStageId !== deal.stage_id) {
       if (!isValidDate(update.scheduled_date) || !isValidTime(update.scheduled_time)) {
         return NextResponse.json(
-          { error: 'A scheduled date and time are required to move a deal into this stage' },
+          { error: 'Informe a data e a hora do agendamento para mover o negócio para esta etapa' },
           { status: 400 },
         );
       }
@@ -151,7 +151,7 @@ export async function PATCH(
     .select('id, pipeline_id, contact_id, stage_id, value, currency')
     .single();
   if (updateError || !updatedDeal) {
-    return NextResponse.json({ error: 'Failed to update deal' }, { status: 500 });
+    return NextResponse.json({ error: 'Não foi possível atualizar o negócio' }, { status: 500 });
   }
 
   if (

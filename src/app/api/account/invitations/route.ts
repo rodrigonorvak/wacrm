@@ -53,7 +53,7 @@ export async function GET() {
     if (error) {
       console.error("[GET /api/account/invitations] fetch error:", error);
       return NextResponse.json(
-        { error: "Failed to load invitations" },
+        { error: "Não foi possível carregar os convites" },
         { status: 500 },
       );
     }
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       // here gives a clearer 400 than the eventual constraint
       // violation surfaced as a 500.
       return NextResponse.json(
-        { error: "'role' must be one of admin, agent, viewer" },
+        { error: "Escolha um papel válido: administrador, atendente ou visualizador" },
         { status: 400 },
       );
     }
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       const trimmed = body.label.trim();
       if (trimmed.length > MAX_LABEL_LEN) {
         return NextResponse.json(
-          { error: `Label must be ${MAX_LABEL_LEN} characters or fewer` },
+          { error: `A identificação pode ter no máximo ${MAX_LABEL_LEN} caracteres` },
           { status: 400 },
         );
       }
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
         "[POST /api/account/invitations] configure NEXT_PUBLIC_SITE_URL or ALLOWED_INVITE_HOSTS",
       );
       return NextResponse.json(
-        { error: "Invitation links are not configured for this domain" },
+        { error: "Os links de convite não estão configurados para este domínio" },
         { status: 503 },
       );
     }
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
     if (error || !data) {
       console.error("[POST /api/account/invitations] insert error:", error);
       return NextResponse.json(
-        { error: "Failed to create invitation" },
+        { error: "Não foi possível criar o convite" },
         { status: 500 },
       );
     }

@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { source_type?: unknown } | null;
     const sourceType = body?.source_type;
     if (sourceType !== 'elementor' && sourceType !== 'meta_instant_form') {
-      return NextResponse.json({ error: 'Invalid source_type' }, { status: 400 });
+      return NextResponse.json({ error: 'Origem inválida' }, { status: 400 });
     }
 
     const { data: integration } = await supabase
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       .eq('account_id', accountId)
       .eq('source_type', sourceType)
       .maybeSingle();
-    if (!integration) return NextResponse.json({ error: 'Meta integration not configured' }, { status: 404 });
+    if (!integration) return NextResponse.json({ error: 'A integração com a Meta não está configurada' }, { status: 404 });
 
     // A Conversions API token needs permission to POST events. Querying the
     // dataset with `fields=id` tests a different read permission and can

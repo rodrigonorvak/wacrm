@@ -7,12 +7,12 @@ import {
 describe("validateStepsForActivation", () => {
   it("rejects empty or missing step lists", () => {
     expect(validateStepsForActivation([])).toEqual([
-      { path: "steps", message: "active automations need at least one step" },
+      { path: "steps", message: "para ativar, a automação precisa de pelo menos uma etapa" },
     ]);
     expect(
       validateStepsForActivation(undefined as unknown as never[]),
     ).toEqual([
-      { path: "steps", message: "active automations need at least one step" },
+      { path: "steps", message: "para ativar, a automação precisa de pelo menos uma etapa" },
     ]);
   });
 
@@ -74,7 +74,7 @@ describe("validateStepsForActivation", () => {
     const noUrl = validateStepsForActivation([
       { step_type: "send_webhook", step_config: {} },
     ]);
-    expect(noUrl.map((i) => i.message)).toContain("webhook URL is required");
+    expect(noUrl.map((i) => i.message)).toContain("informe a URL do webhook");
 
     const wrongProtocol = validateStepsForActivation([
       {
@@ -83,14 +83,14 @@ describe("validateStepsForActivation", () => {
       },
     ]);
     expect(wrongProtocol.map((i) => i.message)).toContain(
-      "webhook URL must use http or https",
+      "a URL do webhook precisa começar com http ou https",
     );
 
     const garbage = validateStepsForActivation([
       { step_type: "send_webhook", step_config: { url: "not a url" } },
     ]);
     expect(garbage.map((i) => i.message)).toContain(
-      "webhook URL is not a valid URL",
+      "a URL do webhook é inválida",
     );
   });
 
@@ -155,8 +155,8 @@ describe("validateStepsForActivation", () => {
     expect(
       validateTriggerForActivation("deal_stage_entered", {}),
     ).toEqual([
-      { path: "trigger.pipeline_id", message: "pipeline is required" },
-      { path: "trigger.stage_id", message: "stage is required" },
+      { path: "trigger.pipeline_id", message: "escolha o funil" },
+      { path: "trigger.stage_id", message: "escolha a etapa" },
     ]);
   });
 
@@ -232,7 +232,7 @@ describe("validateStepsForActivation", () => {
       { step_type: "do_a_barrel_roll", step_config: {} },
     ]);
     expect(issues).toEqual([
-      { path: "steps[0]", message: "unknown step type: do_a_barrel_roll" },
+      { path: "steps[0]", message: "tipo de etapa desconhecido: do_a_barrel_roll" },
     ]);
   });
 
@@ -271,7 +271,7 @@ describe("validateTriggerForActivation", () => {
       match_type: "contains",
     });
     expect(issues.map((i) => i.message)).toContain(
-      "keywords cannot be empty strings",
+      "as palavras-chave não podem ficar vazias",
     );
   });
 
@@ -303,7 +303,7 @@ describe("validateTriggerForActivation", () => {
 
   it("requires schedule on time_based triggers", () => {
     expect(validateTriggerForActivation("time_based", {})).toEqual([
-      { path: "trigger.schedule", message: "schedule is required" },
+      { path: "trigger.schedule", message: "informe o horário" },
     ]);
     expect(
       validateTriggerForActivation("time_based", { schedule: "0 9 * * *" }),
@@ -312,7 +312,7 @@ describe("validateTriggerForActivation", () => {
 
   it("requires tag_id on tag_added triggers", () => {
     expect(validateTriggerForActivation("tag_added", {})).toEqual([
-      { path: "trigger.tag_id", message: "tag is required" },
+      { path: "trigger.tag_id", message: "escolha a etiqueta" },
     ]);
     expect(
       validateTriggerForActivation("tag_added", { tag_id: "tag-uuid" }),
@@ -321,7 +321,7 @@ describe("validateTriggerForActivation", () => {
 
   it("requires reply_ids on interactive_reply triggers", () => {
     expect(validateTriggerForActivation("interactive_reply", {})).toEqual([
-      { path: "trigger.reply_ids", message: "at least one reply id is required" },
+      { path: "trigger.reply_ids", message: "informe pelo menos uma resposta" },
     ]);
     expect(
       validateTriggerForActivation("interactive_reply", { reply_ids: ["yes", "no"] }),
@@ -330,7 +330,7 @@ describe("validateTriggerForActivation", () => {
       reply_ids: ["yes", "  "],
     });
     expect(empties.map((i) => i.message)).toContain(
-      "reply ids cannot be empty strings",
+      "as respostas não podem ficar vazias",
     );
   });
 

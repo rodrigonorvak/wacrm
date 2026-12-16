@@ -32,7 +32,7 @@ export async function getPlatformAdminSupportSession(
     .maybeSingle()
   if (platformAdminError) {
     console.error('[platform-admin] support administrator lookup failed:', platformAdminError.message)
-    throw new ForbiddenError('Could not validate platform administrator access')
+    throw new ForbiddenError('Não foi possível validar o acesso de administrador da plataforma')
   }
   if (!platformAdmin || platformAdmin.active !== true || platformAdmin.role !== 'super_admin') {
     return null
@@ -48,7 +48,7 @@ export async function getPlatformAdminSupportSession(
 
   if (sessionError) {
     console.error('[platform-admin] support session lookup failed:', sessionError.message)
-    throw new ForbiddenError('Could not load platform administrator account session')
+    throw new ForbiddenError('Não foi possível carregar a sessão do administrador da plataforma')
   }
   if (!session) return null
 
@@ -60,7 +60,7 @@ export async function getPlatformAdminSupportSession(
 
   if (accountError) {
     console.error('[platform-admin] support account lookup failed:', accountError.message)
-    throw new ForbiddenError('Could not load platform administrator account')
+    throw new ForbiddenError('Não foi possível carregar a conta de administrador da plataforma')
   }
   if (!account || account.deleted_at) return null
 
@@ -89,14 +89,14 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
 
   if (error) {
     console.error('[platform-admin] lookup failed:', error.message)
-    throw new ForbiddenError('Could not load platform administrator access')
+    throw new ForbiddenError('Não foi possível carregar o acesso de administrador da plataforma')
   }
   if (!data || data.active !== true) {
-    throw new ForbiddenError('Platform administrator access required')
+    throw new ForbiddenError('Acesso restrito ao administrador da plataforma')
   }
 
   if (!['super_admin', 'support', 'billing', 'collaborator'].includes(data.role)) {
-    throw new ForbiddenError('Unknown platform administrator role')
+    throw new ForbiddenError('Papel de administrador da plataforma desconhecido')
   }
 
   return {

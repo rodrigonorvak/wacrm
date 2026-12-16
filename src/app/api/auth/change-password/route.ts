@@ -12,17 +12,17 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   }
   if (user.app_metadata?.must_change_password !== true) {
-    return NextResponse.json({ error: 'Password change is not required' }, { status: 409 })
+    return NextResponse.json({ error: 'A troca de senha não é necessária' }, { status: 409 })
   }
 
   const body = (await request.json().catch(() => null)) as { password?: unknown } | null
   const password = typeof body?.password === 'string' ? body.password : ''
   if (password.length < MIN_PASSWORD_LENGTH || password.length > 128) {
     return NextResponse.json(
-      { error: `Password must be between ${MIN_PASSWORD_LENGTH} and 128 characters` },
+      { error: `A senha precisa ter entre ${MIN_PASSWORD_LENGTH} e 128 caracteres` },
       { status: 400 },
     )
   }
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   })
   if (error) {
     console.error('[change-password] admin update failed', error.code)
-    return NextResponse.json({ error: 'Could not update password' }, { status: 500 })
+    return NextResponse.json({ error: 'Não foi possível atualizar a senha' }, { status: 500 })
   }
 
   await supabase.auth.signOut()

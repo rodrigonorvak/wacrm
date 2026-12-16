@@ -211,7 +211,7 @@ export async function sendMetaEvent(
           event_id: eventId,
           payload,
           status: 'failed',
-          error_message: 'Meta lead_id is required for Instant Forms events',
+          error_message: 'Falta o ID do lead da Meta para eventos de Formulários Instantâneos',
           attempts: 0,
         },
         { onConflict: 'integration_id,event_id', ignoreDuplicates: true },
@@ -255,7 +255,7 @@ export async function sendMetaEvent(
         .update({ last_event_at: new Date().toISOString(), last_error: null })
         .eq('id', integration.id);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Meta event request failed';
+      const message = error instanceof Error ? error.message : 'Falha ao enviar o evento para a Meta';
       await db
         .from('meta_conversion_events')
         .update({ status: 'failed', error_message: message })
@@ -311,7 +311,7 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
     .eq('account_id', accountId)
     .eq('status', 'failed')
     .maybeSingle();
-  if (!event) throw new Error('Failed Meta event not found');
+  if (!event) throw new Error('Evento da Meta com falha não encontrado');
 
   const { data: integration } = event.integration_id
     ? await db
@@ -326,7 +326,7 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
   const fromEnv = event.integration_id
     ? null
     : ctwaDestinationFromEnv(userData?.whatsapp_business_account_id as string | undefined);
-  if (!fromEnv && !integration?.is_active) throw new Error('Meta integration is not active');
+  if (!fromEnv && !integration?.is_active) throw new Error('A integração com a Meta não está ativa');
 
   const attempts = Number(event.attempts ?? 0) + 1;
   await db
@@ -356,7 +356,7 @@ export async function retryMetaEvent(eventId: string, accountId: string): Promis
     }
     return { status: 'sent', response: responseBody };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Meta event request failed';
+    const message = error instanceof Error ? error.message : 'Falha ao enviar o evento para a Meta';
     await db
       .from('meta_conversion_events')
       .update({ status: 'failed', error_message: message })

@@ -17,7 +17,7 @@ export async function GET() {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    return NextResponse.json({ error: "Faça login para continuar" }, { status: 401 });
   }
 
   const admin = supabaseAdmin();
@@ -47,7 +47,7 @@ export async function GET() {
     .eq("account_id", accountId);
   if (error) {
     console.error("[platform/features] access lookup failed:", error.message);
-    return NextResponse.json({ error: "Could not load feature access" }, { status: 500 });
+    return NextResponse.json({ error: "Não foi possível carregar o acesso aos recursos" }, { status: 500 });
   }
 
   const features = { ...DEFAULT_PLATFORM_FEATURE_ACCESS };

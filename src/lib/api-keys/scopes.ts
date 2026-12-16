@@ -27,13 +27,13 @@ export type ApiScope = (typeof API_SCOPES)[number];
 
 /** Human-readable descriptions, surfaced in the key-creation UI. */
 export const SCOPE_DESCRIPTIONS: Record<ApiScope, string> = {
-  'messages:send': 'Send WhatsApp messages',
-  'messages:read': 'Read messages and their delivery status',
-  'contacts:read': 'List and read contacts',
-  'contacts:write': 'Create and update contacts',
-  'conversations:read': 'List and read conversations',
+  'messages:send': 'Enviar mensagens pelo WhatsApp',
+  'messages:read': 'Ver mensagens e o status de entrega',
+  'contacts:read': 'Listar e ver contatos',
+  'contacts:write': 'Criar e atualizar contatos',
+  'conversations:read': 'Listar e ver conversas',
   'broadcasts:send': 'Launch broadcast campaigns',
-  'webhooks:manage': 'Register and manage outbound event webhooks',
+  'webhooks:manage': 'Cadastrar e gerenciar webhooks de eventos',
 };
 
 /** Type-narrow an unknown value into a valid `ApiScope`. */

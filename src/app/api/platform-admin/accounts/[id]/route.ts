@@ -14,12 +14,12 @@ export async function GET(
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (!canUseArea(platformAdmin, 'results')) {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const { id } = await params
     if (!UUID_PATTERN.test(id)) {
-      return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
     }
 
     const admin = supabaseAdmin()
@@ -30,9 +30,9 @@ export async function GET(
       .maybeSingle()
     if (accountError) {
       console.error('[platform-admin/account] lookup failed:', accountError.message)
-      return NextResponse.json({ error: 'Failed to load account' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar a conta' }, { status: 500 })
     }
-    if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+    if (!account) return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
 
     const [membersResult, whatsappResult, metaResult, contactsResult, conversationsResult] = await Promise.all([
       admin
@@ -64,7 +64,7 @@ export async function GET(
       .find((result) => result.error)
     if (failedQuery?.error) {
       console.error('[platform-admin/account] detail query failed:', failedQuery.error.message)
-      return NextResponse.json({ error: 'Failed to load account details' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar os detalhes da conta' }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -121,12 +121,12 @@ export async function DELETE(
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (platformAdmin.role !== 'super_admin') {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const { id } = await params
     if (!UUID_PATTERN.test(id)) {
-      return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
     }
 
     const admin = supabaseAdmin()
@@ -137,9 +137,9 @@ export async function DELETE(
       .maybeSingle()
     if (lookupError) {
       console.error('[platform-admin/account] deletion lookup failed:', lookupError.message)
-      return NextResponse.json({ error: 'Failed to load account' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar a conta' }, { status: 500 })
     }
-    if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+    if (!account) return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
 
     const { error: accountError } = await admin
       .from('accounts')
@@ -147,7 +147,7 @@ export async function DELETE(
       .eq('id', id)
     if (accountError) {
       console.error('[platform-admin/account] deletion failed:', accountError.message)
-      return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível excluir a conta' }, { status: 500 })
     }
 
     const { error } = await admin
@@ -156,7 +156,7 @@ export async function DELETE(
       .eq('account_id', id)
     if (error) {
       console.error('[platform-admin/account] profile revocation failed:', error.message)
-      return NextResponse.json({ error: 'Failed to revoke account access' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível revogar o acesso da conta' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true })
@@ -172,16 +172,16 @@ export async function PATCH(
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (platformAdmin.role !== 'super_admin') {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const { id } = await params
     if (!UUID_PATTERN.test(id)) {
-      return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
     }
     const body = (await request.json()) as { action?: unknown }
     if (body.action !== 'suspend' && body.action !== 'reactivate') {
-      return NextResponse.json({ error: 'Invalid account action' }, { status: 400 })
+      return NextResponse.json({ error: 'Ação inválida para a conta' }, { status: 400 })
     }
 
     const accessStatus = body.action === 'suspend' ? 'suspended' : 'approved'
@@ -192,7 +192,7 @@ export async function PATCH(
       .eq('account_id', id)
     if (profileError) {
       console.error('[platform-admin/account] account status update failed:', profileError.message)
-      return NextResponse.json({ error: 'Failed to update account access' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível atualizar o acesso da conta' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true })

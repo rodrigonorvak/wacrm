@@ -13,7 +13,7 @@ export async function POST(
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (platformAdmin.role !== "super_admin") {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
 
     const { id: accountId } = await params;
@@ -23,11 +23,11 @@ export async function POST(
 
     const parsed = parseNewMemberInput(await request.json().catch(() => null));
     if (!parsed.ok) {
-      const message = parsed.error === "A valid email is required"
+      const message = parsed.error === "Informe um e-mail válido"
         ? "Informe um e-mail válido."
-        : parsed.error === "Temporary password must be between 12 and 128 characters"
+        : parsed.error === "A senha temporária precisa ter entre 12 e 128 caracteres"
           ? "A senha temporária precisa ter entre 12 e 128 caracteres."
-          : parsed.error === "Role must be admin, agent, or viewer"
+          : parsed.error === "O papel precisa ser administrador, atendente ou visualizador"
             ? "Escolha o papel de administrador, atendente ou visualizador."
             : "Não foi possível ler os dados do subusuário.";
       return NextResponse.json({ error: message }, { status: 400 });

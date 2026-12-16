@@ -26,9 +26,10 @@ import { inboxDateLocale } from "@/lib/inbox/date-locale";
 interface ContactSidebarProps {
   contact: Contact | null;
   refreshToken?: number;
+  className?: string;
 }
 
-export function ContactSidebar({ contact, refreshToken = 0 }: ContactSidebarProps) {
+export function ContactSidebar({ contact, refreshToken = 0, className }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
   const locale = useLocale();
@@ -135,7 +136,7 @@ export function ContactSidebar({ contact, refreshToken = 0 }: ContactSidebarProp
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
+    <div className={cn("flex h-full w-70 flex-col border-l border-border bg-card", className)}>
       <ScrollArea className="flex-1">
         <div className="p-4">
           {/* Contact Info */}

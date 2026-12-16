@@ -322,7 +322,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
           return;
         }
         throw new Error(
-          data?.error || `${isEdit ? 'Edit' : 'Submit'} failed (HTTP ${res.status})`,
+          data?.error || `Não foi possível ${isEdit ? 'editar' : 'enviar'} o modelo (HTTP ${res.status})`,
         );
       }
       // Refresh first, then close — re-opening the dialog
@@ -360,7 +360,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
       const res = await fetch('/api/whatsapp/templates/sync', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error || `Sync failed (HTTP ${res.status})`);
+        throw new Error(data?.error || `Falha ao sincronizar (HTTP ${res.status})`);
       }
       toast.success(
         t('toastSyncCount', { total: data.total }) +
@@ -374,7 +374,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
             `${e.name} (${e.language})`,
         );
         const suffix =
-          data.errors.length > 3 ? `, +${data.errors.length - 3} more` : '';
+          data.errors.length > 3 ? `, +${data.errors.length - 3}` : '';
         toast.error(t('toastSyncFailed', { preview: preview.join(', ') + suffix }));
       }
       if (data.truncated) {
@@ -408,7 +408,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.error || `Delete failed (HTTP ${res.status})`);
+        throw new Error(data?.error || `Não foi possível excluir (HTTP ${res.status})`);
       }
       toast.success(t('toastDeleteSuccess'));
       setTemplates((prev) => prev.filter((t) => t.id !== target.id));
@@ -902,7 +902,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={form.header_media_url}
-                      alt="Header sample"
+                      alt="Exemplo do cabeçalho"
                       className="max-h-28 rounded-md border border-border object-contain"
                     />
                   )}

@@ -83,7 +83,7 @@ export function GatedButton({
   const effectivelyDisabled = disabled || !canAct;
   const tooltip = !canAct
     ? (gateMessage ??
-      (gateReason ? `Read-only — your role can't ${gateReason}` : title))
+      (gateReason ? `Somente leitura: seu papel não permite ${gateReason}` : title))
     : title;
 
   return (

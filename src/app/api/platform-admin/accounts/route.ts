@@ -29,7 +29,7 @@ export async function GET() {
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (!canUseArea(platformAdmin, 'results')) {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const admin = supabaseAdmin()
@@ -53,7 +53,7 @@ export async function GET() {
 
     if (accountsResult.error) {
       console.error('[platform-admin/accounts] account list failed:', accountsResult.error)
-      return NextResponse.json({ error: 'Failed to load accounts' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar as contas' }, { status: 500 })
     }
 
     const accountRows = (accountsResult.data ?? []) as AccountRow[]
@@ -79,12 +79,12 @@ export async function GET() {
         .order('created_at', { ascending: true })
       if (legacyProfilesResult.error) {
         console.error('[platform-admin/accounts] member summary failed:', legacyProfilesResult.error)
-        return NextResponse.json({ error: 'Failed to load account summaries' }, { status: 500 })
+        return NextResponse.json({ error: 'Não foi possível carregar o resumo das contas' }, { status: 500 })
       }
       profiles = (legacyProfilesResult.data ?? []) as ProfileRow[]
     } else if (profilesResult.error) {
       console.error('[platform-admin/accounts] member summary failed:', profilesResult.error)
-      return NextResponse.json({ error: 'Failed to load account summaries' }, { status: 500 })
+      return NextResponse.json({ error: 'Não foi possível carregar o resumo das contas' }, { status: 500 })
     } else {
       profiles = (profilesResult.data ?? []) as ProfileRow[]
     }

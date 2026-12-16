@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (!canUseArea(platformAdmin, "requests")) {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
 
     const { data, error } = await supabaseAdmin()
@@ -19,7 +19,7 @@ export async function GET() {
 
     if (error) {
       console.error("[platform-admin/account-requests] list failed:", error.message);
-      return NextResponse.json({ error: "Failed to load account requests" }, { status: 500 });
+      return NextResponse.json({ error: "Não foi possível carregar os pedidos de conta" }, { status: 500 });
     }
     const completeRequests = (data ?? []).filter(
       (accountRequest) => accountRequest.company.trim() && accountRequest.phone.trim(),
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin();
     if (!canUseArea(platformAdmin, "requests")) {
-      return NextResponse.json({ error: "Super administrator access required" }, { status: 403 });
+      return NextResponse.json({ error: "Acesso restrito ao administrador mestre" }, { status: 403 });
     }
 
     const body = (await request.json()) as {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const requestId = typeof body.requestId === "string" ? body.requestId : "";
     const action = body.action === "approve" || body.action === "deny" ? body.action : "";
     if (!requestId || !action) {
-      return NextResponse.json({ error: "requestId and a valid action are required" }, { status: 400 });
+      return NextResponse.json({ error: "Informe o pedido e uma ação válida" }, { status: 400 });
     }
 
     const admin = supabaseAdmin();
@@ -56,9 +56,9 @@ export async function POST(request: Request) {
       });
       if (error) {
         console.error("[platform-admin/account-requests] approval failed:", error.message);
-        return NextResponse.json({ error: "Failed to approve account request" }, { status: 500 });
+        return NextResponse.json({ error: "Não foi possível aprovar o pedido de conta" }, { status: 500 });
       }
-      if (data !== true) return NextResponse.json({ error: "Request is no longer pending" }, { status: 409 });
+      if (data !== true) return NextResponse.json({ error: "Este pedido já foi respondido" }, { status: 409 });
     } else {
       const denialReason = typeof body.denialReason === "string" ? body.denialReason.trim() : null;
       const { data: requestRow, error: lookupError } = await admin
@@ -68,10 +68,10 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (lookupError) {
         console.error("[platform-admin/account-requests] lookup failed:", lookupError.message);
-        return NextResponse.json({ error: "Failed to load account request" }, { status: 500 });
+        return NextResponse.json({ error: "Não foi possível carregar o pedido de conta" }, { status: 500 });
       }
       if (!requestRow || requestRow.status !== "pending") {
-        return NextResponse.json({ error: "Request is no longer pending" }, { status: 409 });
+        return NextResponse.json({ error: "Este pedido já foi respondido" }, { status: 409 });
       }
       const { error: updateError } = await admin
         .from("account_creation_requests")
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         .eq("id", requestId);
       if (updateError) {
         console.error("[platform-admin/account-requests] denial failed:", updateError.message);
-        return NextResponse.json({ error: "Failed to deny account request" }, { status: 500 });
+        return NextResponse.json({ error: "Não foi possível negar o pedido de conta" }, { status: 500 });
       }
       const { error: profileError } = await admin
         .from("profiles")
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
         .eq("user_id", requestRow.user_id);
       if (profileError) {
         console.error("[platform-admin/account-requests] profile denial failed:", profileError.message);
-        return NextResponse.json({ error: "Failed to deny account access" }, { status: 500 });
+        return NextResponse.json({ error: "Não foi possível negar o acesso da conta" }, { status: 500 });
       }
     }
 

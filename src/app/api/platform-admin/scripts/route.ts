@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 
 async function requireScripts() {
   const platformAdmin = await requirePlatformAdmin()
-  if (!canUseArea(platformAdmin, 'scripts')) throw new ForbiddenError('Area not released')
+  if (!canUseArea(platformAdmin, 'scripts')) throw new ForbiddenError('Área não liberada')
 }
 
 /** Without account_id: the accounts to choose from. */
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     is_active?: boolean
   } | null
   if (!body?.account_id || !body.title?.trim()) {
-    return NextResponse.json({ error: 'account_id and title are required' }, { status: 400 })
+    return NextResponse.json({ error: 'Informe a conta e o título' }, { status: 400 })
   }
 
   const admin = supabaseAdmin()
@@ -100,7 +100,7 @@ export async function PATCH(request: Request) {
     position?: number
     is_active?: boolean
   } | null
-  if (!body?.id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
+  if (!body?.id) return NextResponse.json({ error: 'Informe o item' }, { status: 400 })
 
   const patch: Record<string, unknown> = {}
   if (typeof body.title === 'string') patch.title = body.title.trim()
@@ -109,7 +109,7 @@ export async function PATCH(request: Request) {
   if (typeof body.position === 'number') patch.position = body.position
   if (typeof body.is_active === 'boolean') patch.is_active = body.is_active
   if (Object.keys(patch).length === 0) {
-    return NextResponse.json({ error: 'No fields to update' }, { status: 400 })
+    return NextResponse.json({ error: 'Nenhum campo para atualizar' }, { status: 400 })
   }
 
   const { data, error } = await supabaseAdmin()

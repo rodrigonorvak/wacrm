@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   try {
     const platformAdmin = await requirePlatformAdmin()
     if (!canUseArea(platformAdmin, 'notifications')) {
-      return NextResponse.json({ error: 'Super administrator access required' }, { status: 403 })
+      return NextResponse.json({ error: 'Acesso restrito ao administrador mestre' }, { status: 403 })
     }
 
     const body = (await request.json().catch(() => null)) as {

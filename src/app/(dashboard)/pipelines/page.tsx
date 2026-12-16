@@ -1298,7 +1298,7 @@ export default function PipelinesPage() {
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
-            gateReason="create pipelines"
+            gateReason="criar funis"
             gateMessage={t('pipelineOwnerOnly')}
             onClick={() => {
               setNewPipelineType('standard');
@@ -1312,7 +1312,7 @@ export default function PipelinesPage() {
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
-            gateReason="create integrated pipelines"
+            gateReason="criar funis integrados"
             gateMessage={t('pipelineOwnerOnly')}
             onClick={() => {
               setNewPipelineType('integrated');
@@ -1325,7 +1325,7 @@ export default function PipelinesPage() {
           </GatedButton>
           <GatedButton
             canAct={canCreateDeals}
-            gateReason="create deals"
+            gateReason="criar negócios"
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
             className="bg-primary text-primary-foreground hover:bg-primary/90 hidden sm:inline-flex"
@@ -1348,7 +1348,7 @@ export default function PipelinesPage() {
           </p>
           <GatedButton
             canAct={canEditSettings}
-            gateReason="create pipelines"
+            gateReason="criar funis"
             gateMessage={t('pipelineOwnerOnly')}
             onClick={() => {
               setNewPipelineType('standard');

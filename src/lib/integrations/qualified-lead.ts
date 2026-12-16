@@ -290,7 +290,7 @@ export async function sendQualifiedLead(db: SupabaseClient, dealId: string): Pro
       })
       .select('id')
       .single();
-    if (insertError || !event) throw new Error(insertError?.message ?? 'Event not recorded');
+    if (insertError || !event) throw new Error(insertError?.message ?? 'Evento não registrado');
     saved = true;
 
     // From here on the lead counts as used: a refusal by Meta is kept as
@@ -313,7 +313,7 @@ export async function sendQualifiedLead(db: SupabaseClient, dealId: string): Pro
       }
       result = 'sent';
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Meta event request failed';
+      const message = error instanceof Error ? error.message : 'Falha ao enviar o evento para a Meta';
       console.error('[meta] QualifiedLead failed:', message);
       await db
         .from('meta_conversion_events')

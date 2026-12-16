@@ -37,8 +37,8 @@ export async function postMetaEvent(
     const detail = (body.error as { message?: unknown } | undefined)?.message;
     throw new Error(
       typeof detail === 'string'
-        ? `Meta API returned ${response.status}: ${detail}`
-        : `Meta API returned ${response.status}`,
+        ? `A Meta respondeu ${response.status}: ${detail}`
+        : `A Meta respondeu ${response.status}`,
     );
   }
   return body;
