@@ -576,6 +576,34 @@ function StageColumn({
                     </DropdownMenuGroup>
                   </>
                 )}
+                {showLights && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup className="max-lg:hidden">
+                      <div
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-sm outline-hidden select-none"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setOnlyActive(!filterActive);
+                        }}
+                        role="menuitemcheckbox"
+                        aria-checked={filterActive}
+                        tabIndex={0}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span>Só contratos ativos ({activeDeals.length})</span>
+                          <span className="text-[11px] text-muted-foreground">De qualquer período</span>
+                        </span>
+                        <Switch
+                          checked={filterActive}
+                          onCheckedChange={setOnlyActive}
+                          onClick={(event) => event.stopPropagation()}
+                          aria-label="Só contratos ativos"
+                        />
+                      </div>
+                    </DropdownMenuGroup>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           );
@@ -584,7 +612,7 @@ function StageColumn({
     <section className="flex w-full flex-col lg:shrink-0 lg:rounded-2xl lg:bg-card/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px]">
       {phoneHeader?.(menu)}
       <header
-        className="mb-3 flex items-center max-lg:hidden justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"
+        className="mb-3 flex items-center max-lg:hidden justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:min-h-[65px] lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"
         style={{ "--stage-tint": stage.color ? `${stage.color}14` : "transparent" } as CSSProperties}
       >
         <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
@@ -610,14 +638,25 @@ function StageColumn({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {stage.contract_automation && onContractAutomationChange && (
-            <span title="Automação de contrato ligada" className="flex size-5 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-600">
-              <FileSignature className="size-3" />
+          {showLights ? (
+            // Same size as the other counters: the light says if only active contracts are shown.
+            <button
+              type="button"
+              aria-pressed={filterActive}
+              title={filterActive ? "Mostrando só contratos ativos. Clique para ver todos" : `Ver só contratos ativos (${activeDeals.length})`}
+              onClick={() => setOnlyActive(!filterActive)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground max-lg:hidden"
+            >
+              <span aria-hidden className="contents">
+                <ContractLight state={filterActive ? ACTIVE_LIGHT : NO_CONTRACT} />
+              </span>
+              {deals.length}
+            </button>
+          ) : (
+            <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground max-lg:hidden">
+              {deals.length}
             </span>
           )}
-          <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground max-lg:hidden">
-            {deals.length}
-          </span>
           {menu}
         </div>
       </header>
@@ -627,7 +666,7 @@ function StageColumn({
           aria-label="Filtrar contratos"
           value={filterActive ? "active" : "all"}
           onChange={(value) => setOnlyActive(value === "active")}
-          className="h-9 max-lg:mt-3 max-lg:h-12"
+          className="mt-3 h-12 lg:hidden"
           options={[
             { value: "all", label: "Todos" },
             {
