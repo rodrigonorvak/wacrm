@@ -11,6 +11,7 @@ import {
   LayoutTemplate,
   CornerDownLeft,
   Sparkles,
+  Smartphone,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ReplyQuote } from "./reply-quote";
@@ -266,6 +267,12 @@ export function MessageBubble({
             >
               <Sparkles className="h-2.5 w-2.5" />
               {t("aiBadge")}
+            </span>
+          )}
+          {message.sent_from_phone && (
+            <span title={t("sentFromPhone")} className="inline-flex text-muted-foreground">
+              <Smartphone className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">{t("sentFromPhone")}</span>
             </span>
           )}
           <span className="text-[10px] text-muted-foreground max-lg:text-[11px]">

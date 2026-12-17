@@ -12,7 +12,7 @@ import {
   matchesPlatformVerifyToken,
 } from '@/lib/whatsapp/platform-app'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
-import { onCustomerReplied } from '@/lib/automations/lead-silence'
+import { onAgentReplied, onCustomerReplied } from '@/lib/automations/lead-silence'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
@@ -89,6 +89,18 @@ interface WhatsAppMessage {
   }
 }
 
+/**
+ * A message the business sent from the WhatsApp Business app on the phone
+ * (webhook field `smb_message_echoes`), not through the CRM. `revoke` and
+ * `edit` point at an earlier message by its Meta id.
+ */
+interface WhatsAppPhoneEcho extends WhatsAppMessage {
+  /** Meta omits it for users with a username and no known phone. */
+  to?: string
+  revoke?: { original_message_id: string }
+  edit?: { original_message_id: string; message?: Partial<WhatsAppMessage> }
+}
+
 interface WhatsAppWebhookEntry {
   id: string
   changes: Array<{
@@ -103,6 +115,7 @@ interface WhatsAppWebhookEntry {
         wa_id: string
       }>
       messages?: WhatsAppMessage[]
+      message_echoes?: WhatsAppPhoneEcho[]
       statuses?: Array<{
         id: string
         status: string
@@ -301,8 +314,10 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         }
       }
 
+      const echoes = value.message_echoes ?? []
+
       // Handle incoming messages
-      if (!value.messages || !value.contacts) continue
+      if (echoes.length === 0 && (!value.messages || !value.contacts)) continue
 
       const phoneNumberId = value.metadata.phone_number_id
 
@@ -344,6 +359,22 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       const config = configRows[0]
 
       const decryptedAccessToken = decrypt(config.access_token)
+
+      for (const echo of echoes) {
+        try {
+          await processPhoneEcho(
+            echo,
+            config.account_id,
+            config.user_id,
+            decryptedAccessToken,
+            config.mirror_inbound_media !== false
+          )
+        } catch (error) {
+          console.error('[webhook] phone message failed:', echo.id, error)
+        }
+      }
+
+      if (!value.messages || !value.contacts) continue
 
       for (let i = 0; i < value.messages.length; i++) {
         const message = value.messages[i]
@@ -740,22 +771,7 @@ async function processMessage(
   //   media_url, media_type, template_name, message_id, status,
   //   created_at
 
-  // The messages.content_type CHECK constraint (widened in migration 010
-  // to add 'interactive' for button/list taps) allows:
-  //   text, image, document, audio, video, location, template, interactive
-  // Map incoming WhatsApp types that aren't in that list to the closest
-  // allowed value so the INSERT doesn't fail with a constraint error.
-  const ALLOWED_CONTENT_TYPES = new Set([
-    'text', 'image', 'document', 'audio', 'video',
-    'location', 'template', 'interactive',
-  ])
-  const contentType = ALLOWED_CONTENT_TYPES.has(message.type)
-    ? message.type
-    : message.type === 'sticker'
-      ? 'image'         // stickers are images
-      : message.type === 'button'
-        ? 'interactive' // template quick-reply tap (issue #478)
-        : 'text'        // reaction, unknown → text fallback
+  const contentType = toContentType(message.type)
 
   // Determine whether this is the contact's very first inbound message
   // BEFORE we insert, so the count is accurate. Covers the case where
@@ -982,6 +998,225 @@ async function processMessage(
     content_type: contentType,
     text: contentText,
   })
+}
+
+// The messages.content_type CHECK constraint (widened in migration 010
+// to add 'interactive' for button/list taps) allows:
+//   text, image, document, audio, video, location, template, interactive
+// Map WhatsApp types that aren't in that list to the closest allowed
+// value so the INSERT doesn't fail with a constraint error.
+const ALLOWED_CONTENT_TYPES = new Set([
+  'text', 'image', 'document', 'audio', 'video',
+  'location', 'template', 'interactive',
+])
+
+function toContentType(type: string): string {
+  if (ALLOWED_CONTENT_TYPES.has(type)) return type
+  if (type === 'sticker') return 'image' // stickers are images
+  if (type === 'button') return 'interactive' // template quick-reply tap (issue #478)
+  return 'text' // reaction, unknown → text fallback
+}
+
+const DELETED_MESSAGE_TEXT = 'Mensagem apagada'
+
+/**
+ * Store a message the team sent from the phone app, so the thread, the
+ * response-time chart and the AI context see the whole conversation.
+ *
+ * It counts as a reply from the team: it stops the silence clock, pauses a
+ * running flow and moves the card waiting for the first reply. It never
+ * triggers automations, flows or the AI, which react to the customer.
+ */
+async function processPhoneEcho(
+  echo: WhatsAppPhoneEcho,
+  accountId: string,
+  configOwnerUserId: string,
+  accessToken: string,
+  mirrorMedia: boolean
+) {
+  if (echo.type === 'revoke' || echo.type === 'edit') {
+    await applyPhoneCorrection(echo, accountId)
+    return
+  }
+  if (echo.type === 'reaction') return
+
+  const phone = normalizePhone(echo.to ?? '')
+  if (!phone) {
+    console.warn('[webhook] phone message without a destination number:', echo.id)
+    return
+  }
+
+  // Meta sends no name here. An empty one keeps the name already saved.
+  const contactOutcome = await findOrCreateContact(
+    accountId,
+    configOwnerUserId,
+    phone,
+    '',
+    'whatsapp'
+  )
+  if (!contactOutcome) return
+  const contactId = contactOutcome.contact.id
+
+  const convResult = await findOrCreateConversation(
+    accountId,
+    configOwnerUserId,
+    contactId
+  )
+  if (!convResult) return
+  const conversationId = convResult.conversation.id
+
+  if (convResult.created) {
+    await dispatchWebhookEvent(supabaseAdmin(), accountId, 'conversation.created', {
+      conversation_id: conversationId,
+      contact_id: contactId,
+    })
+  }
+
+  const { contentText, mediaUrl, mediaType } = await parseMessageContent(
+    echo,
+    accessToken,
+    mirrorMedia ? { accountId } : null
+  )
+  const sentAt = new Date(parseInt(echo.timestamp) * 1000).toISOString()
+
+  const { data: insertedRows, error: msgError } = await supabaseAdmin()
+    .from('messages')
+    .upsert(
+      {
+        conversation_id: conversationId,
+        sender_type: 'agent',
+        sent_from_phone: true,
+        content_type: toContentType(echo.type),
+        content_text: contentText,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        message_id: echo.id,
+        status: 'sent',
+        created_at: sentAt,
+        reply_to_message_id: echo.context?.id
+          ? await lookupInternalIdByMetaId(echo.context.id, conversationId)
+          : null,
+      },
+      { onConflict: 'conversation_id,message_id', ignoreDuplicates: true }
+    )
+    .select('id')
+
+  if (msgError) {
+    console.error('[webhook] could not save phone message:', msgError)
+    return
+  }
+  if (!insertedRows || insertedRows.length === 0) return // Meta retry
+
+  // Moves the card waiting for the first reply. No actor: Meta does not say
+  // who was holding the phone.
+  const { error: moveError } = await supabaseAdmin().rpc(
+    'automation_move_deal_on_crm_reply',
+    {
+      p_account_id: accountId,
+      p_conversation_id: conversationId,
+      p_actor_user_id: null,
+    }
+  )
+  if (moveError) {
+    console.error('[webhook] phone reply pipeline move failed:', moveError.message)
+  }
+
+  const { error: pauseError } = await supabaseAdmin()
+    .from('flow_runs')
+    .update({
+      status: 'paused_by_agent',
+      ended_at: new Date().toISOString(),
+      end_reason: 'agent_replied',
+    })
+    .eq('account_id', accountId)
+    .eq('contact_id', contactId)
+    .eq('status', 'active')
+  if (pauseError) {
+    console.error('[webhook] phone reply flow pause failed:', pauseError.message)
+  }
+
+  // The notice can arrive late. If the customer already wrote after this
+  // message, the thread is still waiting for an answer: leave it unread.
+  const { count: newerFromCustomer } = await supabaseAdmin()
+    .from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('conversation_id', conversationId)
+    .eq('sender_type', 'customer')
+    .gt('created_at', sentAt)
+  if ((newerFromCustomer ?? 0) > 0) return
+
+  const { error: convError } = await supabaseAdmin()
+    .from('conversations')
+    .update({
+      last_message_text: contentText || `[${echo.type}]`,
+      last_message_at: sentAt,
+      unread_count: 0,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', conversationId)
+  if (convError) {
+    console.error('[webhook] phone message conversation update failed:', convError)
+  }
+
+  await onAgentReplied(supabaseAdmin(), accountId, contactId)
+}
+
+/** Mirror an edit or a "delete for everyone" made on the phone. */
+async function applyPhoneCorrection(echo: WhatsAppPhoneEcho, accountId: string) {
+  const originalId =
+    echo.revoke?.original_message_id ?? echo.edit?.original_message_id
+  if (!originalId) return
+
+  // Meta ids can repeat across numbers, so stay inside the account.
+  const { data: original, error } = await supabaseAdmin()
+    .from('messages')
+    .select('id, conversation_id, content_text, conversations!inner(account_id)')
+    .eq('message_id', originalId)
+    .eq('sender_type', 'agent')
+    .eq('conversations.account_id', accountId)
+    .limit(1)
+    .maybeSingle()
+  if (error || !original) {
+    console.warn('[webhook] corrected message not found:', originalId)
+    return
+  }
+
+  let change: Record<string, unknown>
+  if (echo.type === 'revoke') {
+    change = {
+      content_type: 'text',
+      content_text: DELETED_MESSAGE_TEXT,
+      media_url: null,
+      media_type: null,
+    }
+  } else {
+    const edited = echo.edit?.message
+    const text =
+      edited?.text?.body ??
+      edited?.image?.caption ??
+      edited?.video?.caption ??
+      edited?.document?.caption
+    if (text === undefined) return
+    change = { content_text: text }
+  }
+
+  const { error: updateError } = await supabaseAdmin()
+    .from('messages')
+    .update(change)
+    .eq('id', original.id)
+  if (updateError) {
+    console.error('[webhook] phone correction failed:', updateError)
+    return
+  }
+
+  // Keep the inbox preview in step when it was showing this message.
+  if (original.content_text) {
+    await supabaseAdmin()
+      .from('conversations')
+      .update({ last_message_text: change.content_text })
+      .eq('id', original.conversation_id)
+      .eq('last_message_text', original.content_text)
+  }
 }
 
 async function parseMessageContent(

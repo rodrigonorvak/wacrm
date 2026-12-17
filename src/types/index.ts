@@ -269,6 +269,8 @@ export interface Message {
    * badge in the inbox. Migration 033.
    */
   ai_generated?: boolean;
+  /** Sent from the WhatsApp Business app on the phone. Migration 108. */
+  sent_from_phone?: boolean;
 }
 
 export type ReactionActor = 'customer' | 'agent';
