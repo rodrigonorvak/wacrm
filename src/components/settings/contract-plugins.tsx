@@ -11,10 +11,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { AppSelect } from '@/components/ui/app-select';
 import { ContractModels } from './contract-models';
 import { AsaasLogo, AutentiqueLogo } from './brand-logos';
+import { InvoiceWhatsApp, type InvoiceWhatsAppState } from './invoice-whatsapp';
 import { PluginScreen } from './plugin-screen';
 import { SettingsBlock } from './settings-row';
 
-export interface ContractPluginState {
+export interface ContractPluginState extends InvoiceWhatsAppState {
   asaas_env: 'sandbox' | 'production';
   asaas_key_saved: boolean;
   autentique_key_saved: boolean;
@@ -141,6 +142,7 @@ export function AsaasPlugin({ onBack }: { onBack: () => void }) {
             <li>Sem aviso quando mudar valor ou dados da cobrança.</li>
           </ul>
         </div></SettingsBlock>
+        <InvoiceWhatsApp state={state} onToggle={async (on) => (await save({ invoice_whatsapp: on })).ok} reload={reload} />
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void submit(false)} disabled={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : null} Salvar

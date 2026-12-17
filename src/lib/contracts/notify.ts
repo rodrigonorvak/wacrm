@@ -138,6 +138,8 @@ export async function sendApprovedTemplate(
     body: string[];
     /** Last part of the first button's address. */
     button?: string;
+    /** File of a template with a document header. `url` goes to Meta; `savedUrl` stays in the conversation. */
+    document?: { url: string; filename: string; savedUrl: string };
     claim?: () => Promise<boolean>;
   },
 ): Promise<SendOutcome | null> {
@@ -160,8 +162,12 @@ export async function sendApprovedTemplate(
       messageType: 'template',
       templateName: message.template,
       templateLanguage: 'pt_BR',
+      ...(message.document ? { mediaUrl: message.document.savedUrl } : {}),
       templateMessageParams: {
         body: message.body,
+        ...(message.document
+          ? { headerMediaUrl: message.document.url, headerMediaFilename: message.document.filename }
+          : {}),
         ...(message.button ? { buttonParams: { 0: message.button } } : {}),
       },
     });

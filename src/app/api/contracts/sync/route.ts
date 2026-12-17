@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { remindUnsignedContracts, retryFailedWhatsApp, syncContract } from '@/lib/contracts/engine';
 import { sendBirthdays } from '@/lib/contracts/birthday';
 import { sendSeasonalGreetings } from '@/lib/contracts/seasonal';
+import { sendInvoices } from '@/lib/contracts/invoices';
 import { loadPlugin } from '@/lib/contracts/plugin';
 
 export const maxDuration = 60;
@@ -67,5 +68,11 @@ export async function GET() {
   } catch (error) {
     console.error('[contracts/sync] seasonal:', error instanceof Error ? error.message : error);
   }
-  return NextResponse.json({ checked, resent, reminded, birthdays, seasonal });
+  let invoices = 0;
+  try {
+    invoices = await sendInvoices(db);
+  } catch (error) {
+    console.error('[contracts/sync] invoices:', error instanceof Error ? error.message : error);
+  }
+  return NextResponse.json({ checked, resent, reminded, birthdays, seasonal, invoices });
 }

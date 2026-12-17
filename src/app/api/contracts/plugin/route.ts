@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { toErrorResponse } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
-import { asaasPing, type AsaasEnv } from '@/lib/contracts/asaas';
+import { asaasPing, listAuthorizedInvoices, type AsaasEnv } from '@/lib/contracts/asaas';
 import { autentiquePing } from '@/lib/contracts/autentique';
 import { encryptText } from '@/lib/contracts/crypto';
 import { asaasKey, autentiqueKey, loadPlugin, lockedContractor, pluginMissing, requireMaster, siteUrl, type ContractorData } from '@/lib/contracts/plugin';
+import { INVOICE_TEMPLATE } from '@/lib/contracts/invoices';
+import { todayIso } from '@/lib/contracts/money';
 import { DEFAULT_CONTRACT_TEMPLATE, TEMPLATE_CONDITIONS, TEMPLATE_VARIABLES, templateProblem } from '@/lib/contracts/template';
 
 function text(value: unknown, max = 300): string | undefined {
@@ -22,6 +24,22 @@ export async function GET() {
       .select('id, name, from_email')
       .eq('account_id', ctx.accountId)
       .order('created_at', { ascending: true });
+    const [{ data: invoiceTemplate }, { data: invoiceSends }] = await Promise.all([
+      db
+        .from('message_templates')
+        .select('status')
+        .eq('account_id', ctx.accountId)
+        .eq('name', INVOICE_TEMPLATE.name)
+        .eq('language', 'pt_BR')
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from('contract_invoice_sends')
+        .select('invoice_id, customer_name, invoice_number, value, status, detail, updated_at')
+        .eq('account_id', ctx.accountId)
+        .order('updated_at', { ascending: false })
+        .limit(8),
+    ]);
     return NextResponse.json({
       asaas_env: plugin?.asaas_env ?? 'sandbox',
       asaas_key_saved: !!plugin?.asaas_key_enc,
@@ -45,6 +63,10 @@ export async function GET() {
       variables: TEMPLATE_VARIABLES,
       conditions: TEMPLATE_CONDITIONS,
       missing: pluginMissing(plugin),
+      invoice_whatsapp_since: plugin?.invoice_whatsapp_since ?? null,
+      invoice_template_status: invoiceTemplate?.status ?? null,
+      invoice_template_text: INVOICE_TEMPLATE.body,
+      invoice_sends: invoiceSends ?? [],
     });
   } catch (error) {
     return toErrorResponse(error);
@@ -85,6 +107,25 @@ export async function PUT(request: Request) {
     for (const field of ['contract_title', 'app_download_url'] as const) {
       const value = text(body[field]);
       if (value !== undefined) update[field] = value;
+    }
+    if (body.invoice_whatsapp === false) update.invoice_whatsapp_since = null;
+    if (body.invoice_whatsapp === true) {
+      const saved = await loadPlugin(db, ctx.accountId);
+      const key = newAsaasKey || (saved ? asaasKey(saved) : null);
+      const env = (asaasEnv ?? saved?.asaas_env ?? 'sandbox') as AsaasEnv;
+      if (!key || env !== 'production') {
+        return NextResponse.json({ error: 'Para enviar notas, conecte o Asaas em Produção.' }, { status: 400 });
+      }
+      try {
+        await listAuthorizedInvoices(env, key, todayIso());
+      } catch (error) {
+        return NextResponse.json(
+          { error: `O Asaas não deixou ler as notas fiscais: ${error instanceof Error ? error.message : ''}. Confira a permissão de notas fiscais da chave.` },
+          { status: 400 },
+        );
+      }
+      // Already on: keep the date, so nothing in between is skipped.
+      update.invoice_whatsapp_since = saved?.invoice_whatsapp_since ?? todayIso();
     }
     const contractor: Partial<ContractorData> = {};
     for (const field of ['contractor_name', 'contractor_email', 'contractor_phone', 'contractor_document', 'contractor_rg', 'contractor_cpf', 'contractor_address'] as const) {

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, CalendarDays, LoaderCircle, RefreshCw, ShieldAlert, Users, Wallet } from "lucide-react";
 import { DateField } from "@/components/ui/date-field";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
+import { useAdminAccess } from "@/components/admin/admin-access";
 import { UserAvatar } from "@/components/admin/user-avatar";
+import { WhatsAppUsage } from "@/components/admin/whatsapp-usage";
 import {
   DATE_FILTER_LABELS,
   DATE_FILTER_OPTIONS,
@@ -52,10 +54,8 @@ export default function PlatformOverviewPage() {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setDenied(false);
-    setFailed(false);
+  const { isOwner } = useAdminAccess();
+  const query = useMemo(() => {
     const params = new URLSearchParams();
     if (filter === "custom") {
       if (customStart) params.set("from", new Date(`${customStart}T00:00:00`).toISOString());
@@ -68,8 +68,15 @@ export default function PlatformOverviewPage() {
         params.set("to", bounds.end.toISOString());
       }
     }
+    return params.toString();
+  }, [filter, customStart, customEnd]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setDenied(false);
+    setFailed(false);
     try {
-      const response = await fetch(`/api/platform-admin/overview?${params.toString()}`, { cache: "no-store" });
+      const response = await fetch(`/api/platform-admin/overview?${query}`, { cache: "no-store" });
       if (response.status === 401 || response.status === 403) {
         setDenied(true);
         return;
@@ -86,7 +93,7 @@ export default function PlatformOverviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, customStart, customEnd]);
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -145,6 +152,7 @@ export default function PlatformOverviewPage() {
             <MetricCard title="Valor dos negócios" value={money.format(sum("deal_value"))} icon={Wallet} />
             <MetricCard title="Agendamentos" value={String(sum("appointments"))} icon={CalendarDays} />
           </div>
+          {isOwner && <WhatsAppUsage query={query} />}
           {accounts.map((account) => (
             <article key={account.id} className="dash-panel p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">

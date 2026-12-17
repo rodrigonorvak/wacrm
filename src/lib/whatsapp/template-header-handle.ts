@@ -40,7 +40,7 @@ export class ImageHeaderError extends Error {
   }
 }
 
-async function getImageUploadAppId(platformAppId?: string | null): Promise<string> {
+export async function getImageUploadAppId(platformAppId?: string | null): Promise<string> {
   if (platformAppId) {
     const { data, error } = await supabaseAdmin()
       .from('platform_meta_apps')

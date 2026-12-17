@@ -34,6 +34,42 @@ async function call<T>(env: AsaasEnv, apiKey: string, method: string, path: stri
   return data;
 }
 
+export interface AsaasInvoice {
+  id: string;
+  status: string;
+  customer: string;
+  number: string | null;
+  value: number | null;
+  effectiveDate: string | null;
+  pdfUrl: string | null;
+}
+
+/** Invoices the city hall already authorized, issued from `since` (YYYY-MM-DD) on. */
+export async function listAuthorizedInvoices(env: AsaasEnv, apiKey: string, since: string): Promise<AsaasInvoice[]> {
+  const found: AsaasInvoice[] = [];
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({
+      status: 'AUTHORIZED',
+      'effectiveDate[Ge]': since,
+      limit: '100',
+      offset: String(page * 100),
+    });
+    const result = await call<{ data?: AsaasInvoice[]; hasMore?: boolean }>(env, apiKey, 'GET', `/invoices?${query}`);
+    // Checked again here: an ignored filter must never send an old invoice.
+    found.push(...(result.data ?? []).filter((item) => item.status === 'AUTHORIZED' && (item.effectiveDate ?? '') >= since));
+    if (!result.hasMore) break;
+  }
+  return found;
+}
+
+export async function getCustomer(
+  env: AsaasEnv,
+  apiKey: string,
+  id: string,
+): Promise<{ name?: string | null; mobilePhone?: string | null; phone?: string | null }> {
+  return call(env, apiKey, 'GET', `/customers/${encodeURIComponent(id)}`);
+}
+
 /** Cheap authenticated call used by "Testar conexão". */
 export async function asaasPing(env: AsaasEnv, apiKey: string): Promise<void> {
   await call(env, apiKey, 'GET', '/customers?limit=1');

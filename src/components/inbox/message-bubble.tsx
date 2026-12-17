@@ -152,6 +152,9 @@ function MessageContent({
             <LayoutTemplate className="h-3 w-3" />
             {t("template")}
           </span>
+          {message.media_url?.endsWith(".pdf") && (
+            <MediaDocumentBubble message={{ ...message, content_text: "PDF" }} t={t} />
+          )}
           {message.content_text ? (
             <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
               {message.content_text}

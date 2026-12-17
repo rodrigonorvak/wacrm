@@ -28,10 +28,12 @@ export interface ContractPluginRow {
   contract_title: string;
   contract_template: string;
   app_download_url: string;
+  /** YYYY-MM-DD; null = invoices are not sent by WhatsApp. */
+  invoice_whatsapp_since: string | null;
 }
 
 export const PLUGIN_COLUMNS =
-  'account_id, owner_user_id, asaas_env, asaas_key_enc, autentique_key_enc, autentique_webhook_secret_enc, autentique_sandbox, contractor_name, contractor_email, contractor_phone, contractor_document, contractor_enc, email_sender_id, contract_title, contract_template, app_download_url';
+  'account_id, owner_user_id, asaas_env, asaas_key_enc, autentique_key_enc, autentique_webhook_secret_enc, autentique_sandbox, contractor_name, contractor_email, contractor_phone, contractor_document, contractor_enc, email_sender_id, contract_title, contract_template, app_download_url, invoice_whatsapp_since';
 
 export async function isMasterUser(userId: string): Promise<boolean> {
   const { data } = await supabaseAdmin()
