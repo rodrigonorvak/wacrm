@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, Loader2, Pencil, Plus, Search, Target, Trash2, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Loader2, Pencil, Plus, Search, Target, Zap } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -108,7 +107,7 @@ export function DealLabelsDialog({
       .select("*")
       .eq("account_id", accountId)
       .order("created_at");
-    if (error) toast.error("Não foi possível carregar as etiquetas");
+    if (error) toast.error("Não foi possível carregar os marcadores");
     setLabels((data ?? []) as DealLabel[]);
     const { data: stageRows } = await supabase
       .from("pipeline_stages")
@@ -160,7 +159,7 @@ export function DealLabelsDialog({
           .insert({ deal_id: dealId, label_id: label.id, account_id: accountId });
     setBusy(false);
     if (error) {
-      toast.error("Não foi possível atualizar a etiqueta");
+      toast.error("Não foi possível atualizar o marcador");
       return;
     }
     onChange(dealId, isSelected ? selected.filter((item) => item.id !== label.id) : [...selected, label]);
@@ -178,7 +177,7 @@ export function DealLabelsDialog({
       .maybeSingle();
     setBusy(false);
     if (error || !data) {
-      toast.error("Não foi possível atualizar a etiqueta");
+      toast.error("Não foi possível atualizar o marcador");
       return;
     }
     setAdChecked(next);
@@ -194,7 +193,7 @@ export function DealLabelsDialog({
     const conditionValue = conditionPath ? editor.conditionValue.trim() || null : null;
     if (!name) {
       setBusy(false);
-      toast.error("Informe o título da etiqueta");
+      toast.error("Informe o título do marcador");
       return;
     }
     if (conditionPath && !conditionValue) {
@@ -211,7 +210,7 @@ export function DealLabelsDialog({
       : null;
     if (duplicateEvent) {
       setBusy(false);
-      toast.error(`Essa regra já está vinculada à etiqueta "${duplicateEvent.name}"`);
+      toast.error(`Essa regra já está vinculada ao marcador "${duplicateEvent.name}"`);
       return;
     }
     const rule = {
@@ -229,7 +228,7 @@ export function DealLabelsDialog({
         .single();
       setBusy(false);
       if (error || !data) {
-        toast.error("Não foi possível salvar a etiqueta");
+        toast.error("Não foi possível salvar o marcador");
         return;
       }
       const updated = data as DealLabel;
@@ -245,7 +244,7 @@ export function DealLabelsDialog({
         .single();
       setBusy(false);
       if (error || !data) {
-        toast.error("Não foi possível criar a etiqueta");
+        toast.error("Não foi possível criar o marcador");
         return;
       }
       setLabels((current) => [...current, data as DealLabel]);
@@ -259,7 +258,7 @@ export function DealLabelsDialog({
     const { error } = await supabase.from("deal_labels").delete().eq("id", editor.id);
     setBusy(false);
     if (error) {
-      toast.error("Não foi possível excluir a etiqueta");
+      toast.error("Não foi possível excluir o marcador");
       return;
     }
     const removedId = editor.id;
@@ -273,49 +272,41 @@ export function DealLabelsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88dvh] gap-0 overflow-hidden p-0 sm:max-w-sm">
-        <DialogHeader className="flex-row items-center gap-2 border-b border-border px-4 py-3 text-left">
+      <DialogContent className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0 sm:p-0">
+        <DialogHeader className="flex-row items-center gap-1 px-6 pt-6 pb-3 text-left">
           {editor && (
             <button
               type="button"
-              aria-label="Voltar para as etiquetas"
+              aria-label="Voltar para os marcadores"
               onClick={() => setEditor(null)}
-              className="-ml-1 flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="-ml-2 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ChevronLeft className="size-4" />
             </button>
           )}
           <div className="min-w-0">
-            <DialogTitle className="text-sm font-semibold">
-              {editor ? (editor.id ? "Editar etiqueta" : "Nova etiqueta") : "Etiquetas"}
+            <DialogTitle>
+              {editor ? (editor.id ? "Editar marcador" : "Novo marcador") : "Marcadores"}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              {editor ? "Nome, cor e, se quiser, aplicação automática." : "Marque as etiquetas deste card."}
-            </DialogDescription>
           </div>
         </DialogHeader>
 
         {editor ? (
-          <div className="crm-page-enter flex max-h-[calc(88dvh-60px)] flex-col">
-            <div className="space-y-4 overflow-y-auto px-4 py-4">
-              <div className="rounded-xl border border-dashed border-border bg-muted/40 p-3">
-                <p className="mb-2 text-[11px] font-medium text-muted-foreground">Prévia no card</p>
-                <div className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
-                  <span
-                    className="inline-flex h-5 max-w-full items-center rounded-full px-2.5 text-xs font-semibold text-white transition-colors"
-                    style={{ backgroundColor: editor.color }}
-                  >
-                    <span className="truncate">{editor.name.trim() || "Nome da etiqueta"}</span>
-                  </span>
-                  <div className="mt-2 h-2 w-3/4 rounded bg-muted" />
-                  <div className="mt-1.5 h-2 w-1/2 rounded bg-muted" />
-                </div>
+          <div className="crm-page-enter flex min-h-0 flex-1 flex-col">
+            <div className="space-y-6 overflow-y-auto px-6 py-3">
+              <div className="flex h-20 items-center justify-center rounded-2xl bg-field px-4">
+                <span
+                  className="inline-flex h-7 max-w-full items-center rounded-full px-3 text-sm font-semibold text-white transition-colors"
+                  style={{ backgroundColor: editor.color }}
+                >
+                  <span className="truncate">{editor.name.trim() || "Nome do marcador"}</span>
+                </span>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="deal-label-name" className="text-xs font-medium text-foreground">Nome</label>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">{editor.name.length}/40</span>
+                  <label htmlFor="deal-label-name" className="text-sm font-medium text-foreground">Nome</label>
+                  <span className="text-xs text-muted-foreground tabular-nums">{editor.name.length}/40</span>
                 </div>
                 <Input
                   id="deal-label-name"
@@ -331,8 +322,8 @@ export function DealLabelsDialog({
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-medium text-foreground">Cor</p>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cor da etiqueta">
+                <p className="text-sm font-medium text-foreground">Cor</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cor do marcador">
                   {DEAL_LABEL_COLORS.map((color) => {
                     const selected = editor.color.toLowerCase() === color;
                     return (
@@ -353,15 +344,12 @@ export function DealLabelsDialog({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border">
-                <div className="flex items-start gap-3 p-3">
-                  <span className="flex shrink-0 text-primary [&_svg]:size-6">
-                    <Zap className="size-4" />
-                  </span>
+              <div>
+                <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-foreground">Aplicar automaticamente</p>
-                    <p className="text-xs text-muted-foreground">
-                      Quando um evento chegar pela integração (ex.: pagamento aprovado), o card recebe esta etiqueta.
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      Quando um evento chegar pela integração (ex.: pagamento aprovado), o card recebe este marcador.
                     </p>
                   </div>
                   <Switch
@@ -377,9 +365,9 @@ export function DealLabelsDialog({
                   />
                 </div>
                 {automationOn && (
-                  <div className="crm-page-enter space-y-3 border-t border-border p-3">
-                    <div className="space-y-1.5">
-                      <label htmlFor="deal-label-webhook-event" className="text-xs font-medium text-foreground">
+                  <div className="crm-page-enter space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <label htmlFor="deal-label-webhook-event" className="text-sm font-medium text-foreground">
                         Nome do evento
                       </label>
                       <Input
@@ -396,8 +384,8 @@ export function DealLabelsDialog({
                         ))}
                       </datalist>
                     </div>
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-foreground">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-foreground">
                         Só quando <span className="font-normal text-muted-foreground">(opcional)</span>
                       </p>
                       <div className="grid grid-cols-2 gap-2">
@@ -418,10 +406,10 @@ export function DealLabelsDialog({
                         />
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-foreground">E mover o card para</p>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-foreground">E mover o card para</p>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm transition-colors hover:bg-muted data-[popup-open]:bg-muted">
+                        <DropdownMenuTrigger className="flex h-11 w-full items-center gap-2 rounded-2xl bg-field px-4 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
                           {moveStage ? (
                             <>
                               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: moveStage.color || "#94a3b8" }} />
@@ -435,7 +423,7 @@ export function DealLabelsDialog({
                           )}
                           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width) overflow-y-auto p-1.5">
+                        <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width) overflow-y-auto">
                           <DropdownMenuItem onClick={() => setEditor({ ...editor, moveStageId: "" })} className="cursor-pointer gap-2">
                             <span className="flex-1">Não mover</span>
                             {!editor.moveStageId && <Check className="size-4 text-primary" />}
@@ -458,53 +446,53 @@ export function DealLabelsDialog({
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Ao receber o evento, o card fica só com esta etiqueta de evento (as outras etiquetas de evento saem).
+                    <p className="text-xs text-muted-foreground">
+                      Ao receber o evento, o card fica só com este marcador (os de outros eventos saem).
                     </p>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 border-t border-border bg-muted/30 px-4 py-3">
+            <div className="flex items-center gap-2 px-6 pt-3 pb-6">
               {editor.id && (
                 <Button
                   type="button"
-                  size="sm"
+                  size="lg"
                   variant="ghost"
                   disabled={busy}
                   onClick={() => void deleteEditorLabel()}
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
-                  <Trash2 className="mr-1 size-3.5" /> Excluir
+                  Excluir
                 </Button>
               )}
               <div className="ml-auto flex gap-2">
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditor(null)}>
+                <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => setEditor(null)}>
                   Cancelar
                 </Button>
-                <Button type="button" size="sm" disabled={busy || !editor.name.trim()} onClick={() => void saveEditor()}>
-                  {busy && <Loader2 className="mr-1 size-3.5 animate-spin" />}
-                  {editor.id ? "Salvar" : "Criar etiqueta"}
+                <Button type="button" size="lg" disabled={busy || !editor.name.trim()} onClick={() => void saveEditor()}>
+                  {busy && <Loader2 className="size-4 animate-spin" />}
+                  {editor.id ? "Salvar" : "Criar marcador"}
                 </Button>
               </div>
             </div>
           </div>
         ) : (
-          <div className="crm-page-enter flex max-h-[calc(88dvh-60px)] flex-col">
-            <div className="px-4 pt-3 pb-2">
+          <div className="crm-page-enter flex min-h-0 flex-1 flex-col">
+            <div className="px-6 pb-2">
               <label className="relative block">
-                <span className="sr-only">Buscar etiquetas</span>
-                <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                <span className="sr-only">Buscar marcadores</span>
+                <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Buscar etiquetas"
+                  placeholder="Buscar marcadores"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="pl-9"
+                  className="pl-11"
                 />
               </label>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
               {adVisible && tAd("advertisement").toLowerCase().includes(normalizedQuery) && (
                 <button
                   type="button"
@@ -512,9 +500,9 @@ export function DealLabelsDialog({
                   aria-checked={adChecked}
                   disabled={!canEdit || busy}
                   onClick={() => void toggleAdReferral()}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted disabled:opacity-60"
+                  className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-field disabled:opacity-60"
                 >
-                  <span className={`flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${adChecked ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                  <span className={`flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] transition-colors ${adChecked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"}`}>
                     {adChecked && <Check className="size-3" />}
                   </span>
                   <span className="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full bg-slate-600 px-2.5 text-xs font-semibold text-white">
@@ -530,26 +518,26 @@ export function DealLabelsDialog({
               ) : visible.length === 0 ? (
                 <div className="flex flex-col items-center gap-1 px-4 py-6 text-center">
                   <p className="text-sm font-medium text-foreground">
-                    {labels.length === 0 ? "Nenhuma etiqueta ainda" : "Nada encontrado"}
+                    {labels.length === 0 ? "Nenhum marcador ainda" : "Nada encontrado"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {labels.length === 0 ? "Crie etiquetas para marcar os leads (ex.: Quente, Pagou)." : "Tente outro nome."}
+                  <p className="text-sm text-muted-foreground">
+                    {labels.length === 0 ? "Crie um para separar seus leads, como Quente ou Retornar." : "Tente outro nome."}
                   </p>
                 </div>
               ) : (
                 visible.map((label) => {
                   const checked = selectedIds.has(label.id);
                   return (
-                    <div key={label.id} className="group flex items-center gap-1 rounded-lg transition-colors hover:bg-muted">
+                    <div key={label.id} className="group flex items-center gap-1 rounded-2xl transition-colors hover:bg-field">
                       <button
                         type="button"
                         role="checkbox"
                         aria-checked={checked}
                         disabled={!canEdit}
                         onClick={() => void toggle(label)}
-                        className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 disabled:opacity-60"
+                        className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2.5 disabled:opacity-60"
                       >
-                        <span className={`flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${checked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"}`}>
+                        <span className={`flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] transition-colors ${checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"}`}>
                           {checked && <Check className="size-3" />}
                         </span>
                         <span
@@ -567,11 +555,11 @@ export function DealLabelsDialog({
                       {canEdit && (
                         <button
                           type="button"
-                          aria-label={`Editar etiqueta ${label.name}`}
+                          aria-label={`Editar marcador ${label.name}`}
                           onClick={() => setEditor({ id: label.id, name: label.name, color: label.color, webhookEvent: label.webhook_event ?? "", conditionPath: label.webhook_condition_path ?? "", conditionValue: label.webhook_condition_value ?? "", moveStageId: label.webhook_move_stage_id ?? "", automation: Boolean(label.webhook_event) })}
-                          className="mr-1 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 max-sm:opacity-100"
+                          className="mr-1 flex size-9 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 max-sm:opacity-100"
                         >
-                          <Pencil className="size-3.5" />
+                          <Pencil className="size-4" />
                         </button>
                       )}
                     </div>
@@ -579,20 +567,20 @@ export function DealLabelsDialog({
                 })
               )}
               {!showAll && !normalizedQuery && filtered.length > INITIAL_VISIBLE && (
-                <button type="button" onClick={() => setShowAll(true)} className="w-full rounded-lg px-2 py-2 text-left text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
-                  Mostrar todas ({filtered.length})
+                <button type="button" onClick={() => setShowAll(true)} className="w-full rounded-lg px-2 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-field hover:text-foreground">
+                  Mostrar todos ({filtered.length})
                 </button>
               )}
             </div>
             {canEdit && (
-              <div className="border-t border-border p-3">
+              <div className="px-6 pt-2 pb-6">
                 <Button
                   type="button"
-                  variant="outline"
+                  size="lg"
                   className="w-full"
                   onClick={() => setEditor({ id: null, name: "", color: DEAL_LABEL_COLORS[5], webhookEvent: "", conditionPath: "", conditionValue: "", moveStageId: "", automation: false })}
                 >
-                  <Plus className="mr-1 size-4" /> Nova etiqueta
+                  <Plus className="size-4" /> Novo marcador
                 </Button>
               </div>
             )}

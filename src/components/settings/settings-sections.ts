@@ -1,104 +1,84 @@
 import {
   Bot,
   Boxes,
-  Coins,
+  Building2,
   FileText,
   KeyRound,
   LayoutGrid,
   Palette,
-  PlugZap,
   Puzzle,
-  Radio,
-  Shield,
   Smartphone,
-  Tags,
   User,
-  UsersRound,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 
 /**
- * Settings information architecture for the redesigned page.
- *
- * The flat tab strip became a grouped left rail with a new Overview
- * landing. The URL query param stays `?tab=` (deep-linkable, and it
- * keeps the existing links in sidebar.tsx / header.tsx working) — we
- * just map the old values onto the new sections.
+ * Settings sections. The address keeps `?tab=`, so links saved by people keep
+ * working: names that no longer exist are sent to where the thing lives now.
  */
 export const SETTINGS_SECTIONS = [
+  // Only the phone has this one: the list that opens each section.
   'overview',
   'profile',
-  'security',
   'appearance',
   'mobile',
-  'whatsapp',
-  'integrations',
+  'company',
   'agents',
   'templates',
-  'quick-replies',
-  'fields',
-  'deals',
-  'members',
-  'api',
-  'apps',
   'plugins',
+  'apps',
+  'api',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
-export const DEFAULT_SECTION: SettingsSection = 'overview';
+type SectionGroup = 'you' | 'company' | 'service' | 'connections' | 'platform';
 
-/** Rail grouping. `adminOnly` items are hidden for non-admins. */
-export interface SectionMeta {
-  id: SettingsSection;
-  label: string;
-  icon: LucideIcon;
-  group: 'top' | 'account' | 'workspace' | 'platform';
-}
-
-export const SECTION_META: Record<SettingsSection, SectionMeta> = {
-  overview: { id: 'overview', label: 'Overview', icon: LayoutGrid, group: 'top' },
-  profile: { id: 'profile', label: 'Your profile', icon: User, group: 'account' },
-  security: { id: 'security', label: 'Login & security', icon: Shield, group: 'account' },
-  appearance: { id: 'appearance', label: 'Appearance', icon: Palette, group: 'account' },
-  mobile: { id: 'mobile', label: 'Celular', icon: Smartphone, group: 'account' },
-  whatsapp: { id: 'whatsapp', label: 'WhatsApp', icon: PlugZap, group: 'workspace' },
-  integrations: { id: 'integrations', label: 'Integrações', icon: Radio, group: 'workspace' },
-  agents: { id: 'agents', label: 'AI agents', icon: Bot, group: 'workspace' },
-  templates: { id: 'templates', label: 'Templates', icon: FileText, group: 'workspace' },
-  'quick-replies': { id: 'quick-replies', label: 'Quick replies', icon: Zap, group: 'workspace' },
-  fields: { id: 'fields', label: 'Fields & tags', icon: Tags, group: 'workspace' },
-  deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
-  members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace' },
-  api: { id: 'api', label: 'API keys', icon: KeyRound, group: 'workspace' },
-  apps: { id: 'apps', label: 'Apps', icon: Boxes, group: 'platform' },
-  plugins: { id: 'plugins', label: 'Plugins', icon: Puzzle, group: 'workspace' },
+export const SECTION_META: Record<SettingsSection, { icon: LucideIcon; group: SectionGroup | null }> = {
+  overview: { icon: LayoutGrid, group: null },
+  profile: { icon: User, group: 'you' },
+  appearance: { icon: Palette, group: 'you' },
+  mobile: { icon: Smartphone, group: 'you' },
+  company: { icon: Building2, group: 'company' },
+  agents: { icon: Bot, group: 'service' },
+  templates: { icon: FileText, group: 'service' },
+  plugins: { icon: Puzzle, group: 'connections' },
+  apps: { icon: Boxes, group: 'platform' },
+  api: { icon: KeyRound, group: 'platform' },
 };
 
-/** Sections only a platform super admin can see. */
-export const PLATFORM_ADMIN_SECTIONS: readonly SettingsSection[] = ['apps'];
+/** Sections only the platform master can see. */
+export const PLATFORM_ADMIN_SECTIONS: readonly SettingsSection[] = ['apps', 'api'];
 
-export const RAIL_GROUPS: { label: string | null; group: SectionMeta['group'] }[] = [
-  { label: null, group: 'top' },
-  { label: 'Account', group: 'account' },
-  { label: 'Workspace', group: 'workspace' },
-  { label: 'Platform', group: 'platform' },
-];
+export const SETTINGS_GROUPS: readonly SectionGroup[] = ['you', 'company', 'service', 'connections', 'platform'];
 
-function isSection(value: string | null): value is SettingsSection {
-  return !!value && (SETTINGS_SECTIONS as readonly string[]).includes(value);
+/** The sections of a group that this person can open. */
+export function sectionsOf(group: SectionGroup, isMaster: boolean): SettingsSection[] {
+  return SETTINGS_SECTIONS.filter(
+    (section) => SECTION_META[section].group === group && (isMaster || !PLATFORM_ADMIN_SECTIONS.includes(section)),
+  );
 }
 
-/**
- * Resolve a raw `?tab=` value to a section. Legacy tabs from the old
- * flat layout collapse onto their new home (Tags + Custom fields → the
- * merged "Fields & tags" section). Anything unknown falls back to the
- * Overview landing.
- */
+/** Where a name from the old layout lives now. */
+const MOVED: Record<string, string> = {
+  security: '/settings?tab=profile',
+  members: '/settings?tab=company',
+  whatsapp: '/settings?tab=plugins&plugin=whatsapp',
+  integrations: '/settings?tab=plugins&plugin=meta',
+  'meta-integrations': '/settings?tab=plugins&plugin=meta',
+  deals: '/settings',
+  fields: '/contacts?abrir=campos',
+  'custom-fields': '/contacts?abrir=campos',
+  tags: '/contacts?abrir=etiquetas',
+  'quick-replies': '/inbox',
+};
+
+/** New address for an old `?tab=` value, or null when it is still current. */
+export function movedSection(raw: string | null): string | null {
+  return raw && Object.hasOwn(MOVED, raw) ? MOVED[raw] : null;
+}
+
+/** `?tab=` → section. Anything unknown is the list (phone) or the profile (computer). */
 export function resolveSection(raw: string | null): SettingsSection {
-  if (raw === 'tags' || raw === 'custom-fields') return 'fields';
-  if (raw === 'meta-integrations') return 'integrations';
-  if (isSection(raw)) return raw;
-  return DEFAULT_SECTION;
+  return raw && (SETTINGS_SECTIONS as readonly string[]).includes(raw) ? (raw as SettingsSection) : 'overview';
 }

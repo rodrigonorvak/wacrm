@@ -56,9 +56,16 @@ export const GLASS_WALLPAPER_PRESETS: ReadonlyArray<GlassWallpaperPreset> = [
   },
 ];
 
+export type ThemeMode = "system" | "light" | "dark";
+
 export interface GlassThemeState {
   installed: boolean;
   active: boolean;
+  /**
+   * "system" follows the device. Unset = never chosen: the phone follows the
+   * device and the computer keeps the light look (or whatever was on before).
+   */
+  mode?: ThemeMode;
   /** Preset id, or "custom" when the user uploaded their own image. */
   wallpaperId: string;
   /** Ready-to-use CSS `background-image` value for the current wallpaper. */
@@ -72,16 +79,35 @@ export const DEFAULT_GLASS_STATE: GlassThemeState = {
   wallpaperCss: GLASS_WALLPAPER_PRESETS[0].css,
 };
 
+const PHONE_QUERY = "(max-width: 1023px)";
+export const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** What the person sees as chosen in Aparência. */
+export function themeModeOf(state: GlassThemeState): ThemeMode {
+  if (state.mode) return state.mode;
+  if (typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches) return "system";
+  return state.active ? "dark" : "light";
+}
+
+function withResolvedMode(state: GlassThemeState): GlassThemeState {
+  const mode = themeModeOf(state);
+  const active = mode === "system" ? window.matchMedia(DARK_QUERY).matches : mode === "dark";
+  return { ...state, active: state.installed && active };
+}
+
 export function readGlassState(accountId: string | null): GlassThemeState {
   if (typeof window === "undefined" || !accountId) return DEFAULT_GLASS_STATE;
   try {
     const raw = localStorage.getItem(glassStorageKey(accountId));
-    if (!raw) return DEFAULT_GLASS_STATE;
+    if (!raw) return withResolvedMode(DEFAULT_GLASS_STATE);
     const parsed = JSON.parse(raw) as Partial<GlassThemeState>;
-    const installed = parsed.installed !== false;
-    return {
-      installed,
-      active: installed && parsed.active === true,
+    // The old "install" step is gone: the dark look always exists.
+    const mode =
+      parsed.mode === "system" || parsed.mode === "light" || parsed.mode === "dark" ? parsed.mode : undefined;
+    return withResolvedMode({
+      installed: true,
+      active: parsed.installed !== false && parsed.active === true,
+      mode,
       wallpaperId:
         typeof parsed.wallpaperId === "string"
           ? parsed.wallpaperId
@@ -90,7 +116,7 @@ export function readGlassState(accountId: string | null): GlassThemeState {
         typeof parsed.wallpaperCss === "string" && parsed.wallpaperCss
           ? parsed.wallpaperCss
           : DEFAULT_GLASS_STATE.wallpaperCss,
-    };
+    });
   } catch {
     return DEFAULT_GLASS_STATE;
   }

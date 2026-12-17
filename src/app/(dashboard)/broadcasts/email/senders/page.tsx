@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -382,13 +383,9 @@ export default function EmailSenderSettingsPage() {
                   />
                 </div>
                 <label className="text-foreground flex items-center gap-2 self-end pb-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={form.smtpSecure}
-                    onChange={(event) =>
-                      setForm({ ...form, smtpSecure: event.target.checked })
-                    }
-                    className="accent-primary size-4"
+                    onCheckedChange={(checked) => setForm({ ...form, smtpSecure: checked === true })}
                   />
                   {t('secureConnection')}
                 </label>

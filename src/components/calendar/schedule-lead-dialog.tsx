@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateField, TimeField } from "@/components/ui/date-field";
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { toDateKey } from "@/lib/schedule-date";
 import { cn } from "@/lib/utils";
@@ -21,9 +23,6 @@ function one<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
-const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none transition-shadow focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15";
-
 /** Pick a lead for the time that was clicked on the calendar. */
 export function ScheduleLeadDialog({ accountId, slot, onClose, onSaved }: {
   accountId: string;
@@ -33,7 +32,7 @@ export function ScheduleLeadDialog({ accountId, slot, onClose, onSaved }: {
 }) {
   return (
     <Dialog open={!!slot} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="rounded-2xl sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         {slot && <LeadPicker key={slot.getTime()} accountId={accountId} slot={slot} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
@@ -92,18 +91,22 @@ function LeadPicker({ accountId, slot, onSaved }: { accountId: string; slot: Dat
     <>
       <DialogHeader>
         <DialogTitle>Agendar lead</DialogTitle>
-        <DialogDescription>O horário também aparece no card do funil.</DialogDescription>
       </DialogHeader>
-      <div className="grid grid-cols-[1fr_7.5rem] gap-2">
-        <input id="schedule-date" aria-label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
-        <input id="schedule-time" aria-label="Horário" type="time" value={time} onChange={(e) => setTime(e.target.value)} className={inputClass} />
+      <div className="grid grid-cols-[1fr_8.5rem] gap-3">
+        <DateField aria-label="Data" value={date} onChange={setDate} />
+        <TimeField aria-label="Horário" value={time} onChange={setTime} />
       </div>
-      <label className="relative block">
-        <span className="sr-only">Buscar lead</span>
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-        <input id="schedule-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar lead pelo nome" className={cn(inputClass, "pl-9")} />
-      </label>
-      <div className="-mx-1 h-60 overflow-y-auto px-1" role="radiogroup" aria-label="Leads">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar lead pelo nome"
+          aria-label="Buscar lead"
+          className="pl-11"
+        />
+      </div>
+      <div className="-mx-3 h-60 overflow-y-auto" role="radiogroup" aria-label="Leads">
         {leads === null ? (
           <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="crm-skeleton h-12" />)}</div>
         ) : leads.length === 0 ? (
@@ -118,10 +121,10 @@ function LeadPicker({ accountId, slot, onSaved }: { accountId: string; slot: Dat
                 role="radio"
                 aria-checked={active}
                 onClick={() => setSelected(lead.id)}
-                className={cn("block w-full rounded-xl px-3 py-2.5 text-left transition-colors", active ? "bg-primary text-white" : "hover:bg-muted")}
+                className={cn("block w-full rounded-2xl px-3 py-2.5 text-left transition-colors", active ? "bg-primary text-white" : "hover:bg-field")}
               >
                 <span className="block truncate text-sm font-medium">{one(lead.contact)?.name || lead.title}</span>
-                <span className={cn("block truncate text-xs", active ? "text-white/80" : "text-muted-foreground")}>
+                <span className={cn("block truncate text-sm", active ? "text-white/80" : "text-muted-foreground")}>
                   {one(lead.stage)?.name}
                   {lead.scheduled_date ? ` · já marcado para ${lead.scheduled_date.split("-").reverse().slice(0, 2).join("/")}` : ""}
                 </span>
@@ -130,7 +133,7 @@ function LeadPicker({ accountId, slot, onSaved }: { accountId: string; slot: Dat
           })
         )}
       </div>
-      <Button className="h-10 w-full" disabled={!selected || !date || !time || saving} onClick={() => void save()}>
+      <Button size="lg" className="w-full" disabled={!selected || !date || !time || saving} onClick={() => void save()}>
         {saving && <Loader2 className="size-4 animate-spin" />}
         Agendar
       </Button>

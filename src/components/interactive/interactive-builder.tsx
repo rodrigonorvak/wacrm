@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { slugify } from "@/components/flows/shared";
@@ -16,7 +18,7 @@ import {
   type InteractiveListPayload,
   type InteractiveMessagePayload,
 } from "@/lib/whatsapp/interactive";
-import { InteractivePreview } from "./interactive-preview";
+import { WhatsAppPreview } from "./interactive-preview";
 
 // ------------------------------------------------------------
 // Blank payload factories — used to seed a fresh builder and to
@@ -53,11 +55,20 @@ export function blankListPayload(): InteractiveListPayload {
   };
 }
 
+/** Same text, other format. */
+export function withKind(value: InteractiveMessagePayload, kind: "buttons" | "list"): InteractiveMessagePayload {
+  if (kind === value.kind) return value;
+  const shared = { body: value.body, header: value.header, footer: value.footer };
+  return kind === "buttons" ? { ...blankButtonsPayload(), ...shared } : { ...blankListPayload(), ...shared };
+}
+
 interface InteractiveBuilderProps {
   value: InteractiveMessagePayload;
   onChange: (payload: InteractiveMessagePayload) => void;
   /** Show the live WhatsApp-style preview beside the form. Default true. */
   showPreview?: boolean;
+  /** Off when the window around it already asks "buttons or list". */
+  showKind?: boolean;
 }
 
 /**
@@ -71,23 +82,15 @@ export function InteractiveBuilder({
   value,
   onChange,
   showPreview = true,
+  showKind = true,
 }: InteractiveBuilderProps) {
   const t = useTranslations("Inbox.interactiveEditor");
   const [advanced, setAdvanced] = useState(false);
+  const [more, setMore] = useState(Boolean(value.header || value.footer));
   const validation = validateInteractivePayload(value);
 
   const setField = (patch: Partial<InteractiveMessagePayload>) =>
     onChange({ ...value, ...patch } as InteractiveMessagePayload);
-
-  const switchKind = (kind: "buttons" | "list") => {
-    if (kind === value.kind) return;
-    const shared = { body: value.body, header: value.header, footer: value.footer };
-    onChange(
-      kind === "buttons"
-        ? { ...blankButtonsPayload(), ...shared }
-        : { ...blankListPayload(), ...shared },
-    );
-  };
 
   return (
     // Editor and preview sit side by side only when the SPACE WE WERE
@@ -98,21 +101,19 @@ export function InteractiveBuilder({
     // viewport forced a 280px preview column into a ~190px card and the
     // whole editor overflowed (issue #474).
     <div className="@container">
-      <div className="flex flex-col gap-4 @2xl:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {/* Kind toggle */}
-          <div className="flex gap-2">
-            <KindButton
-              active={value.kind === "buttons"}
-              label={t("replyButtons")}
-              onClick={() => switchKind("buttons")}
+      <div className="flex flex-col gap-7 @2xl:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          {showKind && (
+            <Segmented
+              aria-label="Formato"
+              value={value.kind}
+              onChange={(kind) => onChange(withKind(value, kind))}
+              options={[
+                { value: "buttons", label: t("replyButtons") },
+                { value: "list", label: t("list") },
+              ]}
             />
-            <KindButton
-              active={value.kind === "list"}
-              label={t("list")}
-              onClick={() => switchKind("list")}
-            />
-          </div>
+          )}
 
           <Field label={t("body")} counter={`${value.body.length}/${INTERACTIVE_LIMITS.bodyMaxLength}`}>
             <Textarea
@@ -120,11 +121,28 @@ export function InteractiveBuilder({
               maxLength={INTERACTIVE_LIMITS.bodyMaxLength}
               onChange={(e) => setField({ body: e.target.value })}
               placeholder={t("bodyPlaceholder")}
-              className="min-h-20 bg-muted text-foreground"
+              className="min-h-28"
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-2">
+          {value.kind === "buttons" ? (
+            <ButtonsEditor value={value} onChange={onChange} advanced={advanced} />
+          ) : (
+            <ListEditor value={value} onChange={onChange} advanced={advanced} />
+          )}
+
+          <button
+            type="button"
+            aria-expanded={more}
+            onClick={() => setMore((current) => !current)}
+            className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-foreground"
+          >
+            Mais opções
+            <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", more && "rotate-180")} />
+          </button>
+          {more && (
+            <div className="crm-page-enter space-y-4">
+          <div className="grid grid-cols-2 gap-4">
             <Field
               label={t("header")}
               counter={`${(value.header ?? "").length}/${INTERACTIVE_LIMITS.headerTextMaxLength}`}
@@ -133,7 +151,6 @@ export function InteractiveBuilder({
                 value={value.header ?? ""}
                 maxLength={INTERACTIVE_LIMITS.headerTextMaxLength}
                 onChange={(e) => setField({ header: e.target.value })}
-                className="bg-muted text-foreground"
               />
             </Field>
             <Field
@@ -144,40 +161,25 @@ export function InteractiveBuilder({
                 value={value.footer ?? ""}
                 maxLength={INTERACTIVE_LIMITS.footerMaxLength}
                 onChange={(e) => setField({ footer: e.target.value })}
-                className="bg-muted text-foreground"
               />
             </Field>
           </div>
-
-          {value.kind === "buttons" ? (
-            <ButtonsEditor value={value} onChange={onChange} advanced={advanced} />
-          ) : (
-            <ListEditor value={value} onChange={onChange} advanced={advanced} />
+              <label className="flex items-center justify-between gap-4 text-sm text-foreground">
+                {t("showIds")}
+                <Switch checked={advanced} onCheckedChange={setAdvanced} />
+              </label>
+            </div>
           )}
 
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={advanced}
-              onChange={(e) => setAdvanced(e.target.checked)}
-              className="h-3.5 w-3.5 accent-primary"
-            />
-            {t("showIds")}
-          </label>
-
-          {!validation.ok && (
-            <p className="text-xs text-red-400">{validation.error}</p>
+          {/* Only complain once something was written. */}
+          {!validation.ok && value.body.trim() !== "" && (
+            <p className="text-sm text-muted-foreground">{validation.error}</p>
           )}
         </div>
 
         {showPreview && (
-          <div className="flex shrink-0 flex-col gap-1.5 @2xl:w-[280px]">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              {t("preview")}
-            </span>
-            <div className="rounded-lg bg-muted/40 p-3">
-              <InteractivePreview payload={value} />
-            </div>
+          <div className="shrink-0 @2xl:w-[280px]">
+            <WhatsAppPreview payload={value} />
           </div>
         )}
       </div>
@@ -218,21 +220,21 @@ function ButtonsEditor({
 
   return (
     <div>
-      <label className="mb-2 block text-xs text-muted-foreground">
+      <label className="mb-2 block text-sm font-medium text-foreground">
         {t("buttons")} ({buttons.length}/{INTERACTIVE_LIMITS.maxButtons})
       </label>
       <div className="flex flex-col gap-2">
         {buttons.map((b, i) => (
           <div
             key={i}
-            className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-2"
+            className="flex items-center gap-2"
           >
             {advanced && (
               <Input
                 value={b.id}
                 onChange={(e) => update(i, { id: slugify(e.target.value, `btn_${i + 1}`) })}
                 placeholder="id"
-                className="w-28 bg-muted font-mono text-xs"
+                className="w-28 font-mono text-xs"
               />
             )}
             <Input
@@ -240,19 +242,20 @@ function ButtonsEditor({
               maxLength={INTERACTIVE_LIMITS.buttonTitleMaxLength}
               onChange={(e) => update(i, { title: e.target.value })}
               placeholder={t("buttonLabel")}
-              className="flex-1 bg-muted"
+              className="flex-1"
             />
-            <span className="w-10 shrink-0 text-right text-[10px] text-muted-foreground">
+            <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
               {b.title.length}/{INTERACTIVE_LIMITS.buttonTitleMaxLength}
             </span>
             {buttons.length > 1 && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
+                aria-label="Remover"
                 onClick={() => remove(i)}
-                className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-4" />
               </Button>
             )}
           </div>
@@ -260,7 +263,7 @@ function ButtonsEditor({
       </div>
       {buttons.length < INTERACTIVE_LIMITS.maxButtons && (
         <Button variant="ghost" size="sm" onClick={add} className="mt-2">
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="size-4" />
           {t("addButton")}
         </Button>
       )}
@@ -338,37 +341,37 @@ function ListEditor({
           value={value.button_label}
           maxLength={INTERACTIVE_LIMITS.buttonTitleMaxLength}
           onChange={(e) => onChange({ ...value, button_label: e.target.value })}
-          className="bg-muted text-foreground"
         />
       </Field>
 
-      <label className="block text-xs text-muted-foreground">
+      <label className="block text-sm font-medium text-foreground">
         {t("rows")} ({totalRows}/{INTERACTIVE_LIMITS.maxListRowsTotal})
       </label>
 
       {sections.map((section, sIdx) => (
-        <div key={sIdx} className="rounded-md border border-border bg-muted/40 p-2">
+        <div key={sIdx} className="space-y-1">
           <div className="mb-2 flex items-center gap-2">
             <Input
               value={section.title ?? ""}
               onChange={(e) => updateSection(sIdx, { title: e.target.value })}
               placeholder={t("sectionTitle")}
-              className="flex-1 bg-muted text-xs"
+              className="flex-1"
             />
             {sections.length > 1 && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
+                aria-label="Remover"
                 onClick={() => removeSection(sIdx)}
-                className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-4" />
               </Button>
             )}
           </div>
           <div className="flex flex-col gap-2">
             {section.rows.map((row, rIdx) => (
-              <div key={rIdx} className="rounded border border-border bg-card p-2">
+              <div key={rIdx} className="pb-2">
                 <div className="flex items-center gap-2">
                   {advanced && (
                     <Input
@@ -377,7 +380,7 @@ function ListEditor({
                         updateRow(sIdx, rIdx, { id: slugify(e.target.value, `row_${rIdx + 1}`) })
                       }
                       placeholder="id"
-                      className="w-24 bg-muted font-mono text-xs"
+                      className="w-24 font-mono text-xs"
                     />
                   )}
                   <Input
@@ -385,19 +388,20 @@ function ListEditor({
                     maxLength={INTERACTIVE_LIMITS.listRowTitleMaxLength}
                     onChange={(e) => updateRow(sIdx, rIdx, { title: e.target.value })}
                     placeholder={t("rowTitle")}
-                    className="flex-1 bg-muted"
+                    className="flex-1"
                   />
-                  <span className="w-10 shrink-0 text-right text-[10px] text-muted-foreground">
+                  <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                     {row.title.length}/{INTERACTIVE_LIMITS.listRowTitleMaxLength}
                   </span>
                   {totalRows > 1 && (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="icon"
+                      aria-label="Remover"
                       onClick={() => removeRow(sIdx, rIdx)}
-                      className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                      className="shrink-0 text-muted-foreground hover:text-destructive"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="size-4" />
                     </Button>
                   )}
                 </div>
@@ -406,14 +410,14 @@ function ListEditor({
                   maxLength={INTERACTIVE_LIMITS.listRowDescriptionMaxLength}
                   onChange={(e) => updateRow(sIdx, rIdx, { description: e.target.value })}
                   placeholder={t("description")}
-                  className="mt-2 bg-muted text-xs"
+                  className="mt-2"
                 />
               </div>
             ))}
           </div>
           {totalRows < INTERACTIVE_LIMITS.maxListRowsTotal && (
             <Button variant="ghost" size="sm" onClick={() => addRow(sIdx)} className="mt-2">
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="size-4" />
               {t("addRow")}
             </Button>
           )}
@@ -423,7 +427,7 @@ function ListEditor({
       {sections.length < INTERACTIVE_LIMITS.maxListSections &&
         totalRows < INTERACTIVE_LIMITS.maxListRowsTotal && (
           <Button variant="ghost" size="sm" onClick={addSection}>
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-4" />
             {t("addSection")}
           </Button>
         )}
@@ -434,31 +438,6 @@ function ListEditor({
 // ------------------------------------------------------------
 // Small presentational helpers
 // ------------------------------------------------------------
-
-function KindButton({
-  active,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex-1 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
-        active
-          ? "border-primary bg-primary/10 text-primary"
-          : "border-border bg-muted text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
 
 function Field({
   label,
@@ -471,9 +450,9 @@ function Field({
 }) {
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <label className="text-xs text-muted-foreground">{label}</label>
-        {counter && <span className="text-[10px] text-muted-foreground">{counter}</span>}
+      <div className="mb-2 flex items-center justify-between">
+        <label className="text-sm font-medium text-foreground">{label}</label>
+        {counter && <span className="text-xs text-muted-foreground tabular-nums">{counter}</span>}
       </div>
       {children}
     </div>

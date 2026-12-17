@@ -62,12 +62,12 @@ export function ContractModels({ mainText }: { mainText: string }) {
       {!models ? (
         <Loader2 className="size-5 animate-spin text-muted-foreground" />
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <ul className="-mx-3">
           {models.map((model) => (
-            <li key={model.id} className="flex items-center gap-2 px-3.5 py-3">
+            <li key={model.id} className="group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition-colors hover:bg-field/60">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{model.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {summary(model.defaults)}
                   {model.body && ' · texto próprio'}
                 </p>
@@ -86,7 +86,7 @@ export function ContractModels({ mainText }: { mainText: string }) {
         <Plus className="size-4" /> Adicionar modelo
       </Button>
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto *:min-w-0 sm:max-w-lg">
+        <DialogContent className="*:min-w-0 sm:max-w-lg">
           {editing && (
             <ModelForm
               key={editing === 'new' ? 'new' : editing.id}

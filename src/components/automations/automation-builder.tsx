@@ -353,9 +353,6 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const SELECT_CLASS =
-  "w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
-
 /** Tag dropdown by name + color, storing the tag's id. Falls back to a
  *  raw id input when no tags exist yet. */
 function TagSelect({
@@ -389,7 +386,6 @@ function TagSelect({
       <AppSelect
         value={value}
         onChange={(next) => onChange(next)}
-        className={SELECT_CLASS}
       >
         <option value="">{t("tags.select")}</option>
         {tags.map((tg) => (
@@ -428,7 +424,6 @@ function ContactFieldSelect({
     <AppSelect
       value={value || "name"}
       onChange={(next) => onChange(next)}
-      className={SELECT_CLASS}
     >
       <option value="name">{t("fields.name")}</option>
       <option value="email">{t("fields.email")}</option>
@@ -476,7 +471,6 @@ function AgentSelect({
     <AppSelect
       value={value}
       onChange={(next) => onChange(next)}
-      className={SELECT_CLASS}
     >
       <option value="">{t("agents.select")}</option>
       {members.map((m) => (
@@ -550,7 +544,6 @@ function DealPipelineFields({
               stage_id: firstStage?.id ?? "",
             })
           }}
-          className={SELECT_CLASS}
         >
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((p) => (
@@ -567,7 +560,6 @@ function DealPipelineFields({
         <AppSelect
           value={stageId}
           onChange={(next) => onChange({ pipeline_id: pipelineId, stage_id: next })}
-          className={SELECT_CLASS}
           disabled={!pipelineId || stageOptions.length === 0}
         >
           <option value="">
@@ -607,7 +599,6 @@ function ReplyStageFields({
         <AppSelect
           value={pipelineId}
           onChange={(next) => onChange({ pipeline_id: next, stage_id: "" })}
-          className={SELECT_CLASS}
         >
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((pipeline) => (
@@ -619,7 +610,6 @@ function ReplyStageFields({
         <AppSelect
           value={stageId}
           onChange={(next) => onChange({ pipeline_id: pipelineId, stage_id: next })}
-          className={SELECT_CLASS}
           disabled={!pipelineId || stageOptions.length === 0}
         >
           <option value="">{pipelineId ? t("pipelines.selectStage") : t("pipelines.selectPipelineFirst")}</option>
@@ -689,7 +679,6 @@ function SendTemplateFields({
           const [name, lang] = next.split("::")
           onChange({ template_name: name ?? "", language: lang ?? "" })
         }}
-        className={SELECT_CLASS}
       >
         <option value="">{t("templates.select")}</option>
         {templates.map((tmpl) => {
@@ -1026,7 +1015,7 @@ function SilenceConfig({
   return (
     <div className="space-y-2">
       <FieldBlock label={t("silence.pipeline")}>
-        <AppSelect value={pipelineId} onChange={(next) => setPipeline(next)} className={SELECT_CLASS}>
+        <AppSelect value={pipelineId} onChange={(next) => setPipeline(next)}>
           <option value="">{t("pipelines.selectPipeline")}</option>
           {pipelines.map((pipeline) => (
             <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
@@ -1037,7 +1026,6 @@ function SilenceConfig({
         <AppSelect
           value={sourceId}
           onChange={(next) => onChange({ ...config, source_stage_id: next })}
-          className={SELECT_CLASS}
         >
           <option value="">{t("silence.selectStage")}</option>
           {stageOptions.map((stage) => (
@@ -1049,7 +1037,6 @@ function SilenceConfig({
         <AppSelect
           value={destinationId}
           onChange={(next) => onChange({ ...config, destination_stage_id: next })}
-          className={SELECT_CLASS}
         >
           <option value="">{t("silence.selectStage")}</option>
           {stageOptions.map((stage) => (
@@ -1455,7 +1442,7 @@ function AddButton({ onPick }: { onPick: (t: AutomationStepType) => void }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          className="max-h-80 min-w-56 overflow-y-auto border-border bg-popover"
+          className="max-h-80 min-w-56 overflow-y-auto"
         >
           {ADDABLE_STEPS.map((tp) => {
             const Icon = STEP_META[tp].icon
@@ -1529,7 +1516,6 @@ function StepEditor({
           <AppSelect
             value={(cfg.email_template_id as string) ?? ""}
             onChange={(next) => set({ email_template_id: next })}
-            className={SELECT_CLASS}
           >
             <option value="">{t("config.emailTemplatePlaceholder")}</option>
             {emailTemplates.map((template) => (

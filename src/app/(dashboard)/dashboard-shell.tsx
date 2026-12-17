@@ -14,6 +14,7 @@ import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { NotificationRise } from "@/components/layout/notification-rise";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
+import { AutoUpdate } from "@/components/layout/auto-update";
 import { HoverWarm } from "@/components/layout/hover-warm";
 import { PushSetup } from "@/components/layout/push-setup";
 import "@/lib/warm-fetch";
@@ -51,8 +52,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     || /^\/automations\/[^/]+\/edit$/.test(pathname);
 
   useEffect(() => {
-    applyGlassState(accountId ? glassTheme : DEFAULT_GLASS_STATE);
-  }, [accountId, glassTheme]);
+    // While the account is still loading, keep what the boot script painted.
+    if (accountId) applyGlassState(glassTheme);
+    else if (!loading && !user) applyGlassState(DEFAULT_GLASS_STATE);
+  }, [accountId, glassTheme, loading, user]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -101,6 +104,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           signed in. Headless — renders nothing. */}
       {!supportSession && <PresenceHeartbeat />}
       <HoverWarm />
+      <AutoUpdate />
       {!supportSession && <PushSetup />}
       <NotificationRise />
       <Sidebar hideMobileNav={mobileDetailScreen} />

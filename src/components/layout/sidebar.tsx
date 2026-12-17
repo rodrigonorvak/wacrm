@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { warmRouteData } from "@/lib/route-warm";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
+import { AccountMenu } from "@/components/layout/account-menu";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -20,11 +21,9 @@ import {
   GitBranch,
   LayoutDashboard,
   LockKeyhole,
-  LogOut,
   MessageSquare,
   Radio,
   Settings,
-  User,
   Users,
   Workflow,
   X,
@@ -38,18 +37,6 @@ const ROLE_LABEL: Record<AccountRole, string> = {
   agent: "roleAgent",
   viewer: "roleViewer",
 };
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export interface NavItem {
   href: string;
@@ -98,7 +85,7 @@ export function Sidebar({
 }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
-  const { profile, profileLoading, account, accountRole, signOut, isSupportSession, supportSession } = useAuth();
+  const { account, accountRole, isSupportSession, supportSession } = useAuth();
   const { features, loading: featuresLoading } = usePlatformFeatureAccess();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
@@ -130,18 +117,6 @@ export function Sidebar({
   const onCampaignsRoute = pathname.startsWith("/broadcasts");
   const emailActive = pathname.startsWith("/broadcasts/email");
   const adsActive = pathname.startsWith("/broadcasts/ads");
-  // Only surface the account-name strip when it actually carries
-  // information. A solo user's personal account is named after them
-  // (the 017 signup trigger seeds it from `full_name`), so showing it
-  // here would just duplicate the user name in the footer below. Once
-  // the account is renamed or the user joins a shared account, the
-  // name diverges and the strip becomes meaningful — that's the signal
-  // we gate on. Wait for the profile fetch to settle first, otherwise
-  // the strip flashes in once the row resolves (a layout jump).
-  const showAccountStrip =
-    !profileLoading &&
-    !!account?.name &&
-    account.name !== profile?.full_name;
   const supportLockedPaths = new Set([
     "/dashboard",
     "/inbox",
@@ -230,9 +205,9 @@ export function Sidebar({
               unoptimized
               width={150}
               height={36}
-              src={collapsed ? "https://agencia.malybo.com.br/wp-content/uploads/2026/09/Design-sem-nome-4.png" : account?.logo_url || "https://agencia.malybo.com.br/wp-content/uploads/2026/09/LOGO-CRM.png"}
+              src={collapsed ? "/brand/malybo-mark.webp" : account?.logo_url || "/brand/malybo-logo.webp"}
               alt={collapsed ? t("title") : account?.name || t("title")}
-              className={collapsed ? "h-8 w-8 object-contain" : "h-8 w-auto max-w-[150px] object-contain"}
+              className={collapsed ? "h-8 w-8 object-contain" : cn("w-auto max-w-[150px] object-contain object-left", account?.logo_url ? "h-8" : "h-7")}
             />
           </Link>
           <button
@@ -496,82 +471,11 @@ export function Sidebar({
               </button>
             </div>
           )}
-          {/* Account name display — surfaced only when the account
-              name differs from the user's own name (see
-              `showAccountStrip`). For a default solo account the two
-              match, so we hide it to avoid duplicating the user name
-              below; for renamed or shared accounts it tells the user
-              which account they're acting in. */}
-          {showAccountStrip && account?.name && !collapsed ? (
-            <p className="mb-1 truncate px-3 text-xs text-white/60" title={account.name}>
-              <span className="font-medium text-white/85">{account.name}</span>
-              {accountRole ? `, ${t(ROLE_LABEL[accountRole]).toLocaleLowerCase()}` : null}
-            </p>
-          ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/10 focus:bg-white/10 focus:outline-none data-popup-open:bg-white/10">
-              <Avatar className="size-8 shrink-0">
-                {profile?.avatar_url ? (
-                  <AvatarImage
-                    src={profile.avatar_url}
-                    alt={profile.full_name ?? t("defaultAvatar")}
-                  />
-                ) : null}
-                <AvatarFallback className="bg-white/15 text-sm font-medium text-white">
-                  {profile?.full_name?.charAt(0)?.toUpperCase() ??
-                    profile?.email?.charAt(0)?.toUpperCase() ??
-                    "U"}
-                </AvatarFallback>
-              </Avatar>
-              <div className={cn("min-w-0 flex-1", collapsed ? "lg:hidden" : "")}>
-                <p className="truncate text-sm font-medium text-white">
-                  {profile?.full_name ?? t("defaultUser")}
-                </p>
-                <p className="truncate text-xs text-white/60">
-                  {profile?.email ?? ""}
-                </p>
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              side="top"
-              sideOffset={6}
-              className="min-w-56 bg-popover text-popover-foreground ring-border"
-            >
-              <DropdownMenuItem
-                render={
-                  <Link
-                    href="/settings?tab=profile"
-                    onClick={onClose}
-                    className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-                  />
-                }
-              >
-                <User className="size-4" />
-                {t("menuProfile")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                render={
-                  <Link
-                    href="/settings?tab=whatsapp"
-                    onClick={onClose}
-                    className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-                  />
-                }
-              >
-                <Settings className="size-4" />
-                {t("menuSettings")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-border" />
-              <DropdownMenuItem
-                onClick={signOut}
-                className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-              >
-                <LogOut className="size-4" />
-                {t("menuSignOut")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <AccountMenu
+            collapsed={collapsed}
+            roleLabel={accountRole ? t(ROLE_LABEL[accountRole]) : null}
+            onNavigate={onClose}
+          />
         </div>
       </aside>
     </>

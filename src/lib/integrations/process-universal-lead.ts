@@ -101,7 +101,7 @@ async function findEventLabel(
     .select('id, name, color, webhook_move_stage_id, webhook_condition_path, webhook_condition_value')
     .eq('account_id', accountId)
     .eq('webhook_event', eventName);
-  if (error) throw new Error('Não foi possível buscar a etiqueta do evento');
+  if (error) throw new Error('Não foi possível buscar o marcador do evento');
   const rules = (data ?? []) as EventLabelRule[];
 
   const matched = rules.find((rule) => {
@@ -226,7 +226,7 @@ async function seedDefaultEventLabel(
     .select(columns)
     .single();
   if (error?.code === '23505') return lookupByRule();
-  if (error || !created) throw new Error('Não foi possível criar a etiqueta padrão do evento');
+  if (error || !created) throw new Error('Não foi possível criar o marcador padrão do evento');
   return created as EventLabel;
 }
 
@@ -260,7 +260,7 @@ async function moveDealToLabelStage(
     .update({ stage_id: stageId })
     .eq('id', input.dealId)
     .eq('account_id', input.accountId);
-  if (error) throw new Error('Não foi possível mover o negócio para a etapa da etiqueta');
+  if (error) throw new Error('Não foi possível mover o negócio para a etapa do marcador');
   return { pipelineId: deal.pipeline_id as string, stageId };
 }
 
@@ -274,7 +274,7 @@ async function applyEventLabelToDeal(
     .select('id')
     .eq('account_id', input.accountId)
     .not('webhook_event', 'is', null);
-  if (error) throw new Error('Não foi possível listar as etiquetas do evento');
+  if (error) throw new Error('Não foi possível listar os marcadores do evento');
 
   const otherIds = ((eventLabels ?? []) as { id: string }[])
     .map((l) => l.id)
@@ -285,7 +285,7 @@ async function applyEventLabelToDeal(
       .delete()
       .eq('deal_id', input.dealId)
       .in('label_id', otherIds);
-    if (delError) throw new Error('Não foi possível remover as etiquetas antigas do evento');
+    if (delError) throw new Error('Não foi possível remover os marcadores antigos do evento');
   }
 
   const { error: linkError } = await db.from('deal_label_links').upsert(
@@ -296,7 +296,7 @@ async function applyEventLabelToDeal(
     },
     { onConflict: 'deal_id,label_id', ignoreDuplicates: true }
   );
-  if (linkError) throw new Error('Não foi possível aplicar a etiqueta do evento');
+  if (linkError) throw new Error('Não foi possível aplicar o marcador do evento');
 }
 
 // Mirrors the event label as a contact tag so tag_added automations can use it.
@@ -352,7 +352,7 @@ async function syncEventContactTag(
       })
       .select('id')
       .single();
-    if (error || !created) throw new Error('Não foi possível criar a etiqueta do evento');
+    if (error || !created) throw new Error('Não foi possível criar o marcador do evento');
     tag = created;
   }
 

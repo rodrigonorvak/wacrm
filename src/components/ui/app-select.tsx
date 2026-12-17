@@ -105,7 +105,7 @@ export function AppSelect({
         aria-label={ariaLabel}
         title={title}
         className={cn(
-          "h-9 w-full min-w-0 bg-background hover:bg-muted/60 data-[popup-open]:border-ring data-[size=sm]:h-8",
+          "w-full min-w-0",
           className,
         )}
       >
@@ -113,16 +113,15 @@ export function AppSelect({
           {selected ? selected.label : placeholder}
         </span>
       </SelectTrigger>
-      <SelectContent className={cn("max-h-72 p-1", contentClassName)}>
+      <SelectContent className={cn("max-h-72", contentClassName)}>
         {groups.map((group, index) => (
           <SelectGroup key={`${group.label ?? "root"}-${index}`} className="p-0">
-            {group.label && <SelectLabel className="px-2 pt-2">{group.label}</SelectLabel>}
+            {group.label && <SelectLabel>{group.label}</SelectLabel>}
             {group.options.map((option) => (
               <SelectItem
                 key={option.value}
                 value={toInternal(option.value)}
                 disabled={option.disabled}
-                className="rounded-md py-1.5 pl-2"
               >
                 {option.label}
               </SelectItem>

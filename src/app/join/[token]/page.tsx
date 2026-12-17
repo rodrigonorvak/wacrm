@@ -358,13 +358,13 @@ export default function JoinPage() {
             if (!open) setConflictMessage(null);
           }}
         >
-          <DialogContent className="bg-popover border-border sm:max-w-md">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-popover-foreground">
+              <DialogTitle className="flex items-center gap-2">
                 <AlertTriangle className="size-4 text-amber-400" />
                 Não dá para entrar em {peek.account_name} com esta conta
               </DialogTitle>
-              <DialogDescription className="text-muted-foreground">
+              <DialogDescription>
                 {conflictMessage}
               </DialogDescription>
             </DialogHeader>
@@ -374,7 +374,7 @@ export default function JoinPage() {
                 <span className="text-popover-foreground">{peek.account_name}</span>, saia e cadastre-se de novo com outro e-mail. O link do convite continua válido até expirar.
               </p>
             </div>
-            <DialogFooter className="bg-popover border-border">
+            <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => setConflictMessage(null)}

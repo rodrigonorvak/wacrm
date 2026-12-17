@@ -291,7 +291,7 @@ function TriggerPanel({
               }))
             }
           >
-            <SelectTrigger className="bg-muted">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -402,7 +402,6 @@ function NodeCard({
   onSetEntry: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const meta = NODE_META[node.node_type];
   const c = nodeColors(node.node_type);
   const hasError = issues.some((i) => i.severity === 'error');
   const tSummary = useTranslations('Flows.summary');
@@ -601,7 +600,7 @@ function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: Retur
         <Plus className="h-3.5 w-3.5" />
         {t('addNode')}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="border-border bg-popover">
+      <DropdownMenuContent align="end">
         {groupNodeTypesByCategory(types).map((group, i) => (
           // A DropdownMenuGroup (base-ui Menu.Group) is REQUIRED here:
           // DropdownMenuLabel is base-ui's Menu.GroupLabel, which throws

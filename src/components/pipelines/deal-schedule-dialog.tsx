@@ -93,7 +93,7 @@ export function DealScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{title ?? t("title")}</DialogTitle>
         </DialogHeader>

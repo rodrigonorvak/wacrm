@@ -238,7 +238,7 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
           <SheetContent
             side="bottom"
             showCloseButton={false}
-            className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[28px] !border-0 bg-[var(--m-sheet)] px-3 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]"
+            className="max-h-[85dvh] gap-0 overflow-y-auto bg-[var(--m-sheet)] px-3 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]"
           >
             <span aria-hidden="true" className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-foreground/15" />
             <SheetTitle className="sr-only">Ações da conversa</SheetTitle>
@@ -276,7 +276,7 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
                 }}
                 className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-md hover:bg-muted"
               >
-                <span>SCRIPT</span>
+                <span>Script</span>
                 <BookOpenText className="size-4 text-primary" />
               </button>
             )}

@@ -88,7 +88,7 @@ function MessageContent({
   switch (message.content_type) {
     case "text":
       return (
-        <p className="whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
           {message.content_text}
         </p>
       );
@@ -102,7 +102,7 @@ function MessageContent({
             <MediaUnavailable label={t("photo")} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
               {message.content_text}
             </p>
           )}
@@ -118,7 +118,7 @@ function MessageContent({
             <MediaUnavailable label={t("video")} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
               {message.content_text}
             </p>
           )}
@@ -152,12 +152,12 @@ function MessageContent({
             {t("template")}
           </span>
           {message.content_text ? (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
               {message.content_text}
             </p>
           ) : (
             message.template_name && (
-              <p className="mt-1 break-words text-sm italic opacity-80">
+              <p className="mt-1 wrap-anywhere text-sm italic opacity-80">
                 {message.template_name}
               </p>
             )
@@ -193,14 +193,14 @@ function MessageContent({
               <CornerDownLeft className="h-3 w-3" />
               {t("buttonReply")}
             </span>
-            <p className="whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+            <p className="whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
               {message.content_text || t("interactiveReply")}
             </p>
           </div>
         );
       }
       return (
-        <p className="whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
           {message.content_text || t("interactiveReply")}
         </p>
       );
@@ -208,7 +208,7 @@ function MessageContent({
 
     default:
       return (
-        <p className="whitespace-pre-wrap break-words text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm max-lg:text-[15.5px] max-lg:leading-[1.35]">
           {message.content_text || t("unsupported")}
         </p>
       );
@@ -239,7 +239,7 @@ export function MessageBubble({
     >
       <div
         className={cn(
-          "inbox-message relative rounded-lg px-3 py-2 max-lg:rounded-[18px] max-lg:py-1.5",
+          "inbox-message relative max-w-full min-w-0 rounded-lg px-3 py-2 max-lg:rounded-[18px] max-lg:py-1.5",
           isAgent
             ? "inbox-message-outgoing rounded-tr-sm max-lg:rounded-tr-[5px]"
             : "inbox-message-incoming rounded-tl-sm max-lg:rounded-tl-[5px]",

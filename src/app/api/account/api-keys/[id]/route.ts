@@ -5,8 +5,7 @@
 // the key's name/prefix stay visible in the roster as an audit
 // trail ("this key existed and was turned off") and so the auth
 // path's liveness check (`findActiveKeyByHash` filters revoked
-// rows) starts rejecting it immediately. Admin+, enforced here and
-// by the `api_keys_update` RLS policy.
+// rows) starts rejecting it immediately. Platform master only.
 //
 // Revocation is effective on the next request: once `revoked_at` is
 // set, `findActiveKeyByHash` returns null and the key 401s.
@@ -14,7 +13,8 @@
 
 import { NextResponse } from 'next/server';
 
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { toErrorResponse } from '@/lib/auth/account';
+import { requireMaster } from '@/lib/contracts/plugin';
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -26,7 +26,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireMaster();
 
     const limit = checkRateLimit(
       `admin:apiKeyRevoke:${ctx.userId}`,

@@ -6,11 +6,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { META_API_VERSIONS } from '@/lib/meta-api-versions';
 import { SettingsPanelHead } from './settings-panel-head';
+import { SettingsBlock } from './settings-row';
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { AppSelect } from "@/components/ui/app-select";
 
@@ -172,80 +173,76 @@ export function PlatformAppsSettings() {
     <div>
       <SettingsPanelHead
         title="Apps"
-        description="Apps Meta da plataforma usados no Cadastro Incorporado do WhatsApp. Visível apenas para o administrador."
+        description="O app da Meta que liga o WhatsApp e os anúncios de todas as contas."
         action={
           <Button onClick={openNew}>
-            <Plus className="mr-1.5 size-4" />
+            <Plus className="size-4" />
             Adicionar app
           </Button>
         }
       />
-
-      <Card className="mb-4">
-        <CardContent className="space-y-1 p-4 text-sm">
-          <div className="font-medium">URL do webhook (configure no app Meta)</div>
-          <code className="block break-all text-xs text-muted-foreground">
+      <div className="space-y-10 max-lg:space-y-3">
+        <SettingsBlock>
+          {loading ? (
+            <div className="crm-skeleton h-16 rounded-2xl" aria-busy="true" />
+          ) : apps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum app cadastrado.</p>
+          ) : (
+            <ul className="-mx-3">
+              {apps.map((app) => (
+                <li key={app.id} className="flex items-center gap-4 rounded-2xl px-3 py-3 transition-colors hover:bg-field/60">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-medium text-foreground">{app.name}</p>
+                    <p className="text-sm text-muted-foreground wrap-anywhere">
+                      {[
+                        app.app_id,
+                        app.api_version,
+                        app.has_app_secret && app.has_system_token ? null : 'Faltam segredos',
+                        app.description,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <Switch checked={app.active} onCheckedChange={() => void toggle(app)} aria-label={`${app.name} ativo`} />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`Opções de ${app.name}`}
+                      className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-field hover:text-foreground"
+                    >
+                      <MoreHorizontal className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => openEdit(app)}>Editar</DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onClick={() => void remove(app)}>Excluir</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsBlock>
+        <SettingsBlock title="Endereço do webhook" description="Cole no app da Meta, em Webhooks.">
+          <code className="block rounded-2xl bg-field px-4 py-3 text-sm text-foreground wrap-anywhere">
             {origin}/api/whatsapp/webhook
           </code>
-        </CardContent>
-      </Card>
-
-      {loading ? (
-        <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Carregando...
-        </div>
-      ) : apps.length === 0 ? (
-        <p className="py-8 text-sm text-muted-foreground">Nenhum app cadastrado.</p>
-      ) : (
-        <div className="space-y-3">
-          {apps.map((app) => (
-            <Card key={app.id}>
-              <CardContent className="flex flex-wrap items-center gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{app.name}</span>
-                    <Badge variant={app.active ? 'default' : 'secondary'}>
-                      {app.active ? 'Ativo' : 'Inativo'}
-                    </Badge>
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    App ID {app.app_id} · {app.api_version} · Config ID{' '}
-                    {app.config_id ?? '—'} · Config ID de anúncios {app.ads_config_id ?? '—'} · Secret {app.has_app_secret ? 'salvo' : 'pendente'} ·
-                    Token {app.has_system_token ? 'salvo' : 'pendente'}
-                  </div>
-                  {app.description ? (
-                    <div className="mt-1 text-xs text-muted-foreground">{app.description}</div>
-                  ) : null}
-                </div>
-                <Button variant="outline" size="sm" onClick={() => toggle(app)}>
-                  {app.active ? 'Desativar' : 'Ativar'}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => openEdit(app)}>
-                  <Pencil className="size-4" />
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => remove(app)}>
-                  <Trash2 className="size-4" />
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        </SettingsBlock>
+      </div>
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-border bg-popover sm:max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editing === 'new' ? 'Novo app WABA' : 'Editar app WABA'}</DialogTitle>
+            <DialogTitle>{editing === 'new' ? 'Novo app' : 'Editar app'}</DialogTitle>
             <DialogDescription>
-              Dados do app Meta usado no Cadastro Incorporado. Segredos em branco mantêm o valor salvo.
+              Segredos em branco mantêm o que já está salvo.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nome *">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Nome">
               <Input value={form.name} onChange={set('name')} placeholder="Meu app WhatsApp" />
             </Field>
-            <Field label="App ID *">
+            <Field label="App ID">
               <Input value={form.app_id} onChange={set('app_id')} inputMode="numeric" />
             </Field>
             <Field label="Versão da API">
@@ -303,7 +300,7 @@ export function PlatformAppsSettings() {
               Cancelar
             </Button>
             <Button onClick={save} disabled={saving}>
-              {saving ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
               Salvar
             </Button>
           </DialogFooter>
@@ -324,7 +321,7 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <Label className="mb-1.5 block text-xs">{label}</Label>
+      <Label className="mb-2 block">{label}</Label>
       {children}
     </div>
   );

@@ -199,10 +199,10 @@ export function Step4ScheduleSend({
             <Send className="h-4 w-4" />
             {t('scheduleSend.sendNow')}
           </DialogTrigger>
-          <DialogContent className="border-border bg-popover sm:max-w-md">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-popover-foreground">Confirmar disparo</DialogTitle>
-              <DialogDescription className="text-muted-foreground">
+              <DialogTitle>Confirmar disparo</DialogTitle>
+              <DialogDescription>
                 Você vai enviar este disparo para{' '}
                 <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString()}</span>{' '}
                 contatos com o modelo{' '}

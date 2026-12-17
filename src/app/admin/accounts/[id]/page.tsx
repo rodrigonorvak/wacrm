@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Contact, LoaderCircle, LockKeyhole, MessageSquare, RefreshCw, ShieldAlert, UnlockKeyhole, Users } from "lucide-react";
 import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -300,7 +301,7 @@ export default function PlatformAccountPage() {
                     const enabled = features[feature.key];
                     const StateIcon = enabled ? UnlockKeyhole : LockKeyhole;
                     return (
-                      <label key={feature.key} className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3">
+                      <label key={feature.key} className="flex min-h-14 items-center justify-between gap-4 rounded-2xl bg-field px-4 py-3">
                         <span className="flex min-w-0 items-center gap-3">
                           <StateIcon className={enabled ? "size-4 shrink-0 text-emerald-600" : "size-4 shrink-0 text-muted-foreground"} />
                           <span className="min-w-0">
@@ -308,14 +309,11 @@ export default function PlatformAccountPage() {
                             <span className="block text-xs text-muted-foreground">{enabled ? "Liberado" : "Bloqueado"}</span>
                           </span>
                         </span>
-                        <input
-                          type="checkbox"
-                          role="switch"
+                        <Switch
                           aria-label={`Liberar ${feature.label}`}
                           checked={enabled}
                           disabled={updatingFeature !== null}
-                          onChange={(event) => void updateFeature(feature.key, event.target.checked)}
-                          className="size-5 shrink-0 accent-primary"
+                          onCheckedChange={(on) => void updateFeature(feature.key, on)}
                         />
                       </label>
                     );

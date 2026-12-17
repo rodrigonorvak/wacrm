@@ -224,7 +224,7 @@ export function FormEditor({ initial }: { initial: FormRow }) {
       </div>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="h-[88dvh] w-[min(1100px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 sm:max-w-none">
+        <DialogContent className="h-[88dvh] w-[min(1100px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 sm:max-w-none sm:p-0">
           <DialogTitle className="sr-only">Pré-visualização</DialogTitle>
           <div className="h-full overflow-y-auto">
             <FormRunner

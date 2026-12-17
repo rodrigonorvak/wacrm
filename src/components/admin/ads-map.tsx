@@ -251,7 +251,7 @@ function OwnerMap() {
         <span className="relative block min-w-0 flex-1 basis-48">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-10 bg-background pl-8"
+            className="pl-8"
             placeholder="Buscar conta ou empresa"
             aria-label="Buscar conta ou empresa"
             value={search}
@@ -581,7 +581,7 @@ function PassDialog({
   ];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Passar para…</DialogTitle>
           <DialogDescription>{title}</DialogDescription>

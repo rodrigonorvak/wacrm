@@ -14,6 +14,7 @@ import { ConversationList } from "@/components/inbox/conversation-list";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { ScriptPanel } from "@/components/inbox/script-panel";
+import { useIsMaster } from "@/hooks/use-is-master";
 import { toast } from "sonner";
 import { BookOpenText, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ function InboxPageInner() {
    * automatically instead of showing the empty center panel.
    */
   const deepLinkConvId = searchParams.get("c");
+  const isMaster = useIsMaster();
   const openScriptsFromQuery = searchParams.get("scripts") === "1";
 
   const { accountId: inboxAccountId } = useAuth();
@@ -62,7 +64,8 @@ function InboxPageInner() {
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [leadDataRefreshToken, setLeadDataRefreshToken] = useState(0);
-  const [scriptsOpen, setScriptsOpen] = useState(openScriptsFromQuery);
+  const [scriptsWanted, setScriptsOpen] = useState(openScriptsFromQuery);
+  const scriptsOpen = isMaster && scriptsWanted;
   const [composerPresetText, setComposerPresetText] = useState<string | null>(null);
   const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(
     null
@@ -666,10 +669,10 @@ function InboxPageInner() {
             contactPanelOpen={contactPanelOpen || scriptsOpen}
             onToggleContactPanel={handleToggleContactPanel}
             onDealUpdated={handleDealUpdated}
-            onOpenScripts={() => {
+            onOpenScripts={isMaster ? () => {
               setScriptsOpen(true);
               setContactPanelOpen(true);
-            }}
+            } : undefined}
             composerPresetText={composerPresetText}
             onComposerPresetApplied={() => setComposerPresetText(null)}
           />
@@ -699,7 +702,7 @@ function InboxPageInner() {
       </div>
 
       {/* Preview scripts even when this account has no WhatsApp thread yet. */}
-      {!scriptsOpen && (
+      {isMaster && !scriptsOpen && (
         <button
           type="button"
           onClick={() => {
@@ -707,15 +710,15 @@ function InboxPageInner() {
             setContactPanelOpen(true);
           }}
           className={cn(
-            "fixed bottom-6 left-6 z-30 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 max-lg:right-4 max-lg:left-auto",
-            // Phone: above the tab bar in the list; in a thread it lives in the "⋮" menu.
+            "fixed right-6 bottom-6 z-30 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 max-lg:right-4",
+            // In a thread it lives in the lead actions menu.
             hasActiveConv
-              ? "max-lg:hidden"
+              ? "hidden"
               : "max-lg:bottom-[calc(88px+env(safe-area-inset-bottom))]",
           )}
         >
           <BookOpenText className="size-4" />
-          SCRIPT
+          Script
         </button>
       )}
 

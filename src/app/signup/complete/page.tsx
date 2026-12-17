@@ -94,25 +94,25 @@ export default function CompleteSignupPage() {
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               {error && <p className="rounded-xl border border-red-500/30 bg-red-500/20 p-3 text-sm text-red-200">{error}</p>}
               <div className="flex flex-col gap-2">
-                <Label htmlFor="email" className="text-gray-200">E-mail</Label>
+                <Label htmlFor="email">E-mail</Label>
                 <div className="relative">
                   <Mail className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400" />
                   <Input id="email" value={email} readOnly className="border-white/10 bg-white/10 pl-10 text-gray-300" />
                 </div>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="fullName" className="text-gray-200">Nome completo</Label>
+                <Label htmlFor="fullName">Nome completo</Label>
                 <div className="relative">
                   <UserRound className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400" />
                   <Input id="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} required className="border-white/10 bg-white/10 pl-10 text-white" />
                 </div>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="company" className="text-gray-200">Empresa</Label>
+                <Label htmlFor="company">Empresa</Label>
                 <Input id="company" value={company} onChange={(event) => setCompany(event.target.value)} required className="border-white/10 bg-white/10 text-white" />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="phone" className="text-gray-200">Telefone</Label>
+                <Label htmlFor="phone">Telefone</Label>
                 <div className="relative">
                   <Phone className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400" />
                   <Input id="phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required className="border-white/10 bg-white/10 pl-10 text-white" />

@@ -251,7 +251,6 @@ export default function EmailCampaignReportPage() {
               <label className="text-muted-foreground flex items-center gap-2 text-sm">
                 <span>{t('filterByStatus')}</span>
                 <AppSelect
-                  className="border-border bg-background text-foreground rounded-md border px-3 py-2"
                   value={status}
                   onChange={(next) => {
                     setStatus(next as EmailCampaignReportFilter);

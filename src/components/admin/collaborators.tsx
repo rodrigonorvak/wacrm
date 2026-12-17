@@ -273,7 +273,7 @@ function CollaboratorForm({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{person ? `Áreas de ${person.name}` : "Novo colaborador"}</DialogTitle>
           <DialogDescription>
@@ -285,11 +285,11 @@ function CollaboratorForm({
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="collaborator-name">Nome</Label>
-                <Input id="collaborator-name" className="h-10" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+                <Input id="collaborator-name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="collaborator-email">E-mail</Label>
-                <Input id="collaborator-email" className="h-10" type="email" autoComplete="off" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+                <Input id="collaborator-email" type="email" autoComplete="off" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
               </div>
             </>
           )}

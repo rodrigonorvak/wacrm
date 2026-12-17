@@ -69,7 +69,7 @@ describe("presenceLabel", () => {
     );
     expect(presenceLabel("away", ago(1_000), NOW)).toBe("Ausente");
     expect(presenceLabel("offline", ago(2 * 60 * 60_000), NOW)).toBe(
-      "Offline, visto por último há 2 horas",
+      "Visto há 2 horas",
     );
   });
 });

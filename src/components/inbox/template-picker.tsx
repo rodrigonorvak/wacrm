@@ -190,13 +190,13 @@ export function TemplatePicker({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="border-border bg-popover sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-popover-foreground">
+          <DialogTitle className="flex items-center gap-2">
             <LayoutTemplate className="h-4 w-4 text-primary" />
             {selected ? selected.name : t("sendTemplate")}
           </DialogTitle>
-          <DialogDescription className="text-muted-foreground">
+          <DialogDescription>
             {selected
               ? t("fillPlaceholders")
               : t("pickTemplate")}
@@ -264,7 +264,7 @@ export function TemplatePicker({
             </div>
             {slots && slots.headerVarCount > 0 && (
               <div className="space-y-1">
-                <Label className="text-xs text-popover-foreground">
+                <Label>
                   {t("headerVariable", { variable: "{{1}}" })}
                 </Label>
                 <Input
@@ -277,7 +277,7 @@ export function TemplatePicker({
             )}
             {slots?.bodyVars.map((v, i) => (
               <div key={v} className="space-y-1">
-                <Label className="text-xs text-popover-foreground">{t("bodyVariable", { variable: `{{${v}}}` })}</Label>
+                <Label>{t("bodyVariable", { variable: `{{${v}}}` })}</Label>
                 <Input
                   value={params[i] ?? ""}
                   onChange={(e) => {
@@ -292,7 +292,7 @@ export function TemplatePicker({
             ))}
             {slots?.urlButtonSlots.map((slot) => (
               <div key={slot.index} className="space-y-1">
-                <Label className="text-xs text-popover-foreground">
+                <Label>
                   {t("urlButtonVariable", { name: slot.text, variable: "{{1}}" })}
                 </Label>
                 <Input

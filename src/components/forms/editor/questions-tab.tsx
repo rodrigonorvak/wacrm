@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
@@ -846,17 +847,17 @@ function AnswerEditor({
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
           De
-          <select value={min} onChange={(e) => onChange({ scaleMin: Number(e.target.value) })} className={fieldClass}>
+          <AppSelect aria-label="Início da escala" value={min} onChange={(next) => onChange({ scaleMin: Number(next) })} className="w-20">
             {[0, 1].map((n) => (
               <option key={n}>{n}</option>
             ))}
-          </select>
+          </AppSelect>
           até
-          <select value={max} onChange={(e) => onChange({ scaleMax: Number(e.target.value) })} className={fieldClass}>
+          <AppSelect aria-label="Fim da escala" value={max} onChange={(next) => onChange({ scaleMax: Number(next) })} className="w-20">
             {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
               <option key={n}>{n}</option>
             ))}
-          </select>
+          </AppSelect>
           <input value={field.scaleMinLabel ?? ""} onChange={(e) => onChange({ scaleMinLabel: e.target.value })} placeholder="Rótulo do início" className={`${fieldClass} flex-1`} />
           <input value={field.scaleMaxLabel ?? ""} onChange={(e) => onChange({ scaleMaxLabel: e.target.value })} placeholder="Rótulo do fim" className={`${fieldClass} flex-1`} />
         </div>
@@ -904,7 +905,7 @@ function AnswerEditor({
         <input value={field.redirectUrl ?? ""} onChange={(e) => onChange({ redirectUrl: e.target.value.trim() || undefined })} placeholder="https://seu-site.com/obrigado" className={`${fieldClass} w-full`} />
         <input value={field.buttonLabel ?? ""} onChange={(e) => onChange({ buttonLabel: e.target.value || undefined })} placeholder="Texto do botão (ex.: Falar no WhatsApp)" className={`${fieldClass} w-full`} />
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={!!field.autoRedirect} onChange={(e) => onChange({ autoRedirect: e.target.checked })} />
+          <Checkbox checked={!!field.autoRedirect} onCheckedChange={(checked) => onChange({ autoRedirect: checked === true })} />
           Levar automaticamente para o link após 2 segundos
         </label>
       </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, CheckCircle2, Copy, FileSignature, Loader2, MessageCircle, XCircle } from "lucide-react";
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -57,7 +58,7 @@ export function ContractTermsDialog({
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto *:min-w-0 sm:max-w-lg">
+      <DialogContent className="*:min-w-0 sm:max-w-lg">
         {target && <TermsForm key={target.dealId} target={target} onClose={onClose} onStarted={onStarted} />}
       </DialogContent>
     </Dialog>
@@ -424,18 +425,18 @@ function TermsForm({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-part-one-date">1ª parte, em</Label>
-                <Input id="ct-part-one-date" type="date" value={firstDate} onChange={(e) => setFirstDate(e.target.value)} />
-                <p className="text-[11px] text-muted-foreground">{firstDate ? "Ainda vai pagar" : "Em branco: já paga"}</p>
+                <DateField id="ct-part-one-date" value={firstDate} onChange={setFirstDate} clearable />
+                <p className="text-xs text-muted-foreground">{firstDate ? "Ainda vai pagar" : "Em branco: já paga"}</p>
               </div>
               <div className="space-y-1.5">
                 <Label>2ª parte (R$)</Label>
-                <p className="flex h-9 items-center text-sm tabular-nums text-foreground">
+                <p className="flex h-11 items-center text-sm tabular-nums text-foreground">
                   {partTwo > 0 ? formatBrl(partTwo) : "Confira a 1ª parte"}
                 </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-part-two">2ª parte, em</Label>
-                <Input id="ct-part-two" type="date" value={partTwoDate} onChange={(e) => setPartTwoDate(e.target.value)} />
+                <DateField id="ct-part-two" value={partTwoDate} onChange={setPartTwoDate} />
               </div>
             </div>
           )}
@@ -464,15 +465,15 @@ function TermsForm({
         )}
         <div className="space-y-1.5">
           <Label htmlFor="ct-start">Início do contrato</Label>
-          <Input id="ct-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <DateField id="ct-start" value={startDate} onChange={setStartDate} />
           {parsed.terms && !openEnded && (
-            <p className="text-[11px] text-muted-foreground">Termina em {formatDateBr(endDate(startDate, parsed.terms.months))}.</p>
+            <p className="text-xs text-muted-foreground">Termina em {formatDateBr(endDate(startDate, parsed.terms.months))}.</p>
           )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ct-first">Vencimento da {amount !== null && counts ? "2ª" : "1ª"} mensalidade</Label>
-          <Input id="ct-first" type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
-          <p className="text-[11px] text-muted-foreground">O dia se repete todo mês.</p>
+          <DateField id="ct-first" value={firstDue} onChange={setFirstDue} />
+          <p className="text-xs text-muted-foreground">O dia se repete todo mês.</p>
         </div>
       </div>
 
@@ -489,7 +490,7 @@ function TermsForm({
           <div className="space-y-1.5">
             <Label htmlFor="ct-intro-count">Quantos meses com desconto</Label>
             <Input id="ct-intro-count" inputMode="numeric" value={introCount} onChange={(e) => setIntroCount(e.target.value.replace(/\D/g, ""))} />
-            {amount !== null && counts && <p className="text-[11px] text-muted-foreground">Já contando a 1ª mensalidade.</p>}
+            {amount !== null && counts && <p className="text-xs text-muted-foreground">Já contando a 1ª mensalidade.</p>}
           </div>
         )}
         {mode === "goal" && (
@@ -547,7 +548,7 @@ function TermsForm({
           Gerar formulário
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         &quot;Agora não&quot; deixa o lead na coluna sem contrato. O Asaas só cobra depois que você e o cliente assinarem.
       </p>
     </>

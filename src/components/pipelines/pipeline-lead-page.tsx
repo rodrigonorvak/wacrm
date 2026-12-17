@@ -1,5 +1,8 @@
 "use client";
 
+import { todayIso } from "@/lib/contracts/money";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { ContractTermsDialog, type ContractTermsTarget } from "@/components/contracts/contract-terms-dialog";
 import { LeadContractPanel } from "@/components/contracts/lead-contract-panel";
 import { PaymentAgreement, PaymentDueBadge } from "@/components/pipelines/payment-agreement";
@@ -37,11 +40,6 @@ import {
 import { TemplatePicker, type TemplateSendValues } from "@/components/inbox/template-picker";
 import { renderTemplateBody } from "@/lib/whatsapp/template-body";
 import { isPaidStageName } from "@/lib/pipelines/paid-stage";
-import {
-  DEFAULT_PIPELINE_CARD_FIELDS,
-  normalizePipelineCardFields,
-  type PipelineCardField,
-} from "@/lib/pipelines/card-fields";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import {
@@ -225,7 +223,6 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [stageScheduleMoveId, setStageScheduleMoveId] = useState<string | null>(null);
   const [dealFormOpen, setDealFormOpen] = useState(false);
-  const [visibleCardFields, setVisibleCardFields] = useState<PipelineCardField[]>(DEFAULT_PIPELINE_CARD_FIELDS);
   const [deletingLead, setDeletingLead] = useState(false);
   const firstLoadDoneRef = useRef(false);
   const skipBundleOnceRef = useRef(Boolean(prefetched.bundle));
@@ -266,28 +263,6 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       cancelled = true;
     };
   }, [accountId, dealRequestKey, dealId, supabase]);
-
-  useEffect(() => {
-    if (!userId) return;
-    /* eslint-disable react-hooks/set-state-in-effect */
-    try {
-      const stored = localStorage.getItem(`wacrm.pipeline.card-fields.${userId}`);
-      setVisibleCardFields(normalizePipelineCardFields(stored ? JSON.parse(stored) : null));
-    } catch {
-      setVisibleCardFields(DEFAULT_PIPELINE_CARD_FIELDS);
-    }
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [userId]);
-
-  const updateVisibleCardFields = useCallback((fields: PipelineCardField[]) => {
-    setVisibleCardFields(fields);
-    if (!userId) return;
-    try {
-      localStorage.setItem(`wacrm.pipeline.card-fields.${userId}`, JSON.stringify(fields));
-    } catch {
-      console.error("Could not persist pipeline card field preferences.");
-    }
-  }, [userId]);
 
   useEffect(() => {
     if (!deal?.pipeline_id) return;
@@ -1265,21 +1240,29 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       />
 
       <Dialog open={reminderDialogOpen} onOpenChange={setReminderDialogOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Agendar alerta</DialogTitle>
-            <DialogDescription>O lembrete aparecerá nas Notificações no horário escolhido.</DialogDescription>
           </DialogHeader>
           <form onSubmit={saveReminder} className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="lead-reminder-time">Data e hora</Label>
-              <Input
-                id="lead-reminder-time"
-                type="datetime-local"
-                value={reminderAt}
-                onChange={(event) => setReminderAt(event.target.value)}
-                required
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="lead-reminder-date">Data</Label>
+                <DateField
+                  id="lead-reminder-date"
+                  min={todayIso()}
+                  value={reminderAt.slice(0, 10)}
+                  onChange={(date) => setReminderAt(`${date}T${reminderAt.slice(11) || "09:00"}`)}
+                />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="lead-reminder-time">Hora</Label>
+                <TimeField
+                  id="lead-reminder-time"
+                  value={reminderAt.slice(11)}
+                  onChange={(time) => setReminderAt(`${reminderAt.slice(0, 10) || todayIso()}T${time}`)}
+                />
+              </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="lead-reminder-message">Lembrete</Label>
@@ -1370,7 +1353,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
       </Dialog>
 
       <Dialog open={serviceStepsDialogOpen} onOpenChange={setServiceStepsDialogOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Etapas de atendimento</DialogTitle>
             <DialogDescription>Checklist interno deste lead, separado do estágio comercial.</DialogDescription>
@@ -1387,14 +1370,12 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
               {serviceSteps.length === 0 ? (
                 <p className="py-4 text-sm text-muted-foreground">Nenhuma etapa adicionada.</p>
               ) : serviceSteps.map((step) => (
-                <div key={step.id} className="flex items-center gap-3 rounded-md border border-border p-3">
-                  <input
+                <div key={step.id} className="flex items-center gap-3 rounded-2xl bg-field p-3">
+                  <Checkbox
                     id={`service-step-${step.id}`}
-                    type="checkbox"
                     checked={Boolean(step.completed_at)}
-                    onChange={() => void toggleServiceStep(step)}
+                    onCheckedChange={() => void toggleServiceStep(step)}
                     disabled={!canManageLead}
-                    className="size-4 shrink-0 accent-primary"
                   />
                   <label
                     htmlFor={`service-step-${step.id}`}
@@ -1483,8 +1464,6 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         pipelineId={deal.pipeline_id}
         stages={stages}
         defaultStageId={deal.stage_id}
-        visibleCardFields={visibleCardFields}
-        onVisibleCardFieldsChange={updateVisibleCardFields}
         onSaved={() => setDealReloadToken((current) => current + 1)}
       />
 

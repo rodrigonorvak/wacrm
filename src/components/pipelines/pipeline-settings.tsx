@@ -33,7 +33,7 @@ import {
   Trash2,
   Plus,
   GripVertical,
-  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -44,6 +44,10 @@ import {
 } from "@/lib/integrations/lead-token";
 import { flattenWebhookPayload } from "@/lib/integrations/universal-webhook";
 import type { LeadIntegrationMappingTarget } from "@/types";
+import { confirmAction } from "@/components/ui/confirm-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { LeadFieldsEditor } from "@/components/pipelines/lead-fields-editor";
+import type { PipelineCardField } from "@/lib/pipelines/card-fields";
 import { AppSelect } from "@/components/ui/app-select";
 
 type UniversalMappingDraft = {
@@ -54,6 +58,8 @@ type UniversalMappingDraft = {
   is_required: boolean;
 };
 
+const EVENT_STATUS: Record<string, string> = { processed: "Processado", failed: "Falhou", received: "Recebido" };
+
 interface PipelineSettingsProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -61,7 +67,8 @@ interface PipelineSettingsProps {
   stages: PipelineStage[];
   onPipelinesChanged: () => void;
   onStagesChanged: () => void;
-  onCreateNewPipeline: () => void;
+  visibleCardFields: PipelineCardField[];
+  onVisibleCardFieldsChange: (fields: PipelineCardField[]) => void;
 }
 
 export function PipelineSettings({
@@ -71,7 +78,8 @@ export function PipelineSettings({
   stages,
   onPipelinesChanged,
   onStagesChanged,
-  onCreateNewPipeline,
+  visibleCardFields,
+  onVisibleCardFieldsChange,
 }: PipelineSettingsProps) {
   const t = useTranslations("Pipelines.settings");
   const tStageType = useTranslations("Pipelines.stageTypes");
@@ -83,7 +91,6 @@ export function PipelineSettings({
   const [newStageColor, setNewStageColor] = useState<string>(STAGE_COLORS[0]);
   const [newStageType, setNewStageType] = useState<PipelineStageType>("other");
   const [saving, setSaving] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [leadIntegration, setLeadIntegration] = useState<{
     id: string;
@@ -122,7 +129,6 @@ export function PipelineSettings({
     if (!open) return;
     setName(pipeline.name);
     setLocalStages([...stages].sort((a, b) => a.position - b.position));
-    setShowDeleteConfirm(false);
     setLeadIntegration(null);
     setMetaIntegration(null);
     setIntegrationEvents([]);
@@ -296,6 +302,13 @@ export function PipelineSettings({
       toast.error("Desfaça a integração antes de excluir este funil.");
       return;
     }
+    const ok = await confirmAction({
+      title: `Excluir o funil ${pipeline.name}?`,
+      description: t("deletePipelineDesc"),
+      confirmLabel: t("deletePipelineBtn"),
+      destructive: true,
+    });
+    if (!ok) return;
     setDeleting(true);
     // ON DELETE CASCADE handles deals + stages.
     const { error } = await supabase
@@ -480,46 +493,15 @@ export function PipelineSettings({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-popover border-border max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-popover-foreground">{t("managePipeline")}</DialogTitle>
+          <DialogTitle>{t("managePipeline")}</DialogTitle>
         </DialogHeader>
 
-        {showDeleteConfirm ? (
-          <div className="py-4">
-            <div className="flex items-center gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
-              <div>
-                <p className="text-sm font-medium text-red-400">
-                  {t("deletePipeline")}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("deletePipelineDesc")}
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowDeleteConfirm(false)}
-                className="border-border bg-transparent text-muted-foreground hover:bg-muted"
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                onClick={handleDeletePipeline}
-                disabled={deleting}
-                className="bg-red-600 text-white hover:bg-red-700"
-              >
-                {deleting ? t("deleting") : t("deletePipelineBtn")}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-4 py-2">
+        <>
+            <div className="space-y-7">
               {leadIntegration && (
-                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <div className="rounded-2xl bg-field p-4">
                   <p className="text-sm font-medium text-foreground">
                     {leadIntegration.provider === "elementor"
                       ? "Integração Elementor"
@@ -535,7 +517,6 @@ export function PipelineSettings({
                         size="sm"
                         onClick={handleDeactivateIntegration}
                         disabled={updatingIntegration}
-                        className="border-border bg-transparent text-muted-foreground hover:bg-muted"
                       >
                         {updatingIntegration ? "Desativando..." : "Desativar webhook"}
                       </Button>
@@ -544,19 +525,18 @@ export function PipelineSettings({
                         size="sm"
                         onClick={handleRegenerateWebhook}
                         disabled={updatingIntegration}
-                        className="border-border bg-transparent text-muted-foreground hover:bg-muted"
                       >
                         Regenerar URL
                       </Button>
                     </div>
                   )}
                   {leadIntegration.provider === "universal" && (
-                    <div className="mt-3 space-y-3 border-t border-border pt-3">
+                    <div className="mt-3 space-y-3">
                       <p className="text-xs text-muted-foreground">
                         {leadIntegration.source_label || "Webhook Universal"} · campos recebidos
                       </p>
                       {universalFields.length > 0 ? (
-                        <div className="max-h-36 space-y-1 overflow-y-auto rounded border border-border bg-background p-2">
+                        <div className="max-h-36 space-y-1 overflow-y-auto rounded-2xl bg-popover p-3">
                           {universalFields.map((field) => (
                             <button
                               key={field.path}
@@ -595,7 +575,7 @@ export function PipelineSettings({
                         {universalMappings.map((mapping, index) => (
                           <div
                             key={`${mapping.source_field_id}-${index}`}
-                            className="grid gap-2 rounded border border-border bg-background p-2"
+                            className="grid gap-2 rounded-2xl bg-popover p-3"
                           >
                             <Input
                               list="universal-webhook-field-paths"
@@ -610,7 +590,6 @@ export function PipelineSettings({
                                 )
                               }
                               placeholder="Caminho recebido (ex.: data.buyer.email)"
-                              className="h-8 border-border bg-muted text-xs"
                             />
                             <Input
                               value={mapping.source_label}
@@ -624,7 +603,6 @@ export function PipelineSettings({
                                 )
                               }
                               placeholder="Nome exibido do campo"
-                              className="h-8 border-border bg-muted text-xs"
                             />
                             <AppSelect
                               value={`${mapping.target_type}:${mapping.target_type === "contact_custom_field" ? "custom" : mapping.target_key}`}
@@ -642,7 +620,6 @@ export function PipelineSettings({
                                   ),
                                 );
                               }}
-                              className="h-8 rounded-md border border-border bg-muted px-2 text-xs text-foreground"
                             >
                               <option value="contact:name">Nome do contato</option>
                               <option value="contact:phone">Telefone</option>
@@ -665,19 +642,17 @@ export function PipelineSettings({
                                   )
                                 }
                                 placeholder="Nome do campo personalizado"
-                                className="h-8 border-border bg-muted text-xs"
                               />
                             )}
                             <div className="flex items-center justify-between">
                               <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={mapping.is_required}
-                                  onChange={(event) =>
+                                  onCheckedChange={(checked) =>
                                     setUniversalMappings((current) =>
                                       current.map((item, itemIndex) =>
                                         itemIndex === index
-                                          ? { ...item, is_required: event.target.checked }
+                                          ? { ...item, is_required: checked === true }
                                           : item,
                                       ),
                                     )
@@ -724,7 +699,7 @@ export function PipelineSettings({
                             ])
                           }
                         >
-                          <Plus className="mr-1 size-3" /> Adicionar mapeamento
+                          <Plus className="size-4" /> Adicionar mapeamento
                         </Button>
                         <Button
                           type="button"
@@ -738,19 +713,19 @@ export function PipelineSettings({
                     </div>
                   )}
                   {integrationEvents.length > 0 && (
-                    <div className="mt-3 space-y-2 border-t border-border pt-3">
+                    <div className="mt-3 space-y-2">
                       <p className="text-xs font-medium text-muted-foreground">Últimos recebimentos</p>
                       {integrationEvents.map((event) => (
-                        <div key={event.id} className="rounded border border-border bg-background p-2 text-xs">
+                        <div key={event.id} className="text-sm">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-foreground">{event.status}</span>
+                            <span className="font-medium text-foreground">{EVENT_STATUS[event.status] ?? event.status}</span>
                             <span className="text-muted-foreground">{new Date(event.received_at).toLocaleString()}</span>
                           </div>
                           {event.external_event_id && (
                             <p className="mt-1 truncate text-muted-foreground">ID: {event.external_event_id}</p>
                           )}
                           {event.error_message && (
-                            <p className="mt-1 text-red-400">{event.error_message}</p>
+                            <p className="mt-1 text-destructive">{event.error_message}</p>
                           )}
                           {(event.status === "failed" ||
                             (leadIntegration.provider === "universal" && event.status === "received")) && (
@@ -759,7 +734,7 @@ export function PipelineSettings({
                               variant="outline"
                               size="sm"
                               onClick={() => handleRetryEvent(event.id)}
-                              className="mt-2 h-7 border-border bg-transparent text-xs text-muted-foreground hover:bg-muted"
+                              className="mt-2"
                             >
                               Reprocessar
                             </Button>
@@ -771,16 +746,15 @@ export function PipelineSettings({
                 </div>
               )}
               <div className="grid gap-2">
-                <Label className="text-muted-foreground">{t("pipelineName")}</Label>
+                <Label>{t("pipelineName")}</Label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="border-border bg-muted text-foreground"
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label className="text-muted-foreground">{t("stages")}</Label>
+                <Label>{t("stages")}</Label>
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
@@ -844,7 +818,6 @@ export function PipelineSettings({
                     value={newStageName}
                     onChange={(e) => setNewStageName(e.target.value)}
                     placeholder={t("newStageNamePlaceholder")}
-                    className="border-border bg-muted text-sm text-foreground"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleAddStage();
                     }}
@@ -853,7 +826,7 @@ export function PipelineSettings({
                     value={newStageType}
                     onChange={(next) => setNewStageType(next as PipelineStageType)}
                     aria-label={tStageType("label")}
-                    className="h-9 max-w-44 rounded-md border border-border bg-muted px-2 text-xs text-foreground"
+                    className="max-w-40"
                   >
                     {PIPELINE_STAGE_TYPES.map((type) => (
                       <option key={type} value={type}>{tStageType(type)}</option>
@@ -864,49 +837,40 @@ export function PipelineSettings({
                     size="sm"
                     onClick={handleAddStage}
                     disabled={!newStageName.trim()}
-                    className="shrink-0 border-border bg-transparent text-muted-foreground hover:bg-muted"
+                    className="shrink-0"
                   >
-                    <Plus className="mr-1 h-3 w-3" />
+                    <Plus className="size-4" />
                     {t("add")}
                   </Button>
                 </div>
               </div>
 
-              <Button
-                variant="outline"
-                onClick={onCreateNewPipeline}
-                className="w-full border-border bg-transparent text-muted-foreground hover:bg-muted"
-              >
-                <Plus className="mr-1 h-3 w-3" />
-                {t("createNewPipeline")}
-              </Button>
+              <LeadFieldsEditor
+                pipelineId={pipeline.id}
+                visibleCardFields={visibleCardFields}
+                onVisibleCardFieldsChange={onVisibleCardFieldsChange}
+              />
             </div>
 
-            <DialogFooter className="border-border bg-popover/50">
+            <DialogFooter>
               <Button
-                onClick={() => setShowDeleteConfirm(true)}
-                disabled={leadIntegration?.is_active === true}
-                className="mr-auto bg-red-600 text-white hover:bg-red-700"
+                variant="ghost"
+                onClick={() => void handleDeletePipeline()}
+                disabled={deleting || leadIntegration?.is_active === true}
+                className="text-destructive sm:mr-auto"
               >
+                {deleting && <Loader2 className="size-4 animate-spin" />}
                 {t("deletePipeline")}
               </Button>
-              <Button
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                className="border-border bg-transparent text-muted-foreground hover:bg-muted"
-              >
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {t("cancel")}
               </Button>
-              <Button
-                onClick={handleSave}
-                disabled={saving || !name.trim()}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {saving ? t("saving") : t("saveChanges")}
+              <Button onClick={handleSave} disabled={saving || !name.trim()}>
+                {saving && <Loader2 className="size-4 animate-spin" />}
+                {t("saveChanges")}
               </Button>
             </DialogFooter>
-          </>
-        )}
+        </>
       </DialogContent>
       <Dialog
         open={regeneratedWebhookUrl !== null}
@@ -914,14 +878,14 @@ export function PipelineSettings({
           if (!nextOpen) setRegeneratedWebhookUrl(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg border-border bg-popover">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">Novo webhook gerado</DialogTitle>
+            <DialogTitle>Novo webhook gerado</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             A URL anterior foi invalidada. Copie esta URL agora; ela não será exibida novamente.
           </p>
-          <div className="rounded-lg border border-border bg-muted p-3">
+          <div className="rounded-2xl bg-field p-4">
             <code className="break-all text-xs text-foreground">{regeneratedWebhookUrl}</code>
           </div>
           <DialogFooter>
@@ -974,7 +938,7 @@ function SortableStageRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2"
+      className="group flex items-center gap-2"
     >
       <button
         type="button"
@@ -991,14 +955,14 @@ function SortableStageRow({
         value={stage.name}
         onChange={(e) => onNameChange(e.target.value)}
         disabled={locked}
-        className="h-7 flex-1 border-transparent bg-transparent text-sm text-foreground focus:border-border"
+        className="flex-1"
       />
       <AppSelect
         value={stage.stage_type ?? "other"}
         onChange={(next) => onTypeChange(next as PipelineStageType)}
         disabled={locked}
         aria-label={tStageType("label")}
-        className="h-7 max-w-32 rounded-md border border-border bg-background px-1 text-[11px] text-foreground"
+        className="max-w-40"
       >
         {PIPELINE_STAGE_TYPES.map((type) => (
           <option key={type} value={type}>{tStageType(type)}</option>
@@ -1006,12 +970,12 @@ function SortableStageRow({
       </AppSelect>
       <Button
         variant="ghost"
-        size="icon-xs"
+        size="icon"
         onClick={onRemove}
         disabled={locked}
-        className="text-muted-foreground hover:text-red-400"
+        className="text-muted-foreground hover:text-destructive"
       >
-        <Trash2 className="h-3 w-3" />
+        <Trash2 className="size-4" />
       </Button>
     </div>
   );

@@ -418,50 +418,40 @@ function StageColumn({
               >
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 p-1.5">
+              <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold">
+                  <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs">
                     {t("columnRole")}
                   </DropdownMenuLabel>
-                  {STAGE_ROLE_OPTIONS.map(({ type, icon: Icon, tone }) => {
+                  {STAGE_ROLE_OPTIONS.map(({ type }) => {
                     const selected = type === currentType;
                     const metaEvent = getMetaEventForStageType(type);
                     return (
                       <DropdownMenuItem
                         key={type}
+                        title={metaEvent ? t("metaEvent", { event: metaEvent }) : undefined}
                         onClick={() => onStageTypeChange(stage.id, type)}
-                        className={`cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${selected ? "bg-primary/[0.07]" : ""}`}
+                        className={"cursor-pointer items-center gap-3"}
                       >
-                        <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-                          <Icon className="size-4" />
-                        </span>
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="text-[13px] leading-tight font-medium text-foreground">
+                          <span className="text-sm leading-snug text-foreground">
                             {tStageType(type)}
                           </span>
-                          <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                          <span className="truncate text-xs leading-snug text-muted-foreground">
                             {tStageHint(type)}
                           </span>
                         </span>
-                        {metaEvent && (
-                          <span
-                            title={t("metaEvent", { event: metaEvent })}
-                            className="shrink-0 rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                          >
-                            {metaEvent}
-                          </span>
-                        )}
                         <Check className={`size-4 shrink-0 text-primary ${selected ? "opacity-100" : "opacity-0"}`} />
                       </DropdownMenuItem>
                     );
                   })}
                 </DropdownMenuGroup>
-                <DropdownMenuSeparator className="my-1.5" />
+                <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold">
+                  <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs">
                     {t("columnColor")}
                   </DropdownMenuLabel>
-                  <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
+                  <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
                     {PIPELINE_STAGE_COLOR_OPTIONS.map(({ name, value }) => {
                       const selected = stage.color?.toLowerCase() === value.toLowerCase();
                       return (
@@ -558,7 +548,7 @@ function StageColumn({
           );
 
   return (
-    <section className="flex w-full flex-col lg:shrink-0 lg:rounded-2xl lg:bg-white/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px]">
+    <section className="flex w-full flex-col lg:shrink-0 lg:rounded-2xl lg:bg-card/70 lg:p-4 lg:w-[205px] lg:min-w-[190px] lg:max-w-[250px] lg:flex-1 lg:basis-[205px]">
       {phoneHeader?.(menu)}
       <header
         className="mb-3 flex items-center max-lg:hidden justify-between gap-2 lg:-mx-4 lg:-mt-4 lg:rounded-t-xl lg:border-b lg:border-border lg:bg-[var(--stage-tint)] lg:px-4 lg:py-3"

@@ -2,6 +2,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { ScheduledMessageDialog } from "./scheduled-message-dialog";
 import { ScheduleDateTimeFields } from "@/components/ui/schedule-date-time-fields";
+import { MonthGrid } from "@/components/ui/month-grid";
+import { TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], cursor: 0 }));
@@ -122,17 +124,20 @@ describe("scheduled message date and time", () => {
     const onMonthChange = vi.fn();
     const onDateChange = vi.fn();
     const onTimeChange = vi.fn();
-    const tree = elements(ScheduleDateTimeFields({
+    const props = {
       month: new Date(2026, 10, 1), onMonthChange,
-      date: "2026-11-11", onDateChange, time: "", onTimeChange, requireTime: true,
-    }));
+      date: "2026-11-11", onDateChange,
+    };
+    const tree = elements(MonthGrid(props));
     const selected = tree.find((element) => element.type === "button" && element.props["aria-pressed"] === true);
     expect(selected?.props.children).toBe(11);
     tree.find((element) => element.type === "button" && element.props.children === 12)?.props.onClick?.();
     expect(onDateChange).toHaveBeenCalledWith("2026-11-12");
     tree.find((element) => element.type === Button && element.props["aria-label"] === "nextMonth")?.props.onClick?.();
     expect(onMonthChange).toHaveBeenCalledWith(new Date(2026, 11, 1));
-    tree.find((element) => element.type === "input" && element.props.type === "time")?.props.onChange?.({ target: { value: "09:30" } });
+    const fields = elements(ScheduleDateTimeFields({ ...props, time: "", onTimeChange, requireTime: true }));
+    const timeField = fields.find((element) => element.type === TimeField);
+    (timeField?.props.onChange as unknown as (time: string) => void)("09:30");
     expect(onTimeChange).toHaveBeenCalledWith("09:30");
   });
 });

@@ -14,7 +14,7 @@ import { TemplateManager } from "@/components/settings/template-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScheduleDateTimeFields } from "@/components/ui/schedule-date-time-fields";
 import { toDateKey } from "@/lib/schedule-date";
 import { AppSelect } from "@/components/ui/app-select";
@@ -40,7 +40,7 @@ function VariableField({ label, value, onChange }: {
   return (
     <div className="space-y-1">
       <Label>{label}</Label>
-      <AppSelect className="w-full rounded-md border bg-background p-2 text-sm" value={value.source}
+      <AppSelect className="w-full" value={value.source}
         onChange={(next) => onChange(next === "contact_name" ? defaultVariable() : { source: "text", value: "" })}>
         <option value="contact_name">{t("contactName")}</option>
         <option value="text">{t("customText")}</option>
@@ -196,12 +196,12 @@ export function ScheduledMessageDialog({
   return (
     <>
       {showTrigger && (
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)} title={t("title")}>
-          <CalendarClock className="size-4" /> <span className="hidden sm:inline">{t("title")}</span>
+        <Button variant="ghost" size="icon" onClick={() => setOpen(true)} title={t("title")} aria-label={t("title")}>
+          <CalendarClock className="size-4" />
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>{t("description", { name: contactName || t("contact") })}</DialogDescription>
@@ -209,14 +209,14 @@ export function ScheduledMessageDialog({
           {loading && <p className="text-sm">{t("loading")}</p>}
           {schedules.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{t("list")}</h3>
+              <h3 className="text-sm font-medium text-foreground">{t("list")}</h3>
               {schedules.map((schedule) => (
-                <div key={schedule.id} className="rounded border p-2 text-sm">
+                <div key={schedule.id} className="rounded-2xl bg-field p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <strong>{schedule.label}</strong>
+                    <span className="font-medium text-foreground">{schedule.label}</span>
                     {canSend && schedule.status === "pending" && <Button variant="outline" size="sm" disabled={saving} onClick={() => void cancel(schedule.id)}>{t("cancel")}</Button>}
                   </div>
-                  <div>{new Date(schedule.scheduled_at).toLocaleString(locale)}</div>
+                  <div className="text-muted-foreground">{new Date(schedule.scheduled_at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</div>
                   <div>{statusLabels[schedule.status]}</div>
                   {schedule.status === "failed" && (
                     <div>
@@ -234,24 +234,27 @@ export function ScheduledMessageDialog({
             </div>
           )}
           {canSend && (
-            <div className="space-y-3 border-t pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">{t("create")}</h3>
-                {canCreateTemplate && <Button variant="outline" size="sm" onClick={() => { setOpen(false); setCreating(true); }}>{t("createTemplate")}</Button>}
-              </div>
+            <>
+            <div className="grid gap-7 sm:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="min-w-0 space-y-5">
+              <div className="space-y-2">
               <Label htmlFor="scheduled-template">{t("chooseTemplate")}</Label>
-              <AppSelect id="scheduled-template" className="w-full rounded-md border bg-background p-2 text-sm" value={templateId} onChange={(next) => chooseTemplate(next)}>
+              <AppSelect id="scheduled-template" className="w-full" value={templateId} onChange={(next) => chooseTemplate(next)}>
                 <option value="">{t("select")}</option>
                 {templates.map((template) => <option key={template.id} value={template.id}>{template.name} ({template.language})</option>)}
               </AppSelect>
+              {canCreateTemplate && <Button variant="ghost" size="sm" onClick={() => { setOpen(false); setCreating(true); }}>{t("createTemplate")}</Button>}
+              </div>
               {selectedTemplate && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedTemplate.body_text}</p>}
               {variables.body.map((variable, index) => <VariableField key={`body-${index}`} label={`${t("body")} {{${index + 1}}}`} value={variable} onChange={(next) => setVariables((prev) => ({ ...prev, body: prev.body.map((v, i) => i === index ? next : v) }))} />)}
               {variables.headerText && <VariableField label={`${t("header")} {{1}}`} value={variables.headerText} onChange={(next) => setVariables((prev) => ({ ...prev, headerText: next }))} />}
               {Object.entries(variables.buttonParams ?? {}).map(([index, variable]) => <VariableField key={index} label={t("button", { number: Number(index) + 1 })} value={variable} onChange={(next) => setVariables((prev) => ({ ...prev, buttonParams: { ...prev.buttonParams, [index]: next } }))} />)}
+              <div className="space-y-2">
               <Label htmlFor="scheduled-label">{t("label")}</Label>
               <Input id="scheduled-label" placeholder={t("labelPlaceholder")} maxLength={120} value={label} onChange={(event) => setLabel(event.target.value)} />
-              <div className="w-full max-w-xs space-y-3 rounded-md border border-border p-3">
-                <p className="text-sm font-medium">{t("date")}</p>
+              </div>
+              </div>
+              <div className="space-y-4">
                 <ScheduleDateTimeFields
                   month={month}
                   onMonthChange={setMonth}
@@ -261,7 +264,6 @@ export function ScheduledMessageDialog({
                   onTimeChange={setTime}
                   requireTime
                 />
-              </div>
               <div className="flex gap-2">
                 {[1, 3, 6].map((months) => <Button key={months} type="button" variant="outline" size="sm" onClick={() => {
                   const next = addMonths(new Date(), months);
@@ -270,8 +272,12 @@ export function ScheduledMessageDialog({
                   setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
                 }}>{months === 1 ? t("month") : t("months", { count: months })}</Button>)}
               </div>
-              <Button disabled={saving || loading || !label.trim() || !templateId || !date || !time} onClick={() => void submit()}>{t("submit")}</Button>
+              </div>
             </div>
+            <DialogFooter>
+              <Button disabled={saving || loading || !label.trim() || !templateId || !date || !time} onClick={() => void submit()}>{t("submit")}</Button>
+            </DialogFooter>
+            </>
           )}
         </DialogContent>
       </Dialog>

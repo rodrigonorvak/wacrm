@@ -4,12 +4,8 @@
 //   GET  — list this account's API keys (safe columns only).
 //   POST — mint a new key.
 //
-// These are the *dashboard* endpoints for managing keys, so they
-// authenticate the normal way (cookie session) and go through the
-// RLS client. Listing is open to any member (viewer+) — the roster
-// is not secret; the secret (the key itself) is never in it. Minting
-// is admin+ (a key hands out capabilities), enforced by both
-// `requireRole('admin')` here and the `api_keys_insert` RLS policy.
+// Dashboard endpoints: cookie session, RLS client, platform master only.
+// Keys that already exist keep working; this only guards who manages them.
 //
 // IMPORTANT: the plaintext key is returned exactly ONCE, in the POST
 // response. We persist only its SHA-256 hash, so neither GET nor any
@@ -19,11 +15,8 @@
 
 import { NextResponse } from 'next/server';
 
-import {
-  getCurrentAccount,
-  requireRole,
-  toErrorResponse,
-} from '@/lib/auth/account';
+import { toErrorResponse } from '@/lib/auth/account';
+import { requireMaster } from '@/lib/contracts/plugin';
 import { generateApiKey } from '@/lib/api-keys/keys';
 import { normalizeScopes } from '@/lib/api-keys/scopes';
 import {
@@ -44,9 +37,7 @@ const SAFE_COLUMNS =
 
 export async function GET() {
   try {
-    // Any member can view the roster (RLS allows it); we just need a
-    // resolved account context.
-    const ctx = await getCurrentAccount();
+    const ctx = await requireMaster();
 
     const { data, error } = await ctx.supabase
       .from('api_keys')
@@ -70,7 +61,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireMaster();
 
     const limit = checkRateLimit(
       `admin:apiKeyCreate:${ctx.userId}`,

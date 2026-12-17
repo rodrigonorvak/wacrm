@@ -58,7 +58,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 const inputClass =
-  "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary/50 focus:ring-3 focus:ring-primary/15";
+  "h-11 w-full rounded-2xl border border-transparent bg-field px-4 text-sm outline-none transition-colors focus:border-primary/60 focus:bg-field-focus";
 
 function ColorInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [text, setText] = useState(value);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, GitBranch, Loader2, PartyPopper, Plus, Rocket } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AppSelect } from "@/components/ui/app-select";
@@ -106,30 +106,29 @@ export function PublishDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0">
         {step === "funnel" && (
           <div key="funnel" className="form-step-in flex max-h-[90dvh] flex-col">
-            <div className="border-b border-border px-6 py-5">
-              <p className="text-xs font-semibold text-primary">Publicar · 1/2</p>
-              <DialogTitle className="mt-1 text-lg font-semibold">Para onde vão os leads?</DialogTitle>
+            <div className="space-y-1.5 px-7 pt-7 pr-14 pb-3">
+              <DialogTitle>Para onde vão os leads?</DialogTitle>
               <p className="text-sm text-muted-foreground">Cada resposta vira um contato e um card no funil.</p>
             </div>
-            <div className="space-y-2.5 overflow-y-auto px-6 py-5">
-              <ChoiceCard active={choice === "new"} onClick={() => setChoice("new")} icon={<Plus className="size-4" />} title="Criar um funil novo">
+            <div className="space-y-2 overflow-y-auto px-7 py-3">
+              <ChoiceCard active={choice === "new"} onClick={() => setChoice("new")} title="Criar um funil novo">
                 Funil “{form.title}” com as colunas: Novo Lead, Parou de responder, Prospecção iniciada, Reunião, Contrato a ser assinado, Contrato pago e Sem
                 interesse.
               </ChoiceCard>
               <ChoiceCard
                 active={choice === "existing"}
                 onClick={() => setChoice("existing")}
-                icon={<GitBranch className="size-4" />}
+               
                 title="Usar um funil que já existe"
                 disabled={!crm.pipelines.length}
               >
                 {crm.pipelines.length ? "Escolha o funil e a coluna onde o card nasce." : "Você ainda não tem funis."}
               </ChoiceCard>
               {choice === "existing" && crm.pipelines.length > 0 && (
-                <div className="form-field-enter space-y-3 rounded-xl border border-border p-3">
+                <div className="form-field-enter space-y-3 py-1">
                   <AppSelect
                     value={pipelineId ?? ""}
                     onChange={(value) => {
@@ -150,19 +149,18 @@ export function PublishDialog({
               <button
                 type="button"
                 onClick={() => setChoice("none")}
-                className={cn("text-xs underline-offset-4 hover:underline", choice === "none" ? "text-primary" : "text-muted-foreground")}
+                className={cn("text-sm underline-offset-4 hover:underline", choice === "none" ? "text-primary" : "text-muted-foreground")}
               >
-                {choice === "none" ? "✓ " : ""}Só guardar as respostas, sem criar card
+                Só guardar as respostas, sem criar card
               </button>
             </div>
-            <div className="flex justify-end gap-2 border-t border-border px-6 py-3">
+            <div className="flex justify-end gap-2 px-7 pt-4 pb-7 [&>button]:h-11 [&>button]:px-5">
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
               <Button onClick={continueFromFunnel} disabled={busy}>
                 {busy ? <Loader2 className="animate-spin" /> : null}
                 Continuar
-                <ArrowRight />
               </Button>
             </div>
           </div>
@@ -170,19 +168,18 @@ export function PublishDialog({
 
         {step === "mapping" && (
           <div key="mapping" className="form-step-in flex max-h-[90dvh] flex-col">
-            <div className="border-b border-border px-6 py-5">
-              <p className="text-xs font-semibold text-primary">{firstPublish ? "Publicar · 2/2" : "Publicar alterações"}</p>
-              <DialogTitle className="mt-1 text-lg font-semibold">Ligar respostas aos campos do lead</DialogTitle>
+            <div className="space-y-1.5 px-7 pt-7 pr-14 pb-3">
+              <DialogTitle>Ligar respostas aos campos do lead</DialogTitle>
               <p className="text-sm text-muted-foreground">Escolha onde cada resposta aparece no lead. Campos novos são criados sozinhos.</p>
             </div>
-            <div className="space-y-2 overflow-y-auto px-6 py-4">
+            <div className="space-y-4 overflow-y-auto px-7 py-3">
               {answerable.map((field) => {
                 const target = targetOf(field);
                 const value = target === "custom" ? `custom:${field.crmFieldName ?? ""}` : target;
                 const name = fieldName(field);
                 const exists = crm.customFields.includes(name);
                 return (
-                  <div key={field.id} className="grid items-center gap-2 rounded-xl border border-border px-3 py-2 sm:grid-cols-[1fr_220px]">
+                  <div key={field.id} className="grid items-center gap-2 sm:grid-cols-[1fr_220px]">
                     <div className="flex min-w-0 items-center gap-2">
                       <FieldTypeIcon type={field.type} />
                       <span className="truncate text-sm text-foreground">{field.title.replace(/@\[[a-z0-9]+\]/g, "@") || FIELD_META[field.type].label}</span>
@@ -222,16 +219,15 @@ export function PublishDialog({
               })}
               {!answerable.length && <p className="text-sm text-muted-foreground">Este formulário não tem perguntas para responder.</p>}
               {pipelineId && !hasContact && (
-                <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
+                <p className="text-sm text-muted-foreground">
                   Nenhuma pergunta está ligada a Telefone ou E-mail. O card é criado, mas sem um jeito de falar com a pessoa e sem evento para a Meta.
                 </p>
               )}
               {pipelineId && <MetaSummary info={chosen} stageId={stageId} form={form} />}
             </div>
-            <div className="flex justify-between gap-2 border-t border-border px-6 py-3">
+            <div className="flex justify-between gap-2 px-7 pt-4 pb-7 [&>button]:h-11 [&>button]:px-5">
               {firstPublish ? (
                 <Button variant="ghost" onClick={() => setStep("funnel")}>
-                  <ArrowLeft />
                   Voltar
                 </Button>
               ) : (
@@ -240,7 +236,7 @@ export function PublishDialog({
                 </Button>
               )}
               <Button onClick={publish} disabled={busy}>
-                {busy ? <Loader2 className="animate-spin" /> : <Rocket />}
+                {busy ? <Loader2 className="animate-spin" /> : null}
                 Publicar
               </Button>
             </div>
@@ -248,13 +244,10 @@ export function PublishDialog({
         )}
 
         {step === "done" && (
-          <div key="done" className="form-step-in px-6 py-8 text-center">
-            <span className="form-plane mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
-              <PartyPopper className="size-7" />
-            </span>
-            <DialogTitle className="mt-4 text-xl font-semibold">Formulário publicado!</DialogTitle>
+          <div key="done" className="form-step-in p-7">
+            <DialogTitle>Formulário publicado</DialogTitle>
             <p className="mt-1 text-sm text-muted-foreground">Compartilhe o link. As respostas entram no funil na hora.</p>
-            <div className="mt-5 flex items-center gap-2 rounded-xl border border-border bg-muted/50 p-1.5 pl-3 text-left">
+            <div className="mt-5 flex items-center gap-2 rounded-2xl bg-field p-1.5 pl-4 text-left">
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{url}</span>
               <Button
                 size="lg"
@@ -268,7 +261,7 @@ export function PublishDialog({
                 {copied ? "Copiado" : "Copiar"}
               </Button>
             </div>
-            <div className="mt-4 flex justify-center gap-2">
+            <div className="mt-6 flex justify-end gap-2">
               <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>
                 <ExternalLink />
                 Abrir formulário
@@ -287,14 +280,12 @@ export function PublishDialog({
 function ChoiceCard({
   active,
   onClick,
-  icon,
   title,
   children,
   disabled,
 }: {
   active: boolean;
   onClick: () => void;
-  icon: React.ReactNode;
   title: string;
   children: React.ReactNode;
   disabled?: boolean;
@@ -305,16 +296,19 @@ function ChoiceCard({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors disabled:opacity-50",
-        active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
+        "flex w-full items-start gap-3 rounded-2xl p-4 text-left transition-colors disabled:opacity-50",
+        active ? "bg-field" : "hover:bg-field/60",
       )}
     >
-      <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-        {icon}
-      </span>
+      <span
+        className={cn(
+          "mt-0.5 size-[18px] shrink-0 rounded-full transition-all",
+          active ? "border-[5.5px] border-primary bg-white" : "border-[1.5px] border-muted-foreground/40",
+        )}
+      />
       <span>
-        <span className="block text-sm font-semibold text-foreground">{title}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{children}</span>
+        <span className="block text-sm font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-sm text-muted-foreground">{children}</span>
       </span>
     </button>
   );

@@ -94,7 +94,7 @@ export function DealCard({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onEditLabels(deal)} className="cursor-pointer">
             <Tag className="size-4" />
-            Editar etiquetas
+            Marcadores
           </DropdownMenuItem>
           {deal.needs_attention && onDismissAttention && (
             <DropdownMenuItem onClick={() => onDismissAttention(deal)} className="cursor-pointer">

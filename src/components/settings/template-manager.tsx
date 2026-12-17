@@ -4,13 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Plus,
-  Trash2,
   Loader2,
   RefreshCw,
   AlertCircle,
   X,
-  Pencil,
-  RotateCcw,
   Upload,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -583,12 +580,12 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
           }
         }}
       >
-        <DialogContent className="bg-popover border-border sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">
+            <DialogTitle>
               {editingId ? t('dialogEditTitle') : t('dialogNewTitle')}
             </DialogTitle>
-            <DialogDescription className="text-muted-foreground">
+            <DialogDescription>
               {editingId
                 ? t('dialogEditDesc')
                 : t('dialogNewDesc')}
@@ -611,7 +608,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
 
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('templateName')}</Label>
+              <Label>{t('templateName')}</Label>
               <Input
                 placeholder={t('namePlaceholder')}
                 value={form.name}
@@ -628,7 +625,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('category')}</Label>
+                <Label>{t('category')}</Label>
                 <Select
                   value={form.category}
                   onValueChange={(val) =>
@@ -638,10 +635,10 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
                     })
                   }
                 >
-                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                  <SelectTrigger className="w-full">
                     <SelectValue>{t(`categories.${form.category}`)}</SelectValue>
                   </SelectTrigger>
-                  <SelectContent className="bg-popover border-border">
+                  <SelectContent>
                     {CATEGORIES.map((cat) => (
                       <SelectItem
                         key={cat}
@@ -656,7 +653,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
               </div>
 
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('language')}</Label>
+                <Label>{t('language')}</Label>
                 <Input
                   list="template-language-codes"
                   placeholder="pt_BR"
@@ -683,7 +680,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('header')}</Label>
+              <Label>{t('header')}</Label>
               <Select
                 value={form.header_format}
                 onValueChange={(val) =>
@@ -699,10 +696,10 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
                   })
                 }
               >
-                <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                <SelectTrigger className="w-full">
                   <SelectValue>{headerLabels[form.header_format]}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className="bg-popover border-border">
+                <SelectContent>
                   {HEADER_FORMATS.map((type) => (
                     <SelectItem
                       key={type}
@@ -807,7 +804,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('bodyText')}</Label>
+              <Label>{t('bodyText')}</Label>
               <Textarea
                 placeholder={t.raw('bodyPlaceholder')}
                 value={form.body_text}
@@ -850,7 +847,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('footer')}</Label>
+              <Label>{t('footer')}</Label>
               <Input
                 placeholder={t('footerPlaceholder')}
                 value={form.footer_text}
@@ -864,7 +861,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-muted-foreground">{t('buttons')}</Label>
+                <Label>{t('buttons')}</Label>
                 <Button
                   type="button"
                   variant="outline"
@@ -899,10 +896,10 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
                             changeButtonType(i, val as TemplateButton['type']);
                           }}
                         >
-                          <SelectTrigger className="w-40 bg-muted border-border text-foreground h-8 text-xs">
+                          <SelectTrigger className="w-40 text-xs">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent className="bg-popover border-border">
+                          <SelectContent>
                             <SelectItem
                               value="QUICK_REPLY"
                               className="text-popover-foreground focus:bg-muted focus:text-popover-foreground"
@@ -997,7 +994,7 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
             </div>
           </div>
 
-          <DialogFooter className="bg-popover border-border">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => {
@@ -1037,16 +1034,16 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
           if (!open) setTemplateToDelete(null);
         }}
       >
-        <DialogContent className="bg-popover border-border sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">{t('deleteDialogTitle')}</DialogTitle>
-            <DialogDescription className="text-muted-foreground">
+            <DialogTitle>{t('deleteDialogTitle')}</DialogTitle>
+            <DialogDescription>
               {templateToDelete?.meta_template_id
                 ? t('deleteMetaDesc', { name: templateToDelete.name })
                 : t('deleteLocalDesc', { name: templateToDelete?.name || '' })}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="bg-popover border-border">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setTemplateToDelete(null)}

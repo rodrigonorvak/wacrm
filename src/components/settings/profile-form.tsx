@@ -1,22 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Camera, Building2, Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/components/ui/avatar';
-import { useLocale, useTranslations } from 'next-intl';
-import { SettingsPanelHead } from './settings-panel-head';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PasswordForm } from './password-form';
+import { SessionsCard } from './sessions-card';
+import { SettingsBlock } from './settings-row';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
@@ -34,26 +31,15 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function ProfileForm() {
   const t = useTranslations('Settings.profile');
   const tRoles = useTranslations('Settings.roles');
-  const locale = useLocale();
   const {
     user,
     profile,
     account,
-    accountId,
-    canEditSettings,
+    accountRole,
     refreshProfile,
   } = useAuth();
-  const role = profile?.role ?? 'user';
-  const roleLabels: Record<string, string> = {
-    owner: tRoles('owner'),
-    admin: tRoles('admin'),
-    agent: tRoles('agent'),
-    viewer: tRoles('viewer'),
-    user: tRoles('user'),
-  };
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const companyLogoInputRef = useRef<HTMLInputElement>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -62,10 +48,6 @@ export function ProfileForm() {
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [emailChangePending, setEmailChangePending] = useState(false);
-  const [companyLogoFile, setCompanyLogoFile] = useState<File | null>(null);
-  const [companyLogoPreview, setCompanyLogoPreview] = useState<string | null>(null);
-  const [removeCompanyLogo, setRemoveCompanyLogo] = useState(false);
-  const [savingCompanyLogo, setSavingCompanyLogo] = useState(false);
 
   // Seed form state once the profile loads.
   useEffect(() => {
@@ -81,16 +63,8 @@ export function ProfileForm() {
     };
   }, [previewUrl]);
 
-  useEffect(() => {
-    return () => {
-      if (companyLogoPreview) URL.revokeObjectURL(companyLogoPreview);
-    };
-  }, [companyLogoPreview]);
-
   const currentAvatar =
     previewUrl ?? (!removeAvatar ? profile?.avatar_url ?? null : null);
-  const currentCompanyLogo =
-    companyLogoPreview ?? (!removeCompanyLogo ? account?.logo_url ?? null : null);
 
   const initial = (fullName || profile?.full_name || profile?.email || 'U')
     .charAt(0)
@@ -125,70 +99,6 @@ export function ProfileForm() {
     setPendingAvatar(null);
     setPreviewUrl(null);
     setRemoveAvatar(true);
-  };
-
-  const onPickCompanyLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    if (!ALLOWED_MIME.has(file.type)) {
-      toast.error(t('companyLogoUnsupportedImage'));
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(t('companyLogoImageTooLarge'));
-      return;
-    }
-
-    if (companyLogoPreview) URL.revokeObjectURL(companyLogoPreview);
-    setCompanyLogoFile(file);
-    setCompanyLogoPreview(URL.createObjectURL(file));
-    setRemoveCompanyLogo(false);
-  };
-
-  const saveCompanyLogo = async () => {
-    if (!accountId || !canEditSettings) return;
-
-    setSavingCompanyLogo(true);
-    try {
-      let logoUrl = account?.logo_url ?? null;
-      if (companyLogoFile) {
-        const extension = companyLogoFile.type.split('/')[1] || 'png';
-        const path = `${accountId}/company-logo-${Date.now()}.${extension}`;
-        const { error: uploadError } = await supabase.storage
-          .from('account-logos')
-          .upload(path, companyLogoFile, {
-            cacheControl: '31536000',
-            contentType: companyLogoFile.type,
-          });
-        if (uploadError) throw uploadError;
-        logoUrl = supabase.storage.from('account-logos').getPublicUrl(path)
-          .data.publicUrl;
-      } else if (removeCompanyLogo) {
-        logoUrl = null;
-      } else {
-        return;
-      }
-
-      const { error: updateError } = await supabase
-        .from('accounts')
-        .update({ logo_url: logoUrl })
-        .eq('id', accountId);
-      if (updateError) throw updateError;
-
-      setCompanyLogoFile(null);
-      setCompanyLogoPreview(null);
-      setRemoveCompanyLogo(false);
-      await refreshProfile();
-      toast.success(t('companyLogoSaved'));
-    } catch (error) {
-      toast.error(t('companyLogoSaveFailed', {
-        message: error instanceof Error ? error.message : 'Erro desconhecido',
-      }));
-    } finally {
-      setSavingCompanyLogo(false);
-    }
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -303,251 +213,115 @@ export function ProfileForm() {
       pendingAvatar !== null ||
       removeAvatar);
 
-  const joined = user?.created_at
-    ? new Date(user.created_at).toLocaleDateString(locale, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : '—';
+  const reset = () => {
+    setFullName(profile?.full_name ?? '');
+    setEmail(profile?.email ?? '');
+    setPendingAvatar(null);
+    setPreviewUrl(null);
+    setRemoveAvatar(false);
+  };
 
   return (
-    <section className="max-w-3xl animate-in fade-in-50 duration-200">
-      <SettingsPanelHead
-        title={t('title')}
-        description={t('description')}
-        className="max-lg:hidden"
-      />
-      <form onSubmit={onSubmit} className="space-y-5">
-        {/* Phone: the photo is the button that changes it. */}
-        <div className="flex flex-col items-center pt-1 pb-2 text-center lg:hidden">
+    <div className="space-y-10 max-lg:space-y-3">
+      <form onSubmit={onSubmit} className="max-lg:rounded-[26px] max-lg:bg-card max-lg:p-5">
+        <div className="flex items-center gap-5 max-lg:flex-col max-lg:gap-3 max-lg:text-center">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={saving}
             aria-label={currentAvatar ? t('changePhoto') : t('uploadPhoto')}
-            className="relative rounded-full transition-transform active:scale-95"
+            className="group relative size-24 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-95"
           >
-            <Avatar className="size-28">
+            <Avatar className="size-24">
               {currentAvatar ? <AvatarImage src={currentAvatar} alt="" /> : null}
-              <AvatarFallback className="bg-primary text-[40px] font-medium text-white">{initial}</AvatarFallback>
+              <AvatarFallback className="bg-primary text-3xl font-semibold text-white">{initial}</AvatarFallback>
             </Avatar>
-            <span className="absolute right-0 bottom-0 flex size-10 items-center justify-center rounded-full bg-[var(--foreground)] text-[var(--background)] ring-4 ring-[var(--background)]">
-              <Camera className="size-[18px]" strokeWidth={1.9} />
+            <span className="absolute inset-0 hidden items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex">
+              <Camera className="size-5" />
+            </span>
+            <span className="absolute right-0 bottom-0 flex size-9 items-center justify-center rounded-full bg-primary text-white ring-4 ring-card lg:hidden">
+              <Camera className="size-4" />
             </span>
           </button>
-          <p className="mt-4 max-w-full truncate text-[22px] leading-tight font-semibold tracking-tight text-foreground">
-            {fullName || profile?.email}
-          </p>
-          <p className="mt-1 text-[14px] text-muted-foreground">
-            {[roleLabels[role] ?? role, account?.name].filter(Boolean).join(' · ')}
-          </p>
-          {currentAvatar && (
-            <button type="button" onClick={onRemoveAvatar} disabled={saving} className="mt-1 h-10 px-4 text-[13px] font-medium text-muted-foreground">
-              Remover foto
-            </button>
-          )}
-        </div>
-        <div className="divide-y divide-border border-y border-border">
-          <div className="grid gap-3 py-5 max-lg:hidden sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
-            <div>
-              <p className="text-sm font-medium text-foreground">{t('photoSection')}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t('photoHint')}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <Avatar size="lg" className="size-14">
-                {currentAvatar ? (
-                  <AvatarImage src={currentAvatar} alt={fullName || 'Avatar'} />
-                ) : null}
-                <AvatarFallback className="bg-primary/10 text-base text-primary">
-                  {initial}
-                </AvatarFallback>
-              </Avatar>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
-                onChange={onPickFile}
-              />
-              <Button
+          <div className="min-w-0">
+            <h2 className="truncate text-2xl font-semibold tracking-tight text-foreground">
+              {fullName || profile?.email || t('title')}
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {[accountRole ? tRoles(accountRole) : null, account?.name].filter(Boolean).join(' · ')}
+            </p>
+            {currentAvatar && (
+              <button
                 type="button"
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={onRemoveAvatar}
                 disabled={saving}
+                className="mt-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                <Upload className="size-4" />
-                {currentAvatar ? t('changePhoto') : t('uploadPhoto')}
-              </Button>
-              {currentAvatar && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={onRemoveAvatar}
-                  disabled={saving}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Trash2 className="size-4" />
-                  {t('remove')}
-                </Button>
-              )}
-            </div>
+                {t('removePhoto')}
+              </button>
+            )}
           </div>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="hidden"
+          onChange={onPickFile}
+        />
 
-          <div className="grid gap-3 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
-            <Label htmlFor="profile-full-name" className="text-foreground">
-              {t('displayName')}
-            </Label>
+        <div className="mt-7 grid gap-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="full-name">{t('displayName')}</Label>
             <Input
-              id="profile-full-name"
+              id="full-name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Ada Lovelace"
               maxLength={120}
-              disabled={saving}
-              required
+              disabled={saving || !profile}
             />
           </div>
-
-          <div className="grid gap-3 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
-            <Label htmlFor="profile-email" className="pt-2 text-foreground">
-              {t('email')}
-            </Label>
-            <div className="space-y-3">
-              <Input
-                id="profile-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={saving}
-                required
-              />
-              {emailChangePending && (
-                <p className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
-                  <Mail className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    {t.rich('emailChangeHint', {
-                      oldEmail: profile?.email || '',
-                      newEmail: email,
-                      bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
-                    })}
-                  </span>
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid gap-3 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start">
-            <div>
-              <p className="text-sm font-medium text-foreground">{t('accountDetails')}</p>
-            </div>
-            <dl className="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-muted-foreground">{t('role')}</dt>
-                <dd className="mt-1 font-mono text-foreground">{roleLabels[role] ?? role}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">{t('joined')}</dt>
-                <dd className="mt-1 text-foreground">{joined}</dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-muted-foreground">{t('userId')}</dt>
-                <dd className="mt-1 break-all font-mono text-xs text-muted-foreground">{user?.id ?? '—'}</dd>
-              </div>
-            </dl>
+          <div className="space-y-2">
+            <Label htmlFor="email">{t('email')}</Label>
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={saving || !profile}
+            />
           </div>
         </div>
 
-        {!profile && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CircleAlert className="size-4" />
-            {t('loading')}
+        {emailChangePending && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {t.rich('emailChangeHint', {
+              oldEmail: profile?.email ?? '',
+              newEmail: email,
+              bold: (chunks: ReactNode) => <strong className="font-medium text-foreground">{chunks}</strong>,
+            })}
           </p>
         )}
 
-        <div className="flex justify-end">
-          <Button type="submit" disabled={saving || !dirty || !profile}>
-            {saving ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                {t('saving')}
-              </>
-            ) : (
-              t('saveChanges')
-            )}
-          </Button>
-        </div>
+        {dirty && (
+          <div className="crm-page-enter mt-5 flex gap-2 max-lg:[&>button]:flex-1">
+            <Button type="submit" size="lg" disabled={saving}>
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              {saving ? t('saving') : t('saveChanges')}
+            </Button>
+            <Button type="button" size="lg" variant="ghost" disabled={saving} onClick={reset}>
+              {t('cancel')}
+            </Button>
+          </div>
+        )}
       </form>
 
-      <div className="mt-8 border-t border-border pt-6 max-lg:mt-3 max-lg:rounded-[26px] max-lg:border-0 max-lg:bg-card max-lg:p-5">
-        <div className="mb-4">
-          <h3 className="text-sm font-semibold text-foreground">
-            {t('companyLogoTitle')}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('companyLogoDescription')}
-          </p>
+      <SettingsBlock title={t('accessTitle')}>
+        <div className="divide-y divide-border">
+          <PasswordForm />
+          <SessionsCard />
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-16 w-40 items-center justify-center overflow-hidden rounded-md border border-border bg-muted px-3">
-            {currentCompanyLogo ? (
-              <Image
-                unoptimized
-                width={160}
-                height={48}
-                src={currentCompanyLogo}
-                alt={account?.name || t('companyLogoTitle')}
-                className="max-h-12 max-w-full object-contain"
-              />
-            ) : (
-              <Building2 className="size-7 text-muted-foreground" />
-            )}
-          </div>
-          {canEditSettings && (
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={companyLogoInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
-                onChange={onPickCompanyLogo}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => companyLogoInputRef.current?.click()}
-                disabled={savingCompanyLogo}
-              >
-                <Upload className="size-4" />
-                {account?.logo_url ? t('companyLogoChange') : t('companyLogoUpload')}
-              </Button>
-              {account?.logo_url && !removeCompanyLogo && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    if (companyLogoPreview) URL.revokeObjectURL(companyLogoPreview);
-                    setCompanyLogoFile(null);
-                    setCompanyLogoPreview(null);
-                    setRemoveCompanyLogo(true);
-                  }}
-                  disabled={savingCompanyLogo}
-                >
-                  <Trash2 className="size-4" />
-                  {t('companyLogoRemove')}
-                </Button>
-              )}
-              <Button
-                type="button"
-                onClick={saveCompanyLogo}
-                disabled={savingCompanyLogo || (!companyLogoFile && !removeCompanyLogo)}
-              >
-                {savingCompanyLogo ? t('saving') : t('companyLogoSave')}
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
+      </SettingsBlock>
+    </div>
   );
 }

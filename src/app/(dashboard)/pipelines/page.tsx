@@ -1,5 +1,6 @@
 'use client';
 
+import { Segmented } from '@/components/ui/segmented';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -816,14 +817,9 @@ export default function PipelinesPage() {
     (stageId?: string) => {
       setEditingDeal(null);
       setDefaultStageId(stageId ?? stages[0]?.id ?? '');
-      const isManual =
-        pipelines.find((pipeline) => pipeline.id === selectedPipelineId)
-          ?.pipeline_type !== 'integrated';
-      const targetStage = stages.find((stage) => stage.id === (stageId ?? stages[0]?.id));
-      if (isManual && targetStage?.stage_type !== 'schedule') setPickContactsOpen(true);
-      else setDealFormOpen(true);
+      setDealFormOpen(true);
     },
-    [stages, pipelines, selectedPipelineId]
+    [stages]
   );
 
   const dismissAttention = useCallback(
@@ -1144,7 +1140,7 @@ export default function PipelinesPage() {
   return (
     <div data-pipeline-board className="space-y-3 lg:space-y-6">
       {/* Header */}
-      <div className={`flex flex-col gap-3 max-lg:-mt-1 ${stages.some((stage) => stage.id === stageFilter) ? 'max-lg:hidden' : ''} lg:rounded-2xl lg:border lg:border-[#e6ebf2] lg:bg-white lg:p-3 lg:shadow-[0_8px_24px_rgb(15_23_42_/_4%)] xl:flex-row xl:items-center xl:justify-between`}>
+      <div className={`flex flex-col gap-3 max-lg:-mt-1 ${stages.some((stage) => stage.id === stageFilter) ? 'max-lg:hidden' : ''} lg:rounded-3xl lg:bg-card lg:p-3 xl:flex-row xl:items-center xl:justify-between`}>
         <div className="flex min-w-0 items-center gap-2 lg:flex-wrap">
           {/* Pipeline selector dropdown */}
           <DropdownMenu>
@@ -1157,7 +1153,7 @@ export default function PipelinesPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
-              className="border-border bg-popover text-popover-foreground w-64"
+              className="w-64"
             >
               {pipelines.length === 0 && (
                 <DropdownMenuItem disabled className="text-muted-foreground">
@@ -1178,7 +1174,7 @@ export default function PipelinesPage() {
                   {p.name}
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuSeparator />
               {selectedPipeline && (
                 <DropdownMenuItem
                   onClick={() => {
@@ -1230,7 +1226,7 @@ export default function PipelinesPage() {
                     <span className="flex-1">Todas as etapas</span>
                     {stageFilter === 'all' && <Check className="text-primary size-4" />}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-border" />
+                  <DropdownMenuSeparator />
                   {stages
                     .slice()
                     .sort((a, b) => a.position - b.position)
@@ -1559,166 +1555,129 @@ export default function PipelinesPage() {
 
       {/* New Pipeline Dialog */}
       <Dialog open={newPipelineOpen} onOpenChange={setNewPipelineOpen}>
-        <DialogContent className="bg-popover border-border max-h-[90vh] overflow-y-auto sm:max-w-sm">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">
-              {t('newPipeline')}
-            </DialogTitle>
+            <DialogTitle>{t('newPipeline')}</DialogTitle>
           </DialogHeader>
-          <div className="py-2">
-            <div className="mb-4 grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={newPipelineType === 'standard' ? 'default' : 'outline'}
-                onClick={() => setNewPipelineType('standard')}
-              >
-                Pipeline padrão
-              </Button>
-              <Button
-                type="button"
-                variant={
-                  newPipelineType === 'integrated' ? 'default' : 'outline'
-                }
-                onClick={() => setNewPipelineType('integrated')}
-              >
-                Funil integrado
-              </Button>
-            </div>
-            <Label className="text-muted-foreground">{t('pipelineName')}</Label>
-            <Input
-              value={newPipelineName}
-              onChange={(e) => setNewPipelineName(e.target.value)}
-              placeholder={t('pipelineNamePlaceholder')}
-              className="bg-muted border-border text-foreground mt-2"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleCreatePipeline();
-              }}
+          <div className="space-y-6">
+            <Segmented
+              aria-label="Tipo do funil"
+              value={newPipelineType}
+              onChange={setNewPipelineType}
+              options={[
+                { value: 'standard', label: 'Funil comum' },
+                { value: 'integrated', label: 'Funil integrado' },
+              ]}
             />
-            <p className="text-muted-foreground mt-2 text-xs">
-              {newPipelineType === 'integrated'
-                ? 'Cria Novo Lead, Prospecção iniciada, Reunião, Contrato a ser assinado e Contrato pago.'
-                : t('defaultStagesDesc')}
-            </p>
+            <div className="space-y-2">
+              <Label htmlFor="new-pipeline-name">{t('pipelineName')}</Label>
+              <Input
+                id="new-pipeline-name"
+                value={newPipelineName}
+                onChange={(e) => setNewPipelineName(e.target.value)}
+                placeholder={t('pipelineNamePlaceholder')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreatePipeline();
+                }}
+              />
+              <p className="text-muted-foreground text-sm">
+                {newPipelineType === 'integrated'
+                  ? 'Já vem com as etapas Novo Lead, Prospecção iniciada, Reunião, Contrato a ser assinado e Contrato pago.'
+                  : t('defaultStagesDesc')}
+              </p>
+            </div>
             {newPipelineType === 'integrated' && (
-              <div className="border-border bg-muted/40 mt-4 space-y-3 rounded-lg border p-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={integrationProvider === 'elementor' ? 'default' : 'outline'}
-                    onClick={() => setIntegrationProvider('elementor')}
-                  >
-                    Elementor
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={integrationProvider === 'universal' ? 'default' : 'outline'}
-                    onClick={() => setIntegrationProvider('universal')}
-                  >
-                    Webhook Universal
-                  </Button>
+              <>
+                <div className="space-y-2">
+                  <Label>De onde vêm os leads</Label>
+                  <Segmented
+                    aria-label="De onde vêm os leads"
+                    value={integrationProvider}
+                    onChange={setIntegrationProvider}
+                    options={[
+                      { value: 'elementor', label: 'Elementor' },
+                      { value: 'universal', label: 'Outra plataforma' },
+                    ]}
+                  />
                 </div>
                 {integrationProvider === 'elementor' ? (
-                  <>
-                    <div>
-                      <p className="text-foreground text-sm font-medium">
-                        IDs dos campos do Elementor
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Use o Field ID configurado em cada campo do formulário.
-                        As integrações existentes do Elementor permanecem inalteradas.
-                      </p>
+                  <div className="space-y-2">
+                    <div className="text-muted-foreground grid grid-cols-[1fr_1fr_36px] gap-2 text-sm">
+                      <span>ID no Elementor</span>
+                      <span>Campo no CRM</span>
                     </div>
-                    {elementorMappings.map((mapping, index) => (
-                  <div
-                    key={`${mapping.sourceId}-${index}`}
-                    className="border-border bg-background grid grid-cols-[1fr_1fr_auto] items-center gap-2 rounded border p-2"
-                  >
-                    <Input
-                      value={mapping.sourceId}
-                      onChange={(event) =>
+                    {elementorMappings.map((mapping, index) => {
+                      const update = (patch: Partial<typeof mapping>) =>
                         setElementorMappings((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, sourceId: event.target.value }
-                              : item
-                          )
-                        )
-                      }
-                      placeholder="ID do Elementor (ex.: whatsapp)"
-                      className="border-border bg-muted text-foreground h-8"
-                    />
-                    <Input
-                      value={mapping.fieldName}
-                      onChange={(event) =>
-                        setElementorMappings((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, fieldName: event.target.value }
-                              : item
-                          )
-                        )
-                      }
-                      placeholder="Nome do campo no CRM (ex.: Cargo)"
-                      className="border-border bg-muted text-foreground h-8"
-                    />
+                          current.map((item, i) => (i === index ? { ...item, ...patch } : item))
+                        );
+                      return (
+                        <div key={index} className="grid grid-cols-[1fr_1fr_36px] items-center gap-2">
+                          <Input
+                            aria-label="ID no Elementor"
+                            value={mapping.sourceId}
+                            onChange={(event) => update({ sourceId: event.target.value })}
+                            placeholder="whatsapp"
+                          />
+                          <Input
+                            aria-label="Campo no CRM"
+                            value={mapping.fieldName}
+                            onChange={(event) => update({ fieldName: event.target.value })}
+                            placeholder="Cargo"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remover ${mapping.fieldName || 'campo'}`}
+                            className="text-muted-foreground"
+                            onClick={() =>
+                              setElementorMappings((current) => current.filter((_, i) => i !== index))
+                            }
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </div>
+                      );
+                    })}
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-xs"
-                      onClick={() =>
-                        setElementorMappings((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index)
-                        )
-                      }
-                    >
-                      ×
-                    </Button>
-                  </div>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
                       size="sm"
                       onClick={() =>
-                        setElementorMappings((current) => [
-                          ...current,
-                          { sourceId: '', fieldName: '' },
-                        ])
+                        setElementorMappings((current) => [...current, { sourceId: '', fieldName: '' }])
                       }
                     >
-                      <Plus className="mr-1 h-3 w-3" /> Adicionar campo
+                      <Plus className="size-4" /> Adicionar campo
                     </Button>
-                  </>
+                  </div>
                 ) : (
-                  <>
-                    <Label className="text-muted-foreground">Nome da origem</Label>
+                  <div className="space-y-2">
+                    <Label htmlFor="integration-source">Nome da plataforma</Label>
                     <Input
+                      id="integration-source"
                       value={integrationSource}
                       onChange={(event) => setIntegrationSource(event.target.value)}
                       placeholder="Ex.: Eduzz, Hotmart ou Sympla"
-                      className="border-border bg-background text-foreground"
                     />
-                    <p className="text-muted-foreground text-xs">
-                      O CRM receberá qualquer estrutura de payload. Depois de enviar
-                      um teste para a URL gerada, você poderá descobrir e mapear os campos.
+                    <p className="text-muted-foreground text-sm">
+                      Depois de criar, envie um teste para o endereço gerado e escolha quais dados entram no lead.
                     </p>
-                  </>
+                  </div>
                 )}
-              </div>
+              </>
             )}
           </div>
-          <DialogFooter className="bg-popover/50 border-border">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setNewPipelineOpen(false)}
-              className="border-border text-muted-foreground hover:bg-muted"
             >
               {t('cancel')}
             </Button>
             <Button
               onClick={handleCreatePipeline}
               disabled={creating || !newPipelineName.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {creating ? t('creating') : t('createPipelineBtn')}
             </Button>
@@ -1732,9 +1691,9 @@ export default function PipelinesPage() {
           if (!open) setCreatedWebhookUrl(null);
         }}
       >
-        <DialogContent className="bg-popover border-border sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">
+            <DialogTitle>
               {createdWebhookProvider === 'elementor'
                 ? 'Funil integrado criado'
                 : 'Webhook Universal criado'}
@@ -1746,7 +1705,7 @@ export default function PipelinesPage() {
               : 'Copie esta URL e configure-a como destino do webhook na plataforma de origem.'}
             Ela não será exibida novamente.
           </p>
-          <div className="border-border bg-muted flex items-center gap-2 rounded-lg border p-3">
+          <div className="bg-field flex items-center gap-2 rounded-2xl p-3 pl-4">
             <code className="text-foreground min-w-0 flex-1 text-xs break-all">
               {createdWebhookUrl}
             </code>
@@ -1797,14 +1756,12 @@ export default function PipelinesPage() {
           stages={stages}
           onPipelinesChanged={refreshPipelines}
           onStagesChanged={refreshStages}
-          onCreateNewPipeline={() => {
-            setSettingsOpen(false);
-            setNewPipelineOpen(true);
-          }}
+          visibleCardFields={visibleCardFields}
+          onVisibleCardFieldsChange={updateVisibleCardFields}
         />
       )}
 
-      {/* Deal Form (Sheet) */}
+      {/* New lead, one by one or many at once */}
       <AddContactsDialog
         open={pickContactsOpen}
         onOpenChange={setPickContactsOpen}
@@ -1813,10 +1770,6 @@ export default function PipelinesPage() {
         pipelineId={selectedPipelineId}
         stageId={defaultStageId}
         stageName={stages.find((stage) => stage.id === defaultStageId)?.name}
-        onCreateNew={() => {
-          setPickContactsOpen(false);
-          setDealFormOpen(true);
-        }}
         onAdded={refreshDeals}
       />
       <DealForm
@@ -1827,11 +1780,17 @@ export default function PipelinesPage() {
         stages={stages}
         defaultStageId={defaultStageId}
         allowCreateContact={
-          pipelines.find((pipeline) => pipeline.id === selectedPipelineId)
-            ?.pipeline_type !== 'integrated'
+          selectedPipeline?.pipeline_type !== 'integrated'
         }
-        visibleCardFields={visibleCardFields}
-        onVisibleCardFieldsChange={updateVisibleCardFields}
+        onPickMany={
+          selectedPipeline?.pipeline_type !== 'integrated' &&
+          stages.find((stage) => stage.id === defaultStageId)?.stage_type !== 'schedule'
+            ? () => {
+                setDealFormOpen(false);
+                setPickContactsOpen(true);
+              }
+            : undefined
+        }
         onSaved={refreshDeals}
       />
     </div>
@@ -1979,7 +1938,7 @@ function PipelineDateFilter({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="border-border bg-popover text-popover-foreground w-[min(94vw,680px)] overflow-hidden p-0 max-lg:rounded-[26px]"
+          className="w-[min(94vw,680px)] overflow-hidden p-0 max-lg:rounded-[26px]"
         >
           <div className="flex max-h-[min(80vh,560px)] flex-col max-lg:max-h-[70dvh] max-lg:overflow-y-auto lg:flex-row">
             <div className="border-border w-full shrink-0 p-3 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 lg:w-48 lg:overflow-y-auto lg:border-r">
@@ -2075,10 +2034,6 @@ function PipelineDateFilter({
                     </div>
                   </div>
                 ))}
-              </div>
-              <div className="border-border mt-4 flex items-center gap-2 border-t pt-3 text-sm max-lg:hidden">
-                <input type="checkbox" disabled className="size-4" />
-                Comparar
               </div>
               <div className="mt-4 flex justify-end gap-2">
                 <button

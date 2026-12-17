@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Loader2, Radio } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SettingsPanelHead } from "./settings-panel-head";
+import { Segmented } from "@/components/ui/segmented";
+import { MetaLogo } from "./brand-logos";
+import { PluginScreen } from "./plugin-screen";
+import { SettingsBlock } from "./settings-row";
 import { getMetaEventForStageType } from "@/lib/pipelines/stage-type";
 import type { PipelineStageType } from "@/lib/pipelines/stage-type";
 import { AppSelect } from "@/components/ui/app-select";
@@ -35,7 +37,7 @@ type MetaEvent = {
   created_at: string;
 };
 
-export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
+export function MetaIntegrations({ onBack }: { onBack: () => void }) {
   const [supabase] = useState(() => createClient());
   const { canEditSettings } = useAuth();
   const [sourceType, setSourceType] = useState<SourceType>("elementor");
@@ -169,98 +171,135 @@ export function MetaIntegrations({ onBack }: { onBack?: () => void }) {
   }
 
   return (
-    <section className="max-w-3xl animate-in fade-in-50 duration-200">
-      <SettingsPanelHead
-        title="Integrações Meta"
-        description="Conecte o CRM à Meta para enviar eventos de lead, reunião e pagamento confirmado."
-      />
-      {onBack ? (
-        <Button variant="ghost" onClick={onBack} className="mb-3 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground">
-          <ArrowLeft className="size-4" />
-          Voltar para integrações
-        </Button>
-      ) : null}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-foreground">
-            <Radio className="size-4 text-primary" />
-            Origem dos leads
-          </CardTitle>
-          <CardDescription>Escolha uma origem. Os eventos enviados seguem o tipo padronizado de cada coluna.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-2 sm:max-w-sm">
-            <Label>Origem</Label>
-            <AppSelect
-              value={sourceType}
-              onChange={(next) => handleSourceTypeChange(next as SourceType)}
-              disabled={loading || !canEditSettings}
-              className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground"
-            >
-              <option value="elementor">Site (Elementor ou webhook)</option>
-              <option value="meta_instant_form">Meta Instant Forms</option>
-            </AppSelect>
-          </div>
+    <PluginScreen
+      onBack={onBack}
+      logo={<MetaLogo className="size-9" />}
+      title="Meta: leads e conversões"
+      status={
+        loading
+          ? undefined
+          : !selectedIntegration
+            ? "Ainda não conectado"
+            : selectedIntegration.is_active
+              ? "Conectado"
+              : "Precisa de atenção: verifique as credenciais"
+      }
+    >
+      <div className="space-y-10 max-lg:space-y-3">
+        <SettingsBlock>
+          <Segmented
+            aria-label="De onde vêm os leads"
+            className="max-w-md"
+            value={sourceType}
+            onChange={handleSourceTypeChange}
+            disabled={loading}
+            options={[
+              { value: "elementor", label: "Site" },
+              { value: "meta_instant_form", label: "Formulário da Meta" },
+            ]}
+          />
 
-          {pipelines.length === 0 ? (
-            <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
-              Crie um funil antes de configurar a integração com a Meta.
-            </p>
+          {loading ? (
+            <div className="crm-skeleton mt-6 h-40 rounded-2xl" aria-busy="true" />
+          ) : pipelines.length === 0 ? (
+            <p className="mt-6 text-sm text-muted-foreground">Crie um funil antes de conectar a Meta.</p>
           ) : (
-            <>
-              <div className="grid gap-2 sm:max-w-lg">
-                <Label>Funil</Label>
-                <AppSelect value={pipelineId} onChange={(next) => setPipelineId(next)} disabled={!canEditSettings} className="h-9 rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground">
+            <form
+              className="mt-6 space-y-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSave();
+              }}
+            >
+              <div className="max-w-md space-y-2">
+                <Label>Funil que recebe os leads</Label>
+                <AppSelect value={pipelineId} onChange={setPipelineId} disabled={!canEditSettings}>
                   {pipelines.map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
                 </AppSelect>
               </div>
-              <div className="rounded-lg border border-border bg-muted/50 p-3">
-                <p className="text-sm font-medium text-foreground">Eventos associados às colunas</p>
-                <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-                  {(["lead", "qualified", "schedule", "purchase", "disqualified"] as const).map((stageType) => {
-                    const eventName = getMetaEventForStageType(stageType);
-                    const names = pipelineStages
-                      .filter((stage) => stage.stage_type === stageType)
-                      .map((stage) => stage.name);
-                    return (
-                      <p key={stageType}>
-                        <span className="font-semibold text-foreground">{eventName}</span>
-                        {" · "}
-                        {names.length ? names.join(", ") : "Nenhuma coluna configurada"}
-                      </p>
-                    );
-                  })}
+              <div className="grid gap-5 sm:grid-cols-2">
+                {sourceType === "meta_instant_form" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="meta-page">ID da página</Label>
+                      <Input id="meta-page" value={pageId} onChange={(event) => setPageId(event.target.value)} disabled={!canEditSettings} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="meta-page-token">Token da página</Label>
+                      <Input id="meta-page-token" type="password" autoComplete="off" value={pageAccessToken} onChange={(event) => setPageAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Salvo. Preencha só para trocar" : ""} />
+                    </div>
+                  </>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="meta-dataset">ID do conjunto de dados</Label>
+                  <Input id="meta-dataset" value={datasetId} onChange={(event) => setDatasetId(event.target.value)} disabled={!canEditSettings} autoComplete="off" />
                 </div>
-              </div>
-              {sourceType === "meta_instant_form" ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-2"><Label>ID da Página da Meta</Label><Input value={pageId} onChange={(event) => setPageId(event.target.value)} disabled={!canEditSettings} placeholder="ID da página Meta" /></div>
-                  <div className="grid gap-2"><Label>Token de acesso da Página</Label><Input type="password" value={pageAccessToken} onChange={(event) => setPageAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Token da página Meta"} /></div>
+                <div className="space-y-2">
+                  <Label htmlFor="meta-token">Token de acesso</Label>
+                  <Input id="meta-token" type="password" autoComplete="new-password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Salvo. Preencha só para trocar" : ""} />
                 </div>
-              ) : null}
-              <p className="text-xs text-muted-foreground">O nome da coluna pode ser personalizado; o evento é definido pelo tipo selecionado nos três pontos da coluna ou nas configurações do funil.</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-2"><Label>ID do conjunto de dados</Label><Input value={datasetId} onChange={(event) => setDatasetId(event.target.value)} disabled={!canEditSettings} autoComplete="off" placeholder="ID do conjunto de dados" /></div>
-                  <div className="grid gap-2"><Label>Token de acesso</Label><Input type="password" autoComplete="new-password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={!canEditSettings} placeholder={selectedIntegration ? "Token salvo; informe apenas para substituir" : "Cole o token da Meta"} /></div>
               </div>
               {canEditSettings ? (
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={handleSave} disabled={saving || loading}>{saving ? <><Loader2 className="size-4 animate-spin" /> Salvando...</> : "Salvar integração"}</Button>
-                  {selectedIntegration ? <Button variant="outline" onClick={handleTest} disabled={testing}>{testing ? <><Loader2 className="size-4 animate-spin" /> Verificando...</> : "Verificar credenciais"}</Button> : null}
+                  <Button type="submit" size="lg" disabled={saving}>
+                    {saving && <Loader2 className="size-4 animate-spin" />}
+                    {selectedIntegration ? "Salvar" : "Conectar"}
+                  </Button>
+                  {selectedIntegration && (
+                    <Button type="button" size="lg" variant="outline" onClick={handleTest} disabled={testing}>
+                      {testing && <Loader2 className="size-4 animate-spin" />}
+                      Verificar
+                    </Button>
+                  )}
                 </div>
-              ) : <p className="text-xs text-muted-foreground">Somente administradores podem alterar integrações.</p>}
-              <div className="border-t border-border pt-4">
-                <p className="text-sm font-medium text-foreground">Últimos eventos</p>
-                {events.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">Nenhum evento enviado ainda.</p> : (
-                  <div className="mt-2 space-y-2">
-                    {events.slice(0, 8).map((event) => <div key={event.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-foreground">{event.event_name}</span><span className="flex items-center gap-2 text-muted-foreground">{event.status}{event.error_message ? ` — ${event.error_message}` : ""}{event.status === "failed" ? <Button variant="outline" size="sm" onClick={() => handleRetry(event.id)} disabled={retryingEventId === event.id}>{retryingEventId === event.id ? <Loader2 className="size-3 animate-spin" /> : "Tentar de novo"}</Button> : null}</span></div>)}
-                  </div>
-                )}
-              </div>
-            </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Só administradores podem mudar esta conexão.</p>
+              )}
+            </form>
           )}
-        </CardContent>
-      </Card>
-    </section>
+        </SettingsBlock>
+
+        {pipelines.length > 0 && (
+          <SettingsBlock title="O que a Meta recebe" description="Quando o lead entra em cada coluna do funil, este aviso vai para a Meta.">
+            <dl className="space-y-2 text-sm">
+              {(["lead", "qualified", "schedule", "purchase", "disqualified"] as const).map((stageType) => {
+                const names = pipelineStages.filter((stage) => stage.stage_type === stageType).map((stage) => stage.name);
+                return (
+                  <div key={stageType} className="flex flex-wrap justify-between gap-x-6">
+                    <dt className={names.length ? "text-foreground" : "text-muted-foreground"}>
+                      {names.length ? names.join(", ") : "Nenhuma coluna"}
+                    </dt>
+                    <dd className="text-muted-foreground">{getMetaEventForStageType(stageType)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </SettingsBlock>
+        )}
+
+        {events.length > 0 && (
+          <SettingsBlock title="Últimos envios">
+            <ul className="space-y-1">
+              {events.slice(0, 8).map((event) => (
+                <li key={event.id} className="flex min-h-11 items-center justify-between gap-4 text-sm">
+                  <span className="min-w-0">
+                    <span className="block text-foreground">{event.event_name}</span>
+                    {event.error_message && <span className="block text-muted-foreground wrap-anywhere">{event.error_message}</span>}
+                  </span>
+                  {event.status === "failed" ? (
+                    <Button variant="outline" onClick={() => handleRetry(event.id)} disabled={retryingEventId === event.id}>
+                      {retryingEventId === event.id && <Loader2 className="size-4 animate-spin" />}
+                      Tentar de novo
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 text-muted-foreground">{event.status === "sent" ? "Enviado" : "Na fila"}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </SettingsBlock>
+        )}
+      </div>
+    </PluginScreen>
   );
 }

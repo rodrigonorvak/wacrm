@@ -1,7 +1,8 @@
 "use client";
 
 import { HandCoins } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
+import { Segmented } from "@/components/ui/segmented";
 import { Label } from "@/components/ui/label";
 import { addDays, todayIso } from "@/lib/contracts/money";
 import { formatDateBr } from "@/lib/contracts/types";
@@ -16,36 +17,21 @@ export function PaymentAgreement({
   onChange: (dueDate: string | null) => void;
 }) {
   const negotiated = dueDate !== null;
-  const option = (active: boolean) =>
-    cn(
-      "h-10 rounded-lg text-sm font-medium transition-colors",
-      active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-    );
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Situação do pagamento">
-        <button type="button" aria-pressed={!negotiated} className={option(!negotiated)} onClick={() => onChange(null)}>
-          Pago agora
-        </button>
-        <button
-          type="button"
-          aria-pressed={negotiated}
-          className={option(negotiated)}
-          onClick={() => onChange(dueDate ?? addDays(todayIso(), 10))}
-        >
-          Foi negociado
-        </button>
-      </div>
+      <Segmented
+        aria-label="Situação do pagamento"
+        value={negotiated ? "later" : "now"}
+        onChange={(next) => onChange(next === "now" ? null : (dueDate ?? addDays(todayIso(), 10)))}
+        options={[
+          { value: "now", label: "Pago agora" },
+          { value: "later", label: "Foi negociado" },
+        ]}
+      />
       {negotiated && (
         <div className="grid gap-1.5">
           <Label htmlFor="payment-due-date">Paga em</Label>
-          <Input
-            id="payment-due-date"
-            type="date"
-            min={todayIso()}
-            value={dueDate}
-            onChange={(event) => onChange(event.target.value)}
-          />
+          <DateField id="payment-due-date" min={todayIso()} value={dueDate} onChange={onChange} />
           <p className="text-xs text-muted-foreground">O valor já conta como venda na campanha.</p>
         </div>
       )}

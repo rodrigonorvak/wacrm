@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, GitBranch, ListChecks, Loader2, Palette, Rocket } from "lucide-react";
+import { GitBranch, ListChecks, Loader2, Palette } from "lucide-react";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -96,26 +97,26 @@ export function CreateFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         {step === 0 ? (
           <form
-            className="form-step-in p-6"
+            className="form-step-in"
             onSubmit={(event) => {
               event.preventDefault();
               if (title.trim()) setStep(1);
             }}
           >
-            <DialogTitle className="text-lg font-semibold">Qual o título do formulário?</DialogTitle>
+            <DialogTitle className="pr-10">Qual o título do formulário?</DialogTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Ele vira o endereço público. Dá para mudar depois.
             </p>
-            <input
+            <Input
               autoFocus
               value={title}
               maxLength={MAX_TITLE}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Ex.: Pesquisa de interesse"
-              className="mt-5 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base outline-none focus:border-primary/60 focus:ring-3 focus:ring-primary/15"
+              className="mt-5"
             />
             <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
               <span className="truncate">
@@ -126,22 +127,15 @@ export function CreateFormDialog({
               </span>
             </div>
             <div className="mt-6 flex justify-end">
-              <Button type="submit" size="lg" className="px-4" disabled={!title.trim()}>
+              <Button type="submit" size="lg" disabled={!title.trim()}>
                 Próximo
-                <ArrowRight />
               </Button>
             </div>
           </form>
         ) : (
           tutorial && (
-            <div key={step} className="form-step-in p-6">
-              <p className="text-xs font-semibold text-primary">
-                Como criar seu formulário · {step}/3
-              </p>
-              <span className="mt-4 flex text-primary [&_svg]:size-6">
-                <tutorial.icon className="size-6" />
-              </span>
-              <DialogTitle className="mt-4 text-lg font-semibold">{tutorial.title}</DialogTitle>
+            <div key={step} className="form-step-in">
+              <DialogTitle className="pr-10">{tutorial.title}</DialogTitle>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{tutorial.text}</p>
               <div className="mt-6 flex items-center justify-between">
                 <div className="flex gap-1.5">
@@ -157,17 +151,15 @@ export function CreateFormDialog({
                 </div>
                 <div className="flex gap-2">
                   <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)} disabled={saving}>
-                    <ArrowLeft />
                     Voltar
                   </Button>
                   {step < 3 ? (
-                    <Button size="lg" className="px-4" onClick={() => setStep(step + 1)}>
+                    <Button size="lg" onClick={() => setStep(step + 1)}>
                       Próximo
-                      <ArrowRight />
                     </Button>
                   ) : (
-                    <Button size="lg" className="px-4" onClick={start} disabled={saving}>
-                      {saving ? <Loader2 className="animate-spin" /> : <Rocket />}
+                    <Button size="lg" onClick={start} disabled={saving}>
+                      {saving ? <Loader2 className="animate-spin" /> : null}
                       Iniciar meu formulário
                     </Button>
                   )}

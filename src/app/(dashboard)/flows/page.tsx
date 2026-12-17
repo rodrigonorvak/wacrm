@@ -201,7 +201,7 @@ export default function FlowsPage() {
         ))}
       </div>
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl bg-card p-0 sm:max-w-5xl">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto p-0 sm:max-w-5xl sm:p-0">
           <DialogHeader className="sr-only">
             <DialogTitle>{t("createTitle")}</DialogTitle>
           </DialogHeader>

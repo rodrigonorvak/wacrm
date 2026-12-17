@@ -40,7 +40,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f0f0f2",
+  // theme-color is written by hand in <head>: Next would put it back to the
+  // light value on every navigation and the phone's status bar would stay
+  // light in the dark look.
   colorScheme: "light",
   // Android: the keyboard shrinks the page, so the composer stays above it.
   interactiveWidget: "resizes-content",
@@ -69,6 +71,25 @@ const THEME_BOOT_SCRIPT = `
 
     d.dataset.mode = "light";
     localStorage.removeItem("wacrm.mode");
+
+    // Dark look before the first paint, only inside the CRM.
+    if (/^\\/(dashboard|pipelines|inbox|contacts|calendar|notifications|monitor|broadcasts|forms|automations|flows|settings|agents|more)(\\/|$)/.test(location.pathname)) {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (key && key.indexOf("wacrm.glassTheme.") === 0 && key !== "wacrm.glassTheme.admin") {
+          var saved = JSON.parse(localStorage.getItem(key)) || {};
+          var phone = matchMedia("(max-width: 1023px)").matches;
+          var mode = saved.mode || (phone ? "system" : saved.active ? "dark" : "light");
+          if (mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+            d.dataset.visual = "glass";
+            if (saved.wallpaperCss) d.style.setProperty("--glass-wallpaper", saved.wallpaperCss);
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute("content", "#0a0a0b");
+          }
+          break;
+        }
+      }
+    }
 
   } catch (_e) {
     d.dataset.theme = ${JSON.stringify(DEFAULT_THEME)};
@@ -99,6 +120,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <meta name="theme-color" content="#f0f0f2" suppressHydrationWarning />
         <Script
           id="theme-boot"
           strategy="beforeInteractive"

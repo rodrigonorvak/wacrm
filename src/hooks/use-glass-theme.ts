@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import {
   DEFAULT_GLASS_STATE,
+  DARK_QUERY,
   applyGlassState,
   glassStorageKey,
   readGlassState,
@@ -37,11 +38,19 @@ function subscribe(accountId: string | null, listener: () => void) {
     accountListeners.forEach((subscriber) => subscriber());
   };
   window.addEventListener("storage", onStorage);
+  // Following the device: it changed between light and dark.
+  const device = window.matchMedia(DARK_QUERY);
+  const onDevice = () => {
+    snapshots.delete(accountId);
+    accountListeners.forEach((subscriber) => subscriber());
+  };
+  device.addEventListener("change", onDevice);
 
   return () => {
     accountListeners.delete(listener);
     if (accountListeners.size === 0) listeners.delete(accountId);
     window.removeEventListener("storage", onStorage);
+    device.removeEventListener("change", onDevice);
   };
 }
 
@@ -75,13 +84,13 @@ export function useGlassTheme(accountId: string | null) {
     (patch: Partial<GlassThemeState>) => {
       if (!accountId) return false;
       const next = { ...getSnapshot(accountId), ...patch };
-      if (!next.installed) next.active = false;
       try {
         writeGlassState(accountId, next);
       } catch {
         return false;
       }
-      emit(accountId, next);
+      // Read back so "system" resolves to what the device shows now.
+      emit(accountId, readGlassState(accountId));
       return true;
     },
     [accountId],

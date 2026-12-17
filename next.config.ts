@@ -69,6 +69,9 @@ const nextConfig: NextConfig = {
   // Harmless outside Docker: `next start` keeps working as before.
   output: "standalone",
 
+  // Baked into each build so open tabs notice a newer release (AutoUpdate).
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
+
   /**
    * Cross-origin dev access (Next.js 16).
    *

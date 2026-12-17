@@ -273,9 +273,9 @@ export function MoveStageSheet({
 }) {
   return (
     <Sheet open={deal !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" showCloseButton={false} className="max-h-[80dvh] gap-0 rounded-t-[32px] !border-0 lg:hidden">
+      <SheetContent side="bottom" showCloseButton={false} className="max-h-[80dvh] gap-0 lg:hidden">
         <div className="px-5 pt-5 pb-3">
-          <SheetTitle className="text-[20px] font-semibold">Mudar etapa</SheetTitle>
+          <SheetTitle>Mudar etapa</SheetTitle>
           <p className="mt-0.5 truncate text-[14px] text-muted-foreground">{deal?.title}</p>
         </div>
         <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-5 pb-[calc(24px+env(safe-area-inset-bottom))]">

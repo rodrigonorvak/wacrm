@@ -67,48 +67,12 @@ html[data-visual="glass"] .inbox-message-outgoing {
   background-color: #005c4b;
 }
 
-.settings-workspace {
-  --foreground: #1c2430;
-  --muted-foreground: #6b7686;
-  --border: #e6ebf2;
-  --input: #e3e9f1;
-  font-family: inherit;
-}
-
-.settings-workspace .animate-in {
-  animation: none;
-}
-
-.settings-workspace label {
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.settings-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-.settings-workspace select,
-.settings-workspace [data-slot="select-trigger"] {
-  min-height: 36px;
-  height: 36px;
-  border-color: var(--input);
-  border-radius: 12px;
-  background-color: #ffffff;
-  color: var(--foreground);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.settings-workspace button[data-slot="button"] {
-  border-radius: 999px;
-  font-weight: 500;
-}
-
 .pipeline-lead-canvas {
   background-color: #ffffff;
 }
 
-.crm-sidebar {
+.crm-sidebar,
+.company-logo-stage {
   background:
     radial-gradient(120% 40% at 0% 0%, rgb(255 255 255 / 8%), transparent 60%),
     linear-gradient(to bottom, #e10073 0%, #c80066 55%, #9c004f 100%);
@@ -222,6 +186,9 @@ html[data-visual="glass"] .inbox-message-outgoing {
    * --card-2) as Tailwind utilities: bg-card-2, bg-primary-soft,
    * bg-primary-soft-2, hover:bg-primary-hover. */
   --color-card-2: var(--card-2);
+  --color-field: var(--field);
+  --color-field-focus: var(--field-focus);
+  --shadow-float: var(--float-shadow);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-2: var(--primary-soft-2);
@@ -269,6 +236,10 @@ html[data-visual="glass"] .inbox-message-outgoing {
   --destructive: oklch(0.577 0.245 27.325);
   --border: #e6ebf2;
   --input: #e3e9f1;
+  /* Form fields: soft fill, no outline. */
+  --field: #f1f4f8;
+  --field-focus: #ffffff;
+  --float-shadow: 0 0 0 1px rgb(15 23 42 / 5%), 0 18px 48px -12px rgb(15 23 42 / 28%);
   --chart-2: oklch(0.6 0.1 260);
   --chart-3: oklch(0.7 0.06 260);
   --chart-4: oklch(0.8 0.04 260);
@@ -411,7 +382,10 @@ html[data-visual="glass"] {
   --card: rgb(18 14 36 / 78%);
   --card-2: rgb(18 14 36 / 70%);
   --card-foreground: #ffffff;
-  --popover: rgb(30 27 52 / 84%);
+  --popover: rgb(32 24 42 / 97%);
+  --field: rgb(255 255 255 / 9%);
+  --field-focus: rgb(255 255 255 / 13%);
+  --float-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 18px 48px -8px rgb(0 0 0 / 60%);
   --popover-foreground: #ffffff;
   --secondary: rgb(255 255 255 / 14%);
   --secondary-foreground: #ffffff;
@@ -454,36 +428,6 @@ html[data-visual="glass"] :is(
 
 html[data-visual="glass"] .pipeline-lead-canvas {
   background: transparent;
-}
-
-html[data-visual="glass"] .settings-workspace {
-  --foreground: #ffffff;
-  --muted-foreground: rgb(255 255 255 / 72%);
-  --border: rgb(255 255 255 / 24%);
-  --input: rgb(255 255 255 / 26%);
-}
-
-html[data-visual="glass"] .settings-workspace > div > aside {
-  border-color: rgb(255 255 255 / 20%);
-  background: rgb(18 14 36 / 78%);
-  box-shadow: none;
-}
-
-html[data-visual="glass"] .settings-workspace > div > aside nav > div > div {
-  color: rgb(255 255 255 / 58%);
-}
-
-html[data-visual="glass"] .settings-workspace > div > aside nav button:not([aria-current]) {
-  color: rgb(255 255 255 / 85%);
-}
-
-html[data-visual="glass"] .settings-workspace > div > aside nav button:not([aria-current]) svg {
-  color: rgb(255 255 255 / 65%);
-}
-
-html[data-visual="glass"] .settings-workspace > div > aside nav button:not([aria-current]):hover {
-  background: rgb(255 255 255 / 14%);
-  color: #ffffff;
 }
 
 /* Sidebar active selector: frosted pill that shows the wallpaper through it.
@@ -1335,6 +1279,8 @@ html.crm-theme-switching * {
     --accent: #f3f3f5;
     --border: #e9e9ed;
     --input: #e4e4e9;
+    --field: #f3f3f5;
+    --field-focus: #f3f3f5;
     --m-sheet: #ffffff;
     --m-tile: #f3f3f5;
     --m-tile-alt: #fce4f0;
@@ -1361,6 +1307,8 @@ html.crm-theme-switching * {
     --accent: #343437;
     --border: rgb(255 255 255 / 9%);
     --input: rgb(255 255 255 / 14%);
+    --field: #343437;
+    --field-focus: #3c3c40;
     --m-sheet: #151517;
     --m-tile: #262628;
     --m-tile-alt: #f4f4f5;
@@ -1388,11 +1336,8 @@ html.crm-theme-switching * {
   .app-canvas.m-sheet,
   html[data-visual="glass"] .app-canvas.m-sheet {
     border-radius: 32px 32px 0 0;
-    background: var(--m-sheet);
-  }
-
-  html[data-visual="glass"] .text-primary {
-    color: var(--m-pink-text);
+    /* A gradient, not a colour: Chrome paints black corners on a scrolling box with a solid one. */
+    background: linear-gradient(var(--m-sheet), var(--m-sheet));
   }
 
   /* Painéis e cartões das outras telas: redondos e sem borda. */
@@ -1412,28 +1357,6 @@ html.crm-theme-switching * {
   .app-canvas :is([data-slot="input"], [data-slot="select-trigger"]) {
     border-radius: 16px;
   }
-  [data-slot="dialog-content"] {
-    border-radius: 28px;
-  }
-  .settings-workspace {
-    --foreground: #121214;
-    --muted-foreground: #6c6c74;
-    --border: #e9e9ed;
-    --input: #e4e4e9;
-  }
-  html[data-visual="glass"] .settings-workspace {
-    --muted-foreground: #a3a3ab;
-    --border: rgb(255 255 255 / 9%);
-    --input: rgb(255 255 255 / 14%);
-  }
-  html[data-visual="glass"] .settings-workspace > div > aside {
-    border-color: transparent;
-    background: var(--card);
-  }
-  html[data-visual="glass"] .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
-    background-color: var(--card-2);
-  }
-
   /* Cartão principal: roxo escuro virando rosa. */
   .m-hero {
     background: linear-gradient(125deg, #4d0a3d 0%, #a0075d 48%, #e10073 100%);
@@ -1482,12 +1405,6 @@ html.crm-theme-switching * {
 
 /* Configurações no celular: cada seção é uma tela, com blocos como os do Início. */
 @media (max-width: 1023px) {
-  .settings-workspace .settings-home,
-  html[data-visual="glass"] .settings-workspace .settings-home {
-    border-radius: 28px;
-    background: var(--card);
-    box-shadow: none;
-  }
   .settings-workspace .settings-panel,
   html[data-visual="glass"] .settings-workspace .settings-panel {
     padding: 0;
@@ -1515,22 +1432,8 @@ html.crm-theme-switching * {
     border-radius: 18px;
     background-color: var(--muted);
   }
-  .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
+  .settings-workspace :is([data-slot="input"], [data-slot="select-trigger"]) {
     height: 50px;
-    min-height: 50px;
-    padding-inline: 16px;
-    border-color: transparent;
-    border-radius: 18px;
-    background-color: var(--muted);
-    font-size: 16px;
-  }
-  html[data-visual="glass"] .settings-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, [data-slot="select-trigger"]) {
-    background-color: var(--card-2);
-  }
-  .settings-panel textarea {
-    border-color: transparent;
-    border-radius: 18px;
-    background-color: var(--muted);
     font-size: 16px;
   }
   /* These warnings were written for a dark card. */
@@ -1649,6 +1552,8 @@ a.cal-event:hover {
 
 /* Filtro escolhido: escuro no tema claro, claro no tema escuro. */
 .chip-on { background-color: var(--foreground); color: #ffffff; }
+.chip-on-text { color: #ffffff; }
+html[data-visual="glass"] .chip-on-text { color: #17171c; }
 html[data-visual="glass"] .chip-on { background-color: #f4f4f5; color: #17171c; }
 html[data-visual="glass"] .cal-column { --border: rgb(255 255 255 / 9%); }
 html[data-visual="glass"] .cal-event {
@@ -1676,3 +1581,78 @@ html[data-visual="glass"] .wa-field { background-color: rgb(255 90 168 / 20%); c
 .bulk-bar { animation: bulk-bar 320ms cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes bulk-bar { from { opacity: 0; transform: translate(0, 24px); } }
 @media (prefers-reduced-motion: reduce) { .bulk-bar { animation: none; } }
+
+/* ===== CELULAR: da barra inferior para a barra da conversa =====
+ * A pílula encolhe no lugar onde nasce o campo; "+" e microfone entram
+ * girando e crescendo, com um leve passar do ponto. */
+:root {
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+.mobile-tab-bar { transition: visibility 0s; }
+.mobile-tab-bar[data-hidden] { visibility: hidden; transition: visibility 0s 260ms; }
+.mobile-tab-bar .m-bar-fade { transition: opacity 0.2s ease; }
+.mobile-tab-bar[data-hidden] .m-bar-fade { opacity: 0; }
+.mobile-tab-pill { transition: transform 0.62s var(--spring), opacity 0.2s ease; }
+.mobile-tab-bar[data-hidden] .mobile-tab-pill {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(14px) scale(0.8, 0.7);
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease 0.04s;
+}
+.mobile-tab-pill li { transition: flex-grow 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.62s var(--spring); }
+.mobile-tab-bar[data-hidden] .mobile-tab-pill li { transform: scale(0.6); }
+.mobile-tab-pill li:nth-child(1), .mobile-tab-pill li:nth-child(5) { transition-delay: 0s, 70ms; }
+.mobile-tab-pill li:nth-child(2), .mobile-tab-pill li:nth-child(4) { transition-delay: 0s, 35ms; }
+
+.m-composer-plus { animation: m-composer-plus 0.72s var(--spring) 0.1s backwards; }
+.m-composer-plus > svg { transition: transform 0.5s var(--spring); }
+.m-composer-plus[data-popup-open] > svg:not(.animate-spin) { transform: rotate(135deg); }
+.m-composer-field { animation: m-composer-field 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.04s backwards; }
+.m-composer-action { isolation: isolate; animation: m-composer-action 0.78s var(--spring) 0.16s backwards; transition: transform 0.35s var(--spring); }
+.m-composer-action::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--primary);
+  content: "";
+  animation: m-composer-ring 0.8s ease-out 0.36s backwards;
+  opacity: 0;
+}
+.m-composer-action:active { transform: scale(0.86); transition-duration: 0.12s; }
+.m-composer-action > svg { position: absolute; transition: transform 0.5s var(--spring), opacity 0.16s ease; }
+.m-composer-action:not([data-send]) > svg:last-of-type { opacity: 0; transform: translate(-10px, 10px) scale(0.4) rotate(-30deg); }
+.m-composer-action[data-send] > svg:first-of-type { opacity: 0; transform: scale(0.3) rotate(60deg); }
+.m-composer-recording { animation: m-composer-field 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.m-composer-menu { transform-origin: 22px 100% !important; }
+.m-composer-menu > [data-slot="dropdown-menu-item"] { animation: m-menu-item 0.5s var(--spring) backwards; }
+.m-composer-menu > :nth-last-child(2) { animation-delay: 25ms; }
+.m-composer-menu > :nth-last-child(3) { animation-delay: 50ms; }
+.m-composer-menu > :nth-last-child(4) { animation-delay: 75ms; }
+.m-composer-menu > :nth-last-child(5) { animation-delay: 100ms; }
+.m-composer-menu > :nth-last-child(n + 6) { animation-delay: 125ms; }
+@keyframes m-composer-plus { from { opacity: 0; transform: translateX(26px) scale(0.2) rotate(-200deg); } }
+@keyframes m-composer-field { from { opacity: 0; clip-path: inset(0 24% round 22px); transform: translateY(10px); } to { clip-path: inset(0 0 round 22px); } }
+@keyframes m-composer-action { from { opacity: 0; transform: translateX(-30px) scale(0.2) rotate(-60deg); } }
+@keyframes m-composer-ring { from { opacity: 0.45; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes m-menu-item { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tab-bar, .mobile-tab-pill, .mobile-tab-pill li, .m-composer-action, .m-composer-action > svg, .m-composer-plus > svg { transition: none !important; }
+  .m-composer-plus, .m-composer-field, .m-composer-action, .m-composer-action::after, .m-composer-recording, .m-composer-menu > * { animation: none !important; }
+}
+
+/* Cartão da conta: abre a partir do rodapé do menu, na cor dele. */
+.account-card {
+  background: radial-gradient(120% 80% at 50% 0%, #c80066 0%, #8f0049 100%) !important;
+  box-shadow: 0 24px 60px -12px rgb(60 0 30 / 55%);
+}
+html[data-visual="glass"] .account-card {
+  background: radial-gradient(120% 80% at 50% 0%, #4a1030 0%, #1c0a16 100%) !important;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 24px 60px -8px rgb(0 0 0 / 70%);
+}
+
+/* Brand pink is too dark to read as text over the dark theme. */
+html[data-visual="glass"] .text-primary {
+  color: #ff6bae;
+}

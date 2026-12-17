@@ -24,7 +24,7 @@ export function useDarkMode() {
   const toggle = () => {
     const root = document.documentElement;
     root.classList.add("crm-theme-switching");
-    update({ installed: true, active: !dark });
+    update({ mode: dark ? "light" : "dark" });
     window.setTimeout(() => root.classList.remove("crm-theme-switching"), 400);
   };
   return { dark, toggle };

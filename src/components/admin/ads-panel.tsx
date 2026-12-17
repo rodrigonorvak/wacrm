@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { DateField } from '@/components/ui/date-field';
 import { AdsPortfolios, type AdsLogin } from '@/components/admin/ads-portfolios';
 import { AdsTable, countOf, money } from '@/components/admin/ads-table';
 import { MetricCard } from '@/components/dashboard/metric-card';
@@ -228,7 +229,7 @@ export function AdsPanel() {
         <span className="relative block">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-9 bg-background pl-8"
+            className="pl-8"
             placeholder="Filtrar por nome"
             aria-label="Filtrar por nome"
             value={name}
@@ -391,21 +392,18 @@ export function AdsPanel() {
               </div>
               {period === 'custom' && (
                 <div className="flex items-center gap-2 max-sm:order-last max-sm:w-full">
-                  <Input
-                    type="date"
+                  <DateField
                     aria-label="Data inicial"
-                    className="h-9 bg-background"
                     value={custom.since}
-                    max={custom.until}
-                    onChange={(event) => event.target.value && setCustom({ ...custom, since: event.target.value })}
+                    onChange={(since) => setCustom({ since, until: since > custom.until ? since : custom.until })}
+                    className="sm:w-40"
                   />
-                  <Input
-                    type="date"
+                  <DateField
                     aria-label="Data final"
-                    className="h-9 bg-background"
                     value={custom.until}
                     min={custom.since}
-                    onChange={(event) => event.target.value && setCustom({ ...custom, until: event.target.value })}
+                    onChange={(until) => setCustom({ ...custom, until })}
+                    className="sm:w-40"
                   />
                 </div>
               )}
@@ -433,7 +431,7 @@ export function AdsPanel() {
           </div>
 
           <Sheet open={showFilters} onOpenChange={setShowFilters}>
-            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl">
+            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
               <SheetHeader className="pb-0">
                 <SheetTitle>Filtros</SheetTitle>
               </SheetHeader>

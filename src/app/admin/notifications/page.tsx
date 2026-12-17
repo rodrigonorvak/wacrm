@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle, Send } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -165,12 +166,7 @@ export default function AdminNotificationsPage() {
               {visible.map((user) => (
                 <li key={user.id}>
                   <label className="flex cursor-pointer items-center gap-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(user.id)}
-                      onChange={() => toggle(user.id)}
-                      className="size-4 shrink-0 accent-primary"
-                    />
+                    <Checkbox checked={selected.includes(user.id)} onCheckedChange={() => toggle(user.id)} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{user.full_name || user.email}</span>
                       <span className="block truncate text-xs text-muted-foreground">

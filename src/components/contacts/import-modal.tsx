@@ -39,7 +39,6 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
-  Tag,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AppSelect } from "@/components/ui/app-select";
@@ -424,20 +423,20 @@ export function ImportModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[min(90vh,720px)] flex-col gap-0 overflow-hidden border-border/80 bg-popover p-0 text-popover-foreground sm:max-w-2xl">
-        <div className="shrink-0 space-y-4 border-b border-border/80 px-6 pt-6 pb-5">
+      <DialogContent className="flex max-h-[min(90vh,720px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl sm:p-0">
+        <div className="shrink-0 space-y-5 px-7 pt-7 pb-4">
           <DialogHeader className="gap-1.5">
-            <DialogTitle className="text-lg text-popover-foreground">
+            <DialogTitle>
               {t('title')}
             </DialogTitle>
-            <DialogDescription className="leading-relaxed text-muted-foreground"
+            <DialogDescription className="leading-relaxed"
               dangerouslySetInnerHTML={{
                 __html: t.markup('desc', {
-                  phoneCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  nameCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  emailCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  companyCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  tagsCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
+                  phoneCode: (chunks) => `<code class="font-medium text-foreground">${chunks}</code>`,
+                  nameCode: (chunks) => `<code class="font-medium text-foreground">${chunks}</code>`,
+                  emailCode: (chunks) => `<code class="font-medium text-foreground">${chunks}</code>`,
+                  companyCode: (chunks) => `<code class="font-medium text-foreground">${chunks}</code>`,
+                  tagsCode: (chunks) => `<code class="font-medium text-foreground">${chunks}</code>`,
                 })
               }}
             />
@@ -452,36 +451,30 @@ export function ImportModal({
                 fileInputRef.current?.click();
             }}
             className={cn(
-              'group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 transition-all',
-              file
-                ? 'border-primary/35 bg-primary/[0.04]'
-                : 'hover:border-primary/40 border-border/80 bg-background/40 hover:bg-background/70'
+              'group flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl p-6 transition-colors',
+              'bg-field hover:bg-field-focus'
             )}
           >
             {file ? (
               <>
-                <div className="flex [&_svg]:size-6">
-                  <FileText className="text-primary size-5" />
-                </div>
+                <FileText className="mb-1 size-5 text-muted-foreground" />
                 <p
                   className="max-w-full truncate px-2 text-sm font-medium text-popover-foreground"
                   title={file.name}
                 >
                   {truncateFilename(file.name)}
                 </p>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {t('rowsReady', { count: parsedRows.length })}
                 </span>
               </>
             ) : (
               <>
-                <div className="flex size-10 items-center justify-center rounded-lg bg-muted/80 ring-1 ring-border/80 transition-colors group-hover:bg-muted">
-                  <Upload className="size-5 text-muted-foreground group-hover:text-foreground" />
-                </div>
+                <Upload className="mb-1 size-5 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
                   {t('uploadDropzone')}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {t('uploadHint')}
                 </p>
               </>
@@ -497,33 +490,31 @@ export function ImportModal({
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-2">
           {preview.length > 0 && !result && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-muted-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {t('preview', { count: preview.length })}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {tagStats.rowsWithTags > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-muted/90 px-2 py-0.5 text-[11px] text-muted-foreground">
-                      <Tag className="text-primary/80 size-3" />
+                    <span className="text-sm text-muted-foreground">
                       {t('previewTags', { tags: tagStats.unique, contacts: tagStats.rowsWithTags })}
                     </span>
                   )}
                 </div>
                 {file && csvHeaders.length > 0 && (
-                  <div className="grid gap-3 rounded-lg border border-border/80 bg-background/50 p-3 sm:grid-cols-2">
-                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                  <div className="grid w-full gap-4 py-2 sm:grid-cols-2">
+                    <p className="text-sm text-muted-foreground sm:col-span-2">
                       Confira o mapeamento. Nome é obrigatório; telefone e e-mail são opcionais.
                     </p>
                     {CSV_MAPPING_FIELDS.map((field) => (
-                      <label key={field} className="grid gap-1 text-xs font-medium text-muted-foreground">
+                      <label key={field} className="grid gap-2 text-sm font-medium text-foreground">
                         {t(`columns.${field}`)}{field === 'name' ? ' *' : ''}
                         <AppSelect
                           value={columnMapping[field] === undefined ? '' : String(columnMapping[field])}
                           onChange={(next) => void handleColumnMappingChange(field, next)}
-                          className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
                         >
                           <option value="">Não mapear</option>
                           {csvHeaders.map((header, index) => (
@@ -535,12 +526,12 @@ export function ImportModal({
                       </label>
                     ))}
                     {parsedRows.length === 0 && (
-                      <p className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-2">
+                      <p className="text-sm text-foreground sm:col-span-2">
                         Mapeie a coluna de nome e confira se há nomes preenchidos nas linhas.
                       </p>
                     )}
                     {parsedRows.length > 0 && parsedRows.length < csvRecordCount && (
-                      <p className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-2">
+                      <p className="text-sm text-foreground sm:col-span-2">
                         {csvRecordCount - parsedRows.length} linha(s) ignorada(s) por não ter nome preenchido.
                       </p>
                     )}
@@ -548,11 +539,11 @@ export function ImportModal({
                 )}
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-border ring-1 ring-border/50">
+              <div>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[32rem] text-xs">
+                  <table className="w-full min-w-[32rem] text-sm">
                     <thead>
-                      <tr className="border-b border-border bg-background/60">
+                      <tr className="border-b border-border">
                         <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
                           {t('columns.phone')}
                         </th>
@@ -578,7 +569,6 @@ export function ImportModal({
                       {preview.map((row, i) => (
                         <tr
                           key={i}
-                          className="bg-popover/40 transition-colors hover:bg-muted/30"
                         >
                           <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                             <PreviewCell
@@ -623,7 +613,7 @@ export function ImportModal({
               </div>
 
               {parsedRows.length > PREVIEW_LIMIT && (
-                <p className="text-center text-[11px] text-muted-foreground">
+                <p className="text-center text-sm text-muted-foreground">
                   {t('moreRows', { count: parsedRows.length - PREVIEW_LIMIT })}
                 </p>
               )}
@@ -631,29 +621,29 @@ export function ImportModal({
           )}
 
           {result && (
-            <div className="rounded-xl border border-border bg-background/50 p-4">
+            <div>
               <p className="text-sm font-medium text-popover-foreground">{t('importComplete')}</p>
               <div className="mt-3 flex flex-wrap gap-3">
                 {result.imported > 0 && (
-                  <div className="text-primary flex items-center gap-1.5 text-sm">
+                  <div className="flex items-center gap-1.5 text-sm text-foreground">
                     <CheckCircle className="size-4 shrink-0" />
                     {t('resultImported', { count: result.imported })}
                   </div>
                 )}
                 {result.tagsAssigned > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-cyan-400">
+                  <div className="flex items-center gap-1.5 text-sm text-foreground">
                     <CheckCircle className="size-4 shrink-0" />
                     {t('resultTags', { count: result.tagsAssigned })}
                   </div>
                 )}
                 {result.skipped > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                  <div className="flex items-center gap-1.5 text-sm text-foreground">
                     <AlertTriangle className="size-4 shrink-0" />
                     {t('resultSkipped', { count: result.skipped })}
                   </div>
                 )}
                 {result.failed > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-red-400">
+                  <div className="flex items-center gap-1.5 text-sm text-destructive">
                     <XCircle className="size-4 shrink-0" />
                     {t('resultFailed', { count: result.failed })}
                   </div>
@@ -663,12 +653,11 @@ export function ImportModal({
           )}
         </div>
 
-        <DialogFooter className="mt-0 shrink-0 gap-2 border-t border-border/80 bg-background/50 px-6 py-4 sm:justify-end">
+        <DialogFooter className="mt-0 shrink-0 px-7 pt-4 pb-7 sm:pt-4">
           <Button
             type="button"
             variant="outline"
             onClick={() => handleOpenChange(false)}
-            className="border-border text-muted-foreground hover:bg-muted"
           >
             {result ? t('close') : t('cancel')}
           </Button>
@@ -677,7 +666,6 @@ export function ImportModal({
               type="button"
               disabled={parsedRows.length === 0 || importing}
               onClick={handleImport}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {importing && <Loader2 className="size-4 animate-spin" />}
               {parsedRows.length > 0 ? t('importBtn', { count: parsedRows.length }) : t('importBtn', { count: 0 })}

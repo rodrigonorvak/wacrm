@@ -24,6 +24,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { OPEN_LEAD_ACTIONS_EVENT } from "@/components/layout/mobile-header";
+import { useIsMaster } from "@/hooks/use-is-master";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -83,6 +84,7 @@ export function LeadQuickActions({
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [scheduledMessageOpen, setScheduledMessageOpen] = useState(false);
+  const isMaster = useIsMaster();
   const [scriptDialogOpen, setScriptDialogOpen] = useState(false);
   // The phone's top bar has a "more" button that opens this same list.
   useEffect(() => {
@@ -101,19 +103,16 @@ export function LeadQuickActions({
     : undefined;
 
   const actions: QuickAction[] = [
-    {
-      label: "SCRIPT",
-      icon: BookOpenText,
-      color: "text-primary",
-      onClick: () => setScriptDialogOpen(true),
-    },
+    ...(isMaster
+      ? [{ label: "Script", icon: BookOpenText, color: "text-primary", onClick: () => setScriptDialogOpen(true) }]
+      : []),
     { label: "Adicionar Nota", icon: MessageCircle, color: "text-blue-600", onClick: onAddNote, disabled: !canManageLead },
     { label: "Agendar Alerta", icon: AlarmClock, color: "text-orange-600", onClick: onScheduleAlert, disabled: !canManageLead },
     { label: tScheduled("title"), icon: CalendarClock, color: "text-blue-600", onClick: () => setScheduledMessageOpen(true), disabled: !contactId },
     { label: "Alterar Estágio", icon: CircleCheck, color: "text-emerald-600", onClick: onChangeStage, disabled: !canManageLead },
     { label: "Editar Informações", icon: SquarePen, color: "text-violet-600", onClick: onEditInformation, disabled: !canManageLead },
     { label: "Etapas de Atendimento", icon: ClipboardList, color: "text-indigo-600", onClick: onServiceSteps },
-    { label: "Editar Etiquetas", icon: Tag, color: "text-pink-600", onClick: onEditLabels, disabled: !canManageLead },
+    { label: "Marcadores", icon: Tag, color: "text-pink-600", onClick: onEditLabels, disabled: !canManageLead },
     { label: "Inserir Data", icon: CalendarClock, color: "text-blue-600", onClick: onEditSchedule, disabled: !canManageLead },
     { label: "Excluir Lead", icon: Trash2, color: "text-red-600", onClick: onDeleteLead, disabled: !canManageLead },
     {
@@ -238,7 +237,7 @@ export function LeadQuickActions({
     <Dialog open={scriptDialogOpen} onOpenChange={setScriptDialogOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>SCRIPT</DialogTitle>
+          <DialogTitle>Script de atendimento</DialogTitle>
           <DialogDescription>
             {scriptsInboxHref
               ? "Abra a conversa na caixa de entrada para escolher o script e usar as mensagens no campo de envio."

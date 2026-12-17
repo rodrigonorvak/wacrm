@@ -208,7 +208,7 @@ export function MobileDealCard({
               <DropdownMenuTrigger aria-label={`Mais opções de ${name}`} className={circle}>
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.9} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+              <DropdownMenuContent align="end" className="w-60 p-1.5">
                 {onChangeStage && (
                   <DropdownMenuItem onClick={() => onChangeStage(deal)} className="min-h-11 rounded-xl">
                     <ArrowRightLeft className="size-4" /> Mudar etapa
@@ -216,7 +216,7 @@ export function MobileDealCard({
                 )}
                 {onEditLabels && (
                   <DropdownMenuItem onClick={() => onEditLabels(deal)} className="min-h-11 rounded-xl">
-                    <Tag className="size-4" /> Editar etiquetas
+                    <Tag className="size-4" /> Marcadores
                   </DropdownMenuItem>
                 )}
                 {onEditSchedule && (

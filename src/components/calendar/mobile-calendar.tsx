@@ -267,7 +267,7 @@ export function MobileCalendar({ initialDate }: { initialDate: Date }) {
             <SlidersHorizontal className="size-[19px]" strokeWidth={1.9} />
             {filtering && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[60dvh] w-64 rounded-2xl p-1.5">
+          <DropdownMenuContent align="end" className="max-h-[60dvh] w-64 p-1.5">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Mostrar</DropdownMenuLabel>
               <DropdownMenuCheckboxItem checked={showDeals} onCheckedChange={setShowDeals} className="min-h-11 rounded-xl">

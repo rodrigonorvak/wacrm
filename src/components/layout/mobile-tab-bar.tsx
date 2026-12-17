@@ -38,13 +38,14 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Navegação"
+      data-hidden={hidden || undefined}
+      inert={hidden}
       className={cn(
         "mobile-tab-bar pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pt-8 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden",
-        hidden && "hidden",
       )}
     >
       <span aria-hidden="true" className="m-bar-fade absolute inset-0 -z-10" />
-      <ul className="pointer-events-auto mx-auto flex h-[60px] max-w-md items-center gap-1 rounded-full bg-[var(--m-bar)] p-1.5 shadow-[0_12px_32px_rgb(0_0_0_/_16%)] backdrop-blur-xl">
+      <ul className="mobile-tab-pill pointer-events-auto mx-auto flex h-[60px] max-w-md items-center gap-1 rounded-full bg-[var(--m-bar)] p-1.5 shadow-[0_12px_32px_rgb(0_0_0_/_16%)] backdrop-blur-xl">
         {TABS.map((tab) => {
           const active = tab.href === current;
           const locked = isSupportSession && supportLockedPaths.has(tab.href);

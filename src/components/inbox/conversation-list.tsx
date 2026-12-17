@@ -259,7 +259,7 @@ export function ConversationList({
             value={search}
             onChange={handleSearchChange}
             placeholder={t("searchPlaceholder")}
-            className="rounded-full max-lg:!rounded-full border-border bg-[#f4f7fb] pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50 max-lg:h-12 max-lg:border-transparent max-lg:!bg-[var(--m-tile)] max-lg:pl-11 max-lg:text-[16px]"
+            className="max-lg:!rounded-full bg-[#f4f7fb] pl-9 placeholder-muted-foreground max-lg:h-12 max-lg:border-transparent max-lg:!bg-[var(--m-tile)] max-lg:pl-11 max-lg:text-[16px]"
           />
         </div>
           <DropdownMenu>
@@ -269,7 +269,7 @@ export function ConversationList({
                 <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-[var(--m-tile)]" />
               )}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[60dvh] w-64 rounded-2xl p-1.5">
+            <DropdownMenuContent align="end" className="max-h-[60dvh] w-64 p-1.5">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Mostrar</DropdownMenuLabel>
                 {FILTER_OPTIONS.filter((opt) => ["open", "closed", "scheduled"].includes(opt.value)).map((opt) => (
@@ -345,7 +345,6 @@ export function ConversationList({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
-              className="border-border bg-popover"
             >
               {FILTER_OPTIONS.map((opt) => (
                 <DropdownMenuItem
@@ -384,7 +383,7 @@ export function ConversationList({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
-                className="max-h-64 w-56 border-border bg-popover"
+                className="max-h-64 w-56"
               >
                 {tags.map((t) => (
                   <DropdownMenuCheckboxItem
@@ -421,7 +420,7 @@ export function ConversationList({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
-                className="max-h-64 w-56 border-border bg-popover"
+                className="max-h-64 w-56"
               >
                 <DropdownMenuItem
                   onClick={() => setSelectedCompany(null)}

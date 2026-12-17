@@ -102,7 +102,7 @@ export function CreateMemberDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="border-border bg-popover text-popover-foreground sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
@@ -166,7 +166,7 @@ export function CreateMemberDialog({
               </SelectContent>
             </Select>
           </div>
-          <DialogFooter className="border-border bg-popover">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"

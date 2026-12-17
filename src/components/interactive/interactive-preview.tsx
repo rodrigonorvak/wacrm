@@ -24,11 +24,11 @@ export function InteractivePreview({
   return (
     <div
       className={cn(
-        "w-full max-w-[260px] overflow-hidden rounded-lg bg-card text-foreground shadow-sm ring-1 ring-border",
+        "w-full max-w-[260px] min-w-0 text-foreground",
         className,
       )}
     >
-      <div className="px-3 py-2">
+      <div>
         {payload.header ? (
           <p className="mb-1 break-words text-sm font-semibold">
             {payload.header}
@@ -40,20 +40,20 @@ export function InteractivePreview({
           )}
         </p>
         {payload.footer ? (
-          <p className="mt-1 break-words text-[11px] text-muted-foreground">
+          <p className="mt-1 break-words text-xs text-muted-foreground">
             {payload.footer}
           </p>
         ) : null}
       </div>
 
       {payload.kind === "buttons" ? (
-        <div className="flex flex-col border-t border-border">
+        <div className="-mx-3 mt-2 -mb-2 flex flex-col border-t border-foreground/10">
           {payload.buttons.map((b, i) => (
             <button
               key={b.id || i}
               type="button"
               disabled
-              className="flex items-center justify-center gap-1.5 border-t border-border py-2 text-sm font-medium text-primary first:border-t-0"
+              className="flex items-center justify-center gap-1.5 border-t border-foreground/10 py-2.5 text-sm font-medium text-[#00785c] [[data-visual=glass]_&]:text-[#7ff0cf] first:border-t-0"
             >
               <Reply className="h-3.5 w-3.5" />
               <span className="truncate">{b.title || t("previewButton")}</span>
@@ -64,12 +64,37 @@ export function InteractivePreview({
         <button
           type="button"
           disabled
-          className="flex w-full items-center justify-center gap-1.5 border-t border-border py-2 text-sm font-medium text-primary"
+          className="-mx-3 mt-2 -mb-2 flex w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-foreground/10 py-2.5 text-sm font-medium text-[#00785c] [[data-visual=glass]_&]:text-[#7ff0cf]"
         >
           <List className="h-3.5 w-3.5" />
           <span className="truncate">{payload.button_label || "Menu"}</span>
         </button>
       )}
+    </div>
+  );
+}
+
+/** How the message arrives on the customer's WhatsApp, over the chat wallpaper. */
+export function WhatsAppPreview({
+  payload,
+  text,
+  className,
+}: {
+  payload?: InteractiveMessagePayload;
+  text?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("inbox-chat-surface flex min-h-40 items-start justify-end self-start rounded-3xl p-4 sm:min-h-72", className)}>
+      <div className="inbox-message inbox-message-outgoing max-w-full min-w-24 rounded-2xl rounded-tr-md px-3 py-2">
+        {payload ? (
+          <InteractivePreview payload={payload} />
+        ) : (
+          <p className="text-sm break-words whitespace-pre-wrap">
+            {text || <span className="text-muted-foreground">Sua mensagem</span>}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

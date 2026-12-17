@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Loader2, Megaphone } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/components/ui/confirm-dialog';
 import { useIsMaster } from '@/hooks/use-is-master';
+import { MetaLogo } from '@/components/settings/brand-logos';
+import { cn } from '@/lib/utils';
 import { loadFacebookSdk } from '@/lib/facebook-sdk';
 import type { AdAccount } from '@/lib/meta-ads';
 
@@ -58,13 +60,22 @@ async function send(method: string, body?: Record<string, unknown>) {
   if (!response.ok) throw new Error(data.error ?? 'Não foi possível concluir.');
 }
 
+/** One line saying how the connection stands. */
+export function metaAdsStatus(state: MetaAdsState): string {
+  if (!state.connection) return 'Nenhuma conta conectada';
+  return state.connection.ad_account_name ?? 'Conectado. Falta escolher a conta de anúncios.';
+}
+
 /** Connect button, ad account choice and disconnect. */
 export function MetaAdsConnection({
   state,
   onChanged,
+  plain = false,
 }: {
   state: MetaAdsState;
   onChanged: () => Promise<void> | void;
+  /** Inside the plugin screen, which already shows the logo and the status. */
+  plain?: boolean;
 }) {
   const isMaster = useIsMaster();
   const [busy, setBusy] = useState(false);
@@ -138,24 +149,21 @@ export function MetaAdsConnection({
     }, 'Meta Ads desconectado.');
   };
 
+  const blocked = !state.available && !connected;
   return (
-    <section className="dash-panel flex flex-col gap-4 p-5">
-      <div className="flex items-center gap-3">
-        <span className="flex shrink-0 text-blue-600 [&_svg]:size-6">
-          <Megaphone className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-foreground">Meta Ads</p>
-          <p className="text-sm text-muted-foreground">
-            {!connected
-              ? 'Entre com o Facebook e veja os números das campanhas aqui. O CRM só lê: não cria, não altera e não gasta.'
-              : (state.connection?.ad_account_name ?? 'Conectado. Falta escolher a conta de anúncios.')}
-          </p>
+    <section className={cn(!plain && 'dash-panel p-5', 'flex flex-col gap-4')}>
+      {!plain && (
+        <div className="flex items-center gap-4">
+          <MetaLogo className="size-9 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">Meta Ads</p>
+            <p className="text-sm text-muted-foreground">{metaAdsStatus(state)}</p>
+          </div>
         </div>
-      </div>
-
-      <p className="text-sm text-muted-foreground">
-        A administração da plataforma também vê os números da conta de anúncios escolhida aqui.
+      )}
+      <p className="max-w-[62ch] text-sm text-muted-foreground">
+        {!connected && 'Entre com o Facebook e veja os números das campanhas aqui. O CRM só lê: não cria, não altera e não gasta. '}
+        A administração da plataforma também vê os números da conta de anúncios escolhida.
       </p>
 
       {connected && accountsError && <p className="text-sm text-red-600">{accountsError}</p>}
@@ -184,8 +192,8 @@ export function MetaAdsConnection({
         </div>
       )}
 
-      {!state.available && !connected ? (
-        <p className="rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+      {blocked ? (
+        <p className="rounded-2xl bg-field p-4 text-sm text-foreground">
           {isMaster ? (
             <>
               Falta o Config ID de anúncios. Crie uma configuração de login na Meta com a permissão{' '}
@@ -203,7 +211,7 @@ export function MetaAdsConnection({
         <div className="flex flex-wrap gap-2">
           {state.available && (
             <Button onClick={connect} disabled={busy} variant={connected ? 'outline' : 'default'}>
-              {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              {busy && <Loader2 className="size-4 animate-spin" />}
               {connected ? 'Reconectar' : 'Conectar Meta Ads'}
             </Button>
           )}

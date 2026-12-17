@@ -49,6 +49,7 @@ import { MobileContactList, MobileContactListSkeleton } from '@/components/conta
 import { ContactTable, ContactTableSkeleton } from '@/components/contacts/contact-table';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
+import { TagsManager } from '@/components/contacts/tags-manager';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
@@ -89,6 +90,19 @@ export default function ContactsPage() {
   const [detailContactId, setDetailContactId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
+  const [tagFilterOpen, setTagFilterOpen] = useState(false);
+  const [tagsManagerOpen, setTagsManagerOpen] = useState(false);
+
+  // Old Settings addresses for tags and custom fields land here.
+  useEffect(() => {
+    if (!canEditSettings) return;
+    const target = new URLSearchParams(window.location.search).get('abrir');
+    if (target !== 'etiquetas' && target !== 'campos') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the address once
+    if (target === 'etiquetas') setTagsManagerOpen(true);
+    else setCustomFieldsOpen(true);
+    window.history.replaceState(null, '', '/contacts');
+  }, [canEditSettings]);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Contact | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -450,7 +464,7 @@ export default function ContactsPage() {
             />
           </div>
 
-          <Popover>
+          <Popover open={tagFilterOpen} onOpenChange={setTagFilterOpen}>
             <PopoverTrigger
               render={
                 <Button
@@ -468,45 +482,46 @@ export default function ContactsPage() {
                 </span>
               )}
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-64 p-0">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                <span className="text-sm font-medium text-popover-foreground">
-                  {t('filterByTags')}
-                </span>
-                {selectedTagIds.length > 0 && (
-                  <button
-                    onClick={clearTagFilters}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {t('clearAll')}
-                  </button>
-                )}
-              </div>
+            <PopoverContent align="start" className="w-72 gap-1 p-2">
               {allTags.length === 0 ? (
-                <p className="px-3 py-4 text-sm text-muted-foreground text-center">
-                  {t('noTagsYet')}
-                </p>
+                <p className="px-3 py-4 text-center text-sm text-muted-foreground">{t('noTagsYet')}</p>
               ) : (
-                <div className="max-h-64 overflow-y-auto py-1">
+                <div className="max-h-72 overflow-y-auto">
                   {allTags.map((tag) => (
                     <label
                       key={tag.id}
-                      className="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-muted/50"
+                      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-field"
                     >
                       <Checkbox
                         checked={selectedTagIds.includes(tag.id)}
                         onCheckedChange={() => toggleTagFilter(tag.id)}
                         aria-label={`Filtrar por ${tag.name}`}
                       />
-                      <span
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      <span className="text-sm text-popover-foreground truncate">
-                        {tag.name}
-                      </span>
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                      <span className="truncate text-sm text-popover-foreground">{tag.name}</span>
                     </label>
                   ))}
+                </div>
+              )}
+              {(canEditSettings || selectedTagIds.length > 0) && (
+                <div className="flex items-center justify-between">
+                  {canEditSettings && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setTagFilterOpen(false);
+                        setTagsManagerOpen(true);
+                      }}
+                    >
+                      Gerenciar
+                    </Button>
+                  )}
+                  {selectedTagIds.length > 0 && (
+                    <Button variant="ghost" size="sm" onClick={clearTagFilters} className="ml-auto">
+                      {t('clearAll')}
+                    </Button>
+                  )}
                 </div>
               )}
             </PopoverContent>
@@ -740,17 +755,25 @@ export default function ContactsPage() {
           onOpenChange={setCustomFieldsOpen}
         />
       )}
+      {canEditSettings && (
+        <TagsManager
+          open={tagsManagerOpen}
+          onOpenChange={setTagsManagerOpen}
+          tags={allTags}
+          onChanged={fetchTags}
+        />
+      )}
 
       {/* Delete Confirmation */}
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">{t('deleteContactTitle')}</DialogTitle>
-            <DialogDescription className="text-muted-foreground">
+            <DialogTitle>{t('deleteContactTitle')}</DialogTitle>
+            <DialogDescription>
               {t('deleteContactDesc', { name: deleteTarget?.name || deleteTarget?.phone || '' })}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="bg-popover border-border">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setDeleteConfirmOpen(false)}
@@ -772,16 +795,16 @@ export default function ContactsPage() {
 
       {/* Bulk Delete Confirmation */}
       <Dialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
-        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">
+            <DialogTitle>
               {t('deleteBulkTitle')}
             </DialogTitle>
-            <DialogDescription className="text-muted-foreground">
+            <DialogDescription>
               {t('deleteBulkDesc', { count: selected.size })}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="bg-popover border-border">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setBulkDeleteOpen(false)}
@@ -802,10 +825,10 @@ export default function ContactsPage() {
       </Dialog>
 
       <Dialog open={bulkPipelineOpen} onOpenChange={setBulkPipelineOpen}>
-        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-popover-foreground">Enviar contatos para um funil manual</DialogTitle>
-            <DialogDescription className="text-muted-foreground">
+            <DialogTitle>Enviar contatos para um funil manual</DialogTitle>
+            <DialogDescription>
               {selected.size} contato(s) selecionado(s). Funis integrados não aparecem aqui.
               Contatos que já estão no funil escolhido serão ignorados.
             </DialogDescription>

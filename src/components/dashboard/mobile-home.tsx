@@ -448,9 +448,9 @@ function AddBlocksSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" showCloseButton={false} className="max-h-[82dvh] gap-0 rounded-t-[32px] !border-0 lg:hidden">
+      <SheetContent side="bottom" showCloseButton={false} className="max-h-[82dvh] gap-0 lg:hidden">
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
-          <SheetTitle className="text-[20px] font-semibold">Blocos do Início</SheetTitle>
+          <SheetTitle>Blocos do Início</SheetTitle>
           <button type="button" onClick={() => onOpenChange(false)} className="h-10 rounded-full bg-primary px-5 text-[14px] font-semibold text-white">
             Pronto
           </button>

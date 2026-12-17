@@ -105,7 +105,7 @@ export function presenceLabel(
     case "away":
       return "Ausente";
     case "offline":
-      return `Offline, visto por último ${formatLastSeen(lastSeenAt, now)}`;
+      return lastSeenAt ? `Visto ${formatLastSeen(lastSeenAt, now)}` : "Offline";
   }
 }
 

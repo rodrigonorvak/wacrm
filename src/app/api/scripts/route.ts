@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse } from '@/lib/auth/account'
+import { requireMaster } from '@/lib/contracts/plugin'
 import { ensureDefaultScripts } from '@/lib/scripts/ensure'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 
 export async function GET() {
   let account
   try {
-    account = await requireRole('agent')
+    account = await requireMaster()
   } catch (error) {
     return toErrorResponse(error)
   }

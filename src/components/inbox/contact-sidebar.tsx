@@ -246,12 +246,9 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
                       </span>
                       {deal.stage && (
                         <span
-                          className="rounded-full px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            backgroundColor: `${deal.stage.color}20`,
-                            color: deal.stage.color,
-                          }}
+                          className="inline-flex items-center gap-1.5 text-xs text-foreground"
                         >
+                          <span className="size-2 rounded-full" style={{ backgroundColor: deal.stage.color }} />
                           {deal.stage.name}
                         </span>
                       )}

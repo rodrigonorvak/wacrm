@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Building2, CalendarDays, LoaderCircle, RefreshCw, ShieldAlert, Users, Wallet } from "lucide-react";
+import { DateField } from "@/components/ui/date-field";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/admin/user-avatar";
@@ -109,8 +110,8 @@ export default function PlatformOverviewPage() {
         </AppSelect>
         {filter === "custom" && (
           <>
-            <input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="h-10 rounded-full border border-border bg-card px-3 text-sm" aria-label="Data inicial" />
-            <input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} className="h-10 rounded-full border border-border bg-card px-3 text-sm" aria-label="Data final" />
+            <DateField value={customStart} onChange={setCustomStart} className="w-40 bg-card" aria-label="Data inicial" />
+            <DateField value={customEnd} onChange={setCustomEnd} min={customStart || undefined} className="w-40 bg-card" aria-label="Data final" />
           </>
         )}
         <Button type="button" variant="outline" className="ml-auto h-10" onClick={() => void load()} disabled={loading}>

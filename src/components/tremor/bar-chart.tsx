@@ -730,7 +730,7 @@ const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
                 <Label
                   position="insideBottom"
                   offset={-20}
-                  className="fill-foreground text-sm font-medium"
+                  className="fill-foreground"
                 >
                   {xAxisLabel}
                 </Label>
@@ -776,7 +776,7 @@ const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
                   style={{ textAnchor: "middle" }}
                   angle={-90}
                   offset={-15}
-                  className="fill-foreground text-sm font-medium"
+                  className="fill-foreground"
                 >
                   {yAxisLabel}
                 </Label>

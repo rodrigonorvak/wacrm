@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -60,26 +59,21 @@ export function ConfirmDialogHost() {
   return (
     <Dialog open={Boolean(pending)} onOpenChange={(open) => !open && close(false)}>
       <DialogContent className="sm:max-w-md" showCloseButton={false}>
-        <DialogHeader className="flex-row items-start gap-3 text-left">
-          {destructive && (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <AlertTriangle className="size-5" />
-            </span>
-          )}
-          <div className="min-w-0 space-y-1 pt-0.5">
-            <DialogTitle>{pending?.title}</DialogTitle>
-            {pending?.description ? (
-              <DialogDescription>{pending.description}</DialogDescription>
-            ) : (
-              <DialogDescription className="sr-only">Confirme para continuar.</DialogDescription>
-            )}
-          </div>
+        <DialogHeader className="pr-0">
+          <DialogTitle>{pending?.title}</DialogTitle>
+          <DialogDescription className={pending?.description ? "leading-relaxed" : "sr-only"}>
+            {pending?.description ?? "Confirme para continuar."}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)}>
+          <Button variant="ghost" onClick={() => close(false)}>
             {pending?.cancelLabel ?? "Cancelar"}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} onClick={() => close(true)} autoFocus>
+          <Button
+            className={destructive ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
+            onClick={() => close(true)}
+            autoFocus
+          >
             {pending?.confirmLabel ?? "Confirmar"}
           </Button>
         </DialogFooter>

@@ -1,7 +1,6 @@
 "use client";
 
-import { GitFork } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppSelect } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { FIELD_META, type FormField, type FormLogicRule } from "@/lib/forms/types";
@@ -39,23 +38,17 @@ export function LogicDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-lg">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          <span className="flex text-primary [&_svg]:size-6">
-            <GitFork className="size-4.5" />
-          </span>
-          <div>
-            <DialogTitle className="text-base font-semibold">Lógica por resposta</DialogTitle>
-            <p className="text-xs text-muted-foreground">Se a resposta for X, vá para Y. Sem regra, segue para a próxima.</p>
-          </div>
-        </div>
-        <div className="max-h-[60dvh] space-y-2 overflow-y-auto px-5 py-4">
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Lógica por resposta</DialogTitle>
+          <DialogDescription>Escolha para onde cada resposta leva.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
           {(field.options ?? []).map((option) => {
             const rule = rules.find((r) => r.optionId === option.id);
             return (
-              <div key={option.id} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
-                <span className="truncate rounded-lg bg-muted px-3 py-2 font-medium">{option.label || "Opção sem nome"}</span>
-                <span className="text-muted-foreground">→</span>
+              <div key={option.id} className="grid grid-cols-2 items-center gap-4 text-sm">
+                <span className="truncate text-foreground">{option.label || "Opção sem nome"}</span>
                 <AppSelect value={rule?.goTo ?? NEXT} onChange={(goTo) => setRule(option.id, goTo)}>
                   <option value={NEXT}>Seguir para a próxima</option>
                   {targets.map((target) => (
@@ -70,12 +63,12 @@ export function LogicDialog({
           })}
           {!field.options?.length && <p className="text-sm text-muted-foreground">Adicione opções para criar regras.</p>}
         </div>
-        <div className="flex justify-between border-t border-border px-5 py-3">
-          <Button variant="ghost" onClick={() => onChange(undefined)} disabled={!rules.length}>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onChange(undefined)} disabled={!rules.length} className="sm:mr-auto">
             Limpar regras
           </Button>
           <Button onClick={() => onOpenChange(false)}>Pronto</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

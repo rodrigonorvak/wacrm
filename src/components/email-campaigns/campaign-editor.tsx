@@ -10,6 +10,7 @@ import {
 } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { Checkbox } from '@/components/ui/checkbox';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -641,8 +642,11 @@ export function EmailCampaignEditor({
     setHasUnsavedChanges(true);
   }
 
-  function confirmLeaveIfDirty(): boolean {
-    return !hasUnsavedChanges || window.confirm(t('unsavedChangesConfirm'));
+  async function confirmLeaveIfDirty(): Promise<boolean> {
+    return (
+      !hasUnsavedChanges ||
+      confirmAction({ title: 'Sair sem salvar?', description: t('unsavedChangesConfirm'), confirmLabel: 'Sair' })
+    );
   }
 
   function currentSnapshot(): EditorSnapshot {
@@ -1846,7 +1850,7 @@ export function EmailCampaignEditor({
             size="icon"
             aria-label={t('backToCampaigns')}
             onClick={() => {
-              if (confirmLeaveIfDirty()) router.push('/broadcasts/email');
+              void confirmLeaveIfDirty().then((leave) => leave && router.push('/broadcasts/email'));
             }}
           >
             <ArrowLeft />
@@ -2028,7 +2032,6 @@ export function EmailCampaignEditor({
                 <div className="grid gap-2">
                   <Label
                     htmlFor="campaign-name"
-                    className="text-xs text-slate-600"
                   >
                     {t('campaignName')}
                   </Label>
@@ -2276,12 +2279,7 @@ export function EmailCampaignEditor({
                               key={contact.id}
                               className="hover:bg-muted flex cursor-pointer items-start gap-2 rounded-md p-2"
                             >
-                              <input
-                                type="checkbox"
-                                checked={contactIds.includes(contact.id)}
-                                onChange={() => toggleContact(contact.id)}
-                                className="accent-primary mt-1"
-                              />
+                              <Checkbox checked={contactIds.includes(contact.id)} onCheckedChange={() => toggleContact(contact.id)} className="mt-0.5" />
                               <span className="min-w-0">
                                 <span className="text-foreground block truncate text-sm">
                                   {displayName(contact.name, contact.email)}
@@ -2415,7 +2413,6 @@ export function EmailCampaignEditor({
                 <div className="grid gap-2">
                   <Label
                     htmlFor="campaign-subject"
-                    className="text-xs text-slate-600"
                   >
                     {t('subject')}
                   </Label>
@@ -2433,7 +2430,6 @@ export function EmailCampaignEditor({
                 <div className="grid gap-2">
                   <Label
                     htmlFor="campaign-preheader"
-                    className="text-xs text-slate-600"
                   >
                     {t('preheader')}
                   </Label>

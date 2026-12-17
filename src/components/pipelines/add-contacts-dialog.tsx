@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Search, UserPlus } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InitialAvatar } from "@/components/ui/initial-avatar";
+import { formatPhone } from "@/lib/contacts/format-phone";
 import type { Contact } from "@/types";
 
 const MAX_CONTACTS = 1000;
@@ -19,7 +22,6 @@ interface AddContactsDialogProps {
   pipelineId: string;
   stageId: string;
   stageName?: string;
-  onCreateNew: () => void;
   onAdded: () => void;
 }
 
@@ -31,7 +33,6 @@ export function AddContactsDialog({
   pipelineId,
   stageId,
   stageName,
-  onCreateNew,
   onAdded,
 }: AddContactsDialogProps) {
   const supabase = useMemo(() => createClient(), []);
@@ -126,99 +127,82 @@ export function AddContactsDialog({
       toast.error("Não foi possível adicionar os contatos");
       return;
     }
-    toast.success(`${rows.length} contato(s) adicionado(s)`);
+    toast.success(rows.length === 1 ? "1 contato adicionado" : `${rows.length} contatos adicionados`);
     onAdded();
     onOpenChange(false);
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
+      <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>Adicionar contatos{stageName ? ` em ${stageName}` : ""}</DialogTitle>
         </DialogHeader>
 
         <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por nome, telefone ou e-mail"
-            className="pl-8"
+            placeholder="Nome, telefone ou e-mail"
+            aria-label="Buscar contato"
+            className="pl-11"
           />
         </div>
 
-        <div className="flex items-center justify-between text-sm">
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={allVisibleSelected}
-              onChange={toggleAllVisible}
-              disabled={visible.length === 0}
-              className="size-4"
-            />
-            Selecionar todos{normalized ? " os filtrados" : ""} ({visible.length})
+        {visible.length > 0 && (
+          <label className="flex cursor-pointer items-center gap-3 text-sm text-foreground">
+            <Checkbox checked={allVisibleSelected} onCheckedChange={toggleAllVisible} />
+            Selecionar todos ({visible.length})
           </label>
-          <span className="text-muted-foreground">{selected.size} selecionado(s)</span>
-        </div>
+        )}
 
-        <div className="min-h-40 flex-1 overflow-y-auto rounded-md border border-border">
+        <div className="-mx-3 h-[42dvh] overflow-y-auto">
           {loading ? (
-            <div className="flex h-40 items-center justify-center">
-              <Loader2 className="size-5 animate-spin text-primary" />
+            <div className="space-y-1 px-3" aria-busy="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="crm-skeleton h-12 rounded-2xl" />
+              ))}
             </div>
           ) : visible.length === 0 ? (
-            <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {available.length === 0
-                ? "Todos os contatos já estão neste funil."
-                : "Nenhum contato encontrado."}
+            <p className="px-3 py-10 text-center text-sm text-muted-foreground">
+              {available.length === 0 ? "Todos os contatos já estão neste funil." : "Nenhum contato encontrado."}
             </p>
           ) : (
-            <ul className="divide-y divide-border">
-              {visible.map((contact) => (
-                <li key={contact.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/50">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(contact.id)}
-                      onChange={() => toggle(contact.id)}
-                      className="size-4 shrink-0"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">
-                        {contact.name || contact.phone || contact.email || "Sem nome"}
+            <ul>
+              {visible.map((contact) => {
+                const name = contact.name || contact.phone || contact.email || "Sem nome";
+                return (
+                  <li key={contact.id}>
+                    <label className="flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-field">
+                      <Checkbox checked={selected.has(contact.id)} onCheckedChange={() => toggle(contact.id)} />
+                      <InitialAvatar name={name} src={contact.avatar_url} className="size-9 text-sm" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm text-foreground">{name}</span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {[contact.phone && formatPhone(contact.phone), contact.email].filter(Boolean).join(" · ") || "Sem telefone"}
+                        </span>
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {[contact.phone, contact.email].filter(Boolean).join(" · ") || "Sem telefone"}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
         {contacts.length >= MAX_CONTACTS && (
-          <p className="text-xs text-muted-foreground">
-            Mostrando os primeiros {MAX_CONTACTS} contatos. Use a busca para encontrar outros.
-          </p>
+          <p className="text-sm text-muted-foreground">Mostrando os primeiros {MAX_CONTACTS}. Busque para achar os outros.</p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button type="button" variant="outline" onClick={onCreateNew}>
-            <UserPlus className="size-4" />
-            Novo contato
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
           </Button>
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button type="button" disabled={selected.size === 0 || saving} onClick={() => void handleAdd()}>
-              {saving && <Loader2 className="size-4 animate-spin" />}
-              Adicionar{selected.size > 0 ? ` (${selected.size})` : ""}
-            </Button>
-          </div>
-        </div>
+          <Button type="button" disabled={selected.size === 0 || saving} onClick={() => void handleAdd()}>
+            {saving && <Loader2 className="size-4 animate-spin" />}
+            Adicionar{selected.size > 0 ? ` ${selected.size}` : ""}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

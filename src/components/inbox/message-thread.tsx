@@ -987,7 +987,7 @@ export function MessageThread({
         <Sheet open={contactOpen} onOpenChange={setContactOpen}>
           <SheetContent
             side="bottom"
-            className="!h-[82dvh] gap-0 overflow-hidden rounded-t-[28px] !border-0 bg-[var(--m-sheet)] pt-4"
+            className="!h-[82dvh] gap-0 overflow-hidden bg-[var(--m-sheet)] pt-4"
           >
             <SheetTitle className="sr-only">Dados do contato</SheetTitle>
             <ContactSidebar contact={contact} className="min-h-0 w-full flex-1 border-0 bg-transparent" />
@@ -995,13 +995,14 @@ export function MessageThread({
         </Sheet>
       )}
 
-      <div className="hidden shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4 lg:flex">
+      <div className="@container hidden shrink-0 border-b border-border bg-card lg:block">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <InitialAvatar name={displayName} src={contact.avatar_url} className="size-9 text-sm" />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
             <div className="flex min-w-0 items-center gap-1">
-              <p className="min-w-0 truncate text-xs text-muted-foreground">
+              <p className="min-w-0 truncate text-xs text-muted-foreground @max-lg:hidden">
                 {contact.phone || contact.email || "Telefone não informado"}
               </p>
               <Badge
@@ -1062,7 +1063,7 @@ export function MessageThread({
               disabled={isRefreshing}
               aria-label={t("refreshConversation")}
               title={t("refresh")}
-              className="hidden h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60 sm:inline-flex"
+              className="hidden h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60 sm:inline-flex @max-lg:!hidden"
             >
               <RefreshCw
                 className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
@@ -1081,7 +1082,6 @@ export function MessageThread({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="border-border bg-popover"
             >
               {STATUS_OPTIONS.map((opt) => (
                 <DropdownMenuItem
@@ -1098,21 +1098,22 @@ export function MessageThread({
           {/* Assign dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
+              title={assignLabel}
+              aria-label={assignLabel}
               className={cn(
-                "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                "inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-muted",
                 assignedAgentId ? "text-primary" : "text-muted-foreground"
               )}
             >
               <UserPlus className="h-3 w-3" />
-              <span className="hidden sm:inline">{assignLabel}</span>
+              <span className="max-w-32 truncate @max-lg:hidden">{assignLabel}</span>
               <ChevronDown className="h-3 w-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="border-border bg-popover"
             >
               {profiles.length === 0 ? (
-                <DropdownMenuItem disabled className="text-sm text-muted-foreground">
+                <DropdownMenuItem disabled className="text-muted-foreground">
                   {t("noTeammates")}
                 </DropdownMenuItem>
               ) : (
@@ -1148,7 +1149,7 @@ export function MessageThread({
               )}
               {assignedAgentId && (
                 <>
-                  <DropdownMenuSeparator className="bg-border" />
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => handleAssignChange(null)}
                     className="text-sm text-muted-foreground"
@@ -1160,6 +1161,7 @@ export function MessageThread({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </div>
       </div>
 
       {/* Messages Area. The lead actions float here, above the composer, so they do not cover Send. */}

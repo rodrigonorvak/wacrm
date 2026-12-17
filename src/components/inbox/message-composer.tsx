@@ -54,7 +54,7 @@ import {
 } from "@/components/interactive/interactive-builder";
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
-import { QuickReplyPicker } from "./quick-reply-picker";
+import { QuickReplies, QuickReplyEditor } from "./quick-replies";
 import { useIsPhone } from "@/hooks/use-is-phone";
 
 /** Media content types an agent can send from the composer. */
@@ -159,7 +159,7 @@ export function MessageComposer({
   const [interactiveOpen, setInteractiveOpen] = useState(false);
   const [interactivePayload, setInteractivePayload] =
     useState<InteractiveMessagePayload>(blankButtonsPayload);
-  const [savingQuickReply, setSavingQuickReply] = useState(false);
+  const [savingAsReply, setSavingAsReply] = useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = useState(false);
 
   // Media attachment state. `draft` holds an uploaded-but-not-yet-sent
@@ -341,41 +341,6 @@ export function MessageComposer({
     setInteractiveOpen(false);
     onClearReply?.();
   }, [interactivePayload, onSendInteractive, replyTo?.id, onClearReply]);
-
-  // Persist the current builder payload as a reusable interactive snippet.
-  const saveAsQuickReply = useCallback(async () => {
-    const result = validateInteractivePayload(interactivePayload);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-    const title = window
-      .prompt(t("quickReplyNamePrompt"))
-      ?.trim();
-    if (!title) return;
-    setSavingQuickReply(true);
-    try {
-      const res = await fetch("/api/quick-replies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          kind: "interactive",
-          interactive_payload: interactivePayload,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(data.error ?? t("quickReplySaveError"));
-        return;
-      }
-      toast.success(t("quickReplySaved"));
-    } catch {
-      toast.error(t("quickReplySaveError"));
-    } finally {
-      setSavingQuickReply(false);
-    }
-  }, [interactivePayload, t]);
 
   // A picked quick reply: text fills the composer; interactive opens the
   // builder pre-filled so the agent can tweak before sending.
@@ -631,7 +596,7 @@ export function MessageComposer({
         />
       ) : recording ? (
         // Recording bar — replaces the composer while the mic is live.
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-2.5">
+        <div className="m-composer-recording flex items-center gap-3 rounded-full bg-field px-4 py-2">
           <span className="flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
           <span className="flex-1 text-sm text-foreground">
             {t("recording", { current: formatDuration(recordSeconds), max: formatDuration(MAX_RECORDING_SECONDS) })}
@@ -669,7 +634,7 @@ export function MessageComposer({
             <DropdownMenuTrigger
               disabled={inputsDisabled || busy}
               aria-label="Anexar e mais opções"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground active:bg-[var(--m-tile)] disabled:opacity-40"
+              className="m-composer-plus flex size-11 shrink-0 items-center justify-center rounded-full text-foreground active:bg-[var(--m-tile)] disabled:opacity-40"
             >
               {busy || drafting ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-6" strokeWidth={1.9} />}
             </DropdownMenuTrigger>
@@ -677,7 +642,7 @@ export function MessageComposer({
               align="start"
               side="top"
               sideOffset={10}
-              className="w-64 rounded-[22px] border-0 bg-popover p-2 shadow-xl [&_[data-slot=dropdown-menu-item]]:min-h-12 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:rounded-xl [&_[data-slot=dropdown-menu-item]]:px-3 [&_[data-slot=dropdown-menu-item]]:text-[16px] [&_svg]:!size-5 [&_svg]:text-muted-foreground"
+              className="m-composer-menu w-64 rounded-[22px] p-2 [&_[data-slot=dropdown-menu-item]]:min-h-12 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:rounded-xl [&_[data-slot=dropdown-menu-item]]:px-3 [&_[data-slot=dropdown-menu-item]]:text-[16px] [&_svg]:!size-5 [&_svg]:text-muted-foreground"
             >
               <DropdownMenuItem onClick={() => imageInputRef.current?.click()}><ImageIcon /> {t("photo")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => videoInputRef.current?.click()}><Video /> {t("video")}</DropdownMenuItem>
@@ -697,29 +662,19 @@ export function MessageComposer({
             aria-label="Mensagem"
             disabled={readOnly}
             rows={1}
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-0 bg-[var(--m-tile)] px-4 py-[10px] text-[16px] leading-6 text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
+            className="m-composer-field max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-0 bg-[var(--m-tile)] px-4 py-[10px] text-[16px] leading-6 text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
           />
-          {text.trim() ? (
-            <button
-              type="button"
-              onClick={handleSend}
-              disabled={readOnly || sending}
-              aria-label={t("send")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-transform active:scale-95 disabled:opacity-50"
-            >
-              <Send className="size-5" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void startRecording()}
-              disabled={inputsDisabled || busy}
-              aria-label={t("voiceNote")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-transform active:scale-95 disabled:opacity-50"
-            >
-              <Mic className="size-5" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => (text.trim() ? handleSend() : void startRecording())}
+            disabled={text.trim() ? readOnly || sending : inputsDisabled || busy}
+            aria-label={text.trim() ? t("send") : t("voiceNote")}
+            data-send={text.trim() ? "true" : undefined}
+            className="m-composer-action relative flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white disabled:opacity-50"
+          >
+            <Mic className="size-5" />
+            <Send className="size-5" />
+          </button>
         </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -743,7 +698,7 @@ export function MessageComposer({
                   <Paperclip className="h-4 w-4" />
                 )}
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="border-border bg-popover">
+              <DropdownMenuContent align="start">
                 <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
                   <ImageIcon className="mr-2 h-4 w-4" />
                   {t("photo")}
@@ -813,17 +768,26 @@ export function MessageComposer({
               >
                 <Plus className="h-4 w-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="border-border bg-popover">
+              <DropdownMenuContent align="start">
                 <DropdownMenuItem onClick={() => openInteractiveBuilder()}>
                   <MessageSquareDashed className="mr-2 h-4 w-4" />
                   {t("interactiveMessage")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}>
-                  <Zap className="mr-2 h-4 w-4" />
-                  {t("quickReplies")}
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+
+            <GatedButton
+              variant="ghost"
+              size="sm"
+              canAct={!readOnly}
+              gateReason="enviar mensagens"
+              title={readOnly ? undefined : t("quickReplies")}
+              aria-label={t("quickReplies")}
+              className="h-9 w-9 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => setQuickReplyOpen(true)}
+            >
+              <Zap className="h-4 w-4" />
+            </GatedButton>
 
             <GatedButton
               variant="ghost"
@@ -858,40 +822,37 @@ export function MessageComposer({
       )}
 
       {/* Interactive-message builder dialog. */}
-      <Dialog open={interactiveOpen} onOpenChange={setInteractiveOpen}>
-        <DialogContent className="sm:max-w-2xl">
+      <Dialog open={interactiveOpen && !savingAsReply} onOpenChange={setInteractiveOpen}>
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("interactiveMessage")}</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto">
-            <InteractiveBuilder
-              value={interactivePayload}
-              onChange={setInteractivePayload}
-            />
-          </div>
+          <InteractiveBuilder value={interactivePayload} onChange={setInteractivePayload} />
           <DialogFooter>
             <Button
-              variant="outline"
-              disabled={savingQuickReply}
-              onClick={saveAsQuickReply}
+              variant="ghost"
+              disabled={!validateInteractivePayload(interactivePayload).ok}
+              onClick={() => setSavingAsReply(true)}
+              className="sm:mr-auto"
             >
-              {savingQuickReply ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
-                <Zap className="mr-1 h-4 w-4" />
-              )}
               {t("saveAsQuickReply")}
             </Button>
-            <Button onClick={sendInteractive}>
-              <Send className="mr-1 h-4 w-4" />
+            <Button
+              disabled={!validateInteractivePayload(interactivePayload).ok}
+              onClick={sendInteractive}
+            >
               {t("send")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <QuickReplyEditor
+        open={interactiveOpen && savingAsReply}
+        startFrom={interactivePayload}
+        onClose={() => setSavingAsReply(false)}
+      />
 
-      {/* Quick-reply picker. */}
-      <QuickReplyPicker
+      <QuickReplies
         open={quickReplyOpen}
         onOpenChange={setQuickReplyOpen}
         onPick={handlePickQuickReply}

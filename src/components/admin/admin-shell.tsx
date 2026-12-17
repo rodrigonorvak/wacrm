@@ -80,9 +80,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             unoptimized
             width={150}
             height={36}
-            src="https://agencia.malybo.com.br/wp-content/uploads/2026/09/LOGO-CRM.png"
+            src="/brand/malybo-logo.webp"
             alt="CRM Malybo"
-            className="h-8 w-auto max-w-[150px] object-contain"
+            className="h-7 w-auto max-w-[150px] object-contain object-left"
           />
           <p className="mt-1 text-xs font-medium text-white/80">Administração</p>
         </div>
@@ -198,7 +198,7 @@ function AdminTabBar({ tabs, current, hasAccount }: { tabs: Tab[]; current: Plat
         </li>
       </ul>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl">
+        <SheetContent side="bottom">
           <SheetHeader>
             <SheetTitle>Mais</SheetTitle>
           </SheetHeader>

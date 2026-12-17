@@ -3,7 +3,7 @@
 import Image from "next/image";
 import type { PointerEvent, ReactNode } from "react";
 
-const LOGO_URL = "https://agencia.malybo.com.br/wp-content/uploads/2026/09/0C1026.png";
+const LOGO_URL = "/brand/malybo-logo.webp";
 
 // Full-screen dark backdrop shared by the auth pages: slow drifting
 // "silk" glows plus flowing ribbons. Everything animates with
@@ -96,12 +96,12 @@ export function AuthCard({
       <div className="flex justify-center">
         <Image
           unoptimized
-          width={2560}
-          height={816}
+          width={720}
+          height={139}
           priority
           src={LOGO_URL}
           alt="Malybo"
-          className="h-8 w-auto object-contain brightness-0 invert"
+          className="h-8 w-auto object-contain"
         />
       </div>
       <h2 className="mt-8 text-2xl font-semibold tracking-tight">{title}</h2>
