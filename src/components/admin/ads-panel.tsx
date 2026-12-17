@@ -575,14 +575,12 @@ function Summary({ totals }: { totals: AdTotals[] }) {
         title="Conversas"
         value={sum('conversations')}
         icon={MessageCircle}
-        tone="emerald"
         subtitle={perCurrency(costPerConversation, 'por conversa')}
       />
       <MetricCard
         title="Leads"
         value={sum('leads')}
         icon={UserPlus}
-        tone="blue"
         subtitle={perCurrency(costPerLead, 'por lead')}
       />
       <div className="max-xl:col-span-2">
@@ -590,7 +588,6 @@ function Summary({ totals }: { totals: AdTotals[] }) {
           title="Compras"
           value={sum('purchases')}
           icon={ShoppingBag}
-          tone="amber"
           subtitle={perCurrency((total) => total.purchaseValue || null, 'em vendas')}
         />
       </div>

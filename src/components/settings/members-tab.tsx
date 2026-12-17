@@ -73,7 +73,6 @@ import {
 } from '@/components/presence/presence-dot';
 import { CreateMemberDialog } from './create-member-dialog';
 import { SettingsPanelHead } from './settings-panel-head';
-import { ROLE_META } from './role-meta';
 
 /** Desk accent per role, matching the AI monitor's room. */
 const ROLE_DESK_COLOR: Record<string, string> = {
@@ -111,11 +110,6 @@ const EDITABLE_ROLES: { value: AccountRole }[] = [
   { value: 'agent' },
   { value: 'viewer' },
 ];
-
-// Per-role chip metadata (icon / label / colour) lives in the shared
-// ROLE_META module so this roster and the Overview identity chip can't
-// drift. The colour scale runs amber (owner — scarce, immutable) →
-// primary (admin) → muted (agent / viewer).
 
 function fmtDate(iso: string): string {
   // Match the rest of the dashboard's locale-light formatting.
@@ -339,8 +333,6 @@ export function MembersTab() {
       <div className="monitor-floor rounded-2xl border border-border p-4 sm:p-6">
         <ul className="crm-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {members.map((member) => {
-            const roleMeta = ROLE_META[member.role];
-            const RoleIcon = roleMeta.icon;
             const isSelf = member.user_id === user?.id;
             const isOwnerRow = member.role === 'owner';
             const isBusy = pendingMemberAction === member.user_id;
@@ -357,11 +349,6 @@ export function MembersTab() {
                 className={`monitor-desk group relative flex flex-col items-center rounded-2xl border bg-background/70 px-3 pt-5 pb-3 text-center backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${online ? 'border-border' : 'border-dashed border-border/80'}`}
                 style={{ ['--desk' as string]: color }}
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-6 top-0 h-[3px] rounded-b-full"
-                  style={{ backgroundColor: color }}
-                />
                 {canManageMembers && !isOwnerRow && !isSelf && (
                   <button
                     type="button"
@@ -422,7 +409,6 @@ export function MembersTab() {
                         className="h-7 gap-1 rounded-full border-border bg-background px-2.5 text-xs"
                         disabled={isBusy}
                       >
-                        <RoleIcon className="size-3.5" style={{ color }} />
                         <SelectValue>{tRoles(member.role)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -434,8 +420,7 @@ export function MembersTab() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-xs font-medium text-foreground">
-                      <RoleIcon className="size-3.5" style={{ color }} />
+                    <span className="inline-flex h-7 items-center text-[13px] text-muted-foreground">
                       {tRoles(member.role)}
                     </span>
                   )}
@@ -493,8 +478,6 @@ export function MembersTab() {
               <CardContent className="p-0">
                 <ul className="divide-y divide-border">
                   {invitations.map((inv) => {
-                    const inviteRoleMeta = ROLE_META[inv.role];
-                    const InviteRoleIcon = inviteRoleMeta.icon;
                     return (
                     <li
                       key={inv.id}
@@ -506,9 +489,8 @@ export function MembersTab() {
                             {inv.label || t('untitledInvite')}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${inviteRoleMeta.className}`}
+                            className="text-[13px] text-muted-foreground"
                           >
-                            <InviteRoleIcon className="size-3" />
                             {tRoles(inv.role)}
                           </span>
                         </div>

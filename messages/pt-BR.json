@@ -141,6 +141,7 @@
       "mobile": "Celular e notificações",
       "whatsapp": "WhatsApp",
       "integrations": "Integrações",
+      "agents": "Agentes de IA",
       "quick-replies": "Respostas rápidas",
       "fields": "Campos e etiquetas",
       "deals": "Moeda do CRM",
@@ -820,8 +821,8 @@
     "page": {
       "title": "Painel",
       "description": "Análises em tempo real de conversas, contatos, negócios, disparos e automações.",
-      "greeting": "Olá, {name} 👋",
-      "greetingNoName": "Olá 👋",
+      "greeting": "Olá, {name}",
+      "greetingNoName": "Olá",
       "greetingHint": "Aqui está o resumo do seu CRM hoje.",
       "activeConversations": "Conversas ativas",
       "newContactsToday": "Novos contatos hoje",
@@ -2233,7 +2234,7 @@
       "filterByTags": "Filtrar por etiquetas",
       "clearAll": "Limpar tudo",
       "noTagsYet": "Nenhuma etiqueta ainda.",
-      "selectedCount": "{count} selecionados",
+      "selectedCount": "{count, plural, one {# selecionado} other {# selecionados}}",
       "clearSelection": "Limpar",
       "deleteSelected": "Excluir selecionados",
       "tableColumns": {

@@ -141,7 +141,7 @@ export function MetaAdsConnection({
   return (
     <section className="dash-panel flex flex-col gap-4 p-5">
       <div className="flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
+        <span className="flex shrink-0 text-blue-600 [&_svg]:size-6">
           <Megaphone className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -185,7 +185,7 @@ export function MetaAdsConnection({
       )}
 
       {!state.available && !connected ? (
-        <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
+        <p className="rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
           {isMaster ? (
             <>
               Falta o Config ID de anúncios. Crie uma configuração de login na Meta com a permissão{' '}

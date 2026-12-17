@@ -140,9 +140,9 @@ export default function PlatformOverviewPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard title="Contas" value={String(accounts.length)} icon={Building2} />
-            <MetricCard title="Leads" value={String(sum("leads"))} icon={Users} tone="blue" subtitle={`${sum("leads_ad")} de anúncio`} />
-            <MetricCard title="Valor dos negócios" value={money.format(sum("deal_value"))} icon={Wallet} tone="emerald" />
-            <MetricCard title="Agendamentos" value={String(sum("appointments"))} icon={CalendarDays} tone="amber" />
+            <MetricCard title="Leads" value={String(sum("leads"))} icon={Users} subtitle={`${sum("leads_ad")} de anúncio`} />
+            <MetricCard title="Valor dos negócios" value={money.format(sum("deal_value"))} icon={Wallet} />
+            <MetricCard title="Agendamentos" value={String(sum("appointments"))} icon={CalendarDays} />
           </div>
           {accounts.map((account) => (
             <article key={account.id} className="dash-panel p-5">

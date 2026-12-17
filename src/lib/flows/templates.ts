@@ -89,7 +89,7 @@ const WELCOME_MENU: FlowTemplate = {
       node_key: "welcome",
       node_type: "send_buttons",
       config: {
-        text: "Olá! 👋 Boas-vindas ao atendimento. Você já é cliente ou está chegando agora?",
+        text: "Olá! Boas-vindas ao atendimento. Você já é cliente ou está chegando agora?",
         footer_text: "Toque em uma opção para continuar.",
         buttons: [
           {
@@ -244,7 +244,7 @@ const LEAD_CAPTURE: FlowTemplate = {
       node_key: "intro",
       node_type: "send_message",
       config: {
-        text: "Olá! 👋 Vou fazer algumas perguntas rápidas para encaminhar você à pessoa certa.",
+        text: "Olá! Vou fazer algumas perguntas rápidas para encaminhar você à pessoa certa.",
         next_node_key: "ask_name",
       } as SendMessageNodeConfig,
     },

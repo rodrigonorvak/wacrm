@@ -122,7 +122,7 @@ export default function PlatformUsersPage() {
         </label>
         <div className="mb-4 grid grid-cols-2 gap-4">
           <MetricCard title={t("usersPage")} value={loading ? "…" : String(users.length)} icon={Users} />
-          <MetricCard title={t("unlinkedCount")} value={loading ? "…" : String(unlinkedCount)} icon={Unlink} tone="amber" />
+          <MetricCard title={t("unlinkedCount")} value={loading ? "…" : String(unlinkedCount)} icon={Unlink} />
         </div>
 
         {denied ? (

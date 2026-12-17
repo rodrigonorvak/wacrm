@@ -99,7 +99,7 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
   return (
     <section className="rounded-2xl border border-indigo-500/20 bg-white p-4 shadow-[0_8px_24px_rgb(15_23_42_/_4%)]">
       <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600">
+        <span className="flex shrink-0 text-indigo-600 [&_svg]:size-6">
           <FileSignature className="size-5" />
         </span>
         <div className="min-w-0 flex-1">

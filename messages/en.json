@@ -228,8 +228,8 @@
     "page": {
       "title": "Dashboard",
       "description": "Live analytics across conversations, contacts, deals, broadcasts, and automations.",
-      "greeting": "Hi, {name} 👋",
-      "greetingNoName": "Hi there 👋",
+      "greeting": "Hi, {name}",
+      "greetingNoName": "Hi there",
       "greetingHint": "Here's your CRM summary for today.",
       "activeConversations": "Active Conversations",
       "newContactsToday": "New Contacts Today",
@@ -2360,6 +2360,7 @@
       "whatsapp": "WhatsApp",
       "integrations": "Integrations",
       "templates": "Templates",
+      "agents": "AI agents",
       "quick-replies": "Quick replies",
       "fields": "Fields & tags",
       "deals": "CRM currency",

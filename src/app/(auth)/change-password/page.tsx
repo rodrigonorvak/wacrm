@@ -63,7 +63,7 @@ export default function ChangePasswordPage() {
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-primary/10">
+          <div className="mb-2 flex [&_svg]:size-6">
             <LockKeyhole className="size-6 text-primary" />
           </div>
           <CardTitle className="text-xl text-foreground">

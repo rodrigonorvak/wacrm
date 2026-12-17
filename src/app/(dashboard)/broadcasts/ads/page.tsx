@@ -198,28 +198,24 @@ export default function AdsPage() {
                   title="Conversas iniciadas"
                   value={number.format(totals.conversations)}
                   icon={MessageCircle}
-                  tone="emerald"
                   subtitle={each('conversations', 'conversa')}
                 />
                 <MetricCard
                   title="Leads"
                   value={number.format(totals.leads)}
                   icon={UserPlus}
-                  tone="blue"
                   subtitle={each('leads', 'lead')}
                 />
                 <MetricCard
                   title="Cliques no link"
                   value={number.format(totals.linkClicks)}
                   icon={MousePointerClick}
-                  tone="amber"
                   subtitle={each('linkClicks', 'clique')}
                 />
                 <MetricCard
                   title="Pessoas alcançadas"
                   value={number.format(totals.reach)}
                   icon={Eye}
-                  tone="blue"
                   subtitle={`${number.format(totals.impressions)} impressões`}
                 />
                 <div className="max-xl:col-span-2">
@@ -227,7 +223,6 @@ export default function AdsPage() {
                     title="Compras"
                     value={number.format(totals.purchases)}
                     icon={ShoppingBag}
-                    tone="emerald"
                     subtitle={totals.purchaseValue > 0 ? `${money(totals.purchaseValue)} em vendas` : undefined}
                   />
                 </div>

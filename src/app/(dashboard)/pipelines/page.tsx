@@ -1338,7 +1338,7 @@ export default function PipelinesPage() {
 
       {/* Board */}
       {pipelines.length === 0 ? (
-        <div className="border-border flex flex-col items-center justify-center rounded-xl border border-dashed py-20">
+        <div className="bg-card flex flex-col items-center justify-center rounded-3xl py-20">
           <GitBranch className="text-muted-foreground h-12 w-12" />
           <h3 className="text-foreground mt-4 text-lg font-medium">
             {t('noPipelinesYet')}

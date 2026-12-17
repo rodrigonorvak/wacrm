@@ -195,7 +195,7 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
 
           {/* Tags */}
           <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
               <TagIcon className="h-3 w-3" />
               {tSidebar("tags")}
             </div>
@@ -224,7 +224,7 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
 
           {/* Active Deals */}
           <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
               <Banknote className="h-3 w-3" />
               {tSidebar("deals")}
             </div>
@@ -267,7 +267,7 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
 
           {/* Notes */}
           <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
               <StickyNote className="h-3 w-3" />
               {tSidebar("notes")}
             </div>

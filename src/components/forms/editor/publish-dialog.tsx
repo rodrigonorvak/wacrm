@@ -110,7 +110,7 @@ export function PublishDialog({
         {step === "funnel" && (
           <div key="funnel" className="form-step-in flex max-h-[90dvh] flex-col">
             <div className="border-b border-border px-6 py-5">
-              <p className="text-xs font-semibold tracking-wide text-primary uppercase">Publicar · 1/2</p>
+              <p className="text-xs font-semibold text-primary">Publicar · 1/2</p>
               <DialogTitle className="mt-1 text-lg font-semibold">Para onde vão os leads?</DialogTitle>
               <p className="text-sm text-muted-foreground">Cada resposta vira um contato e um card no funil.</p>
             </div>
@@ -171,7 +171,7 @@ export function PublishDialog({
         {step === "mapping" && (
           <div key="mapping" className="form-step-in flex max-h-[90dvh] flex-col">
             <div className="border-b border-border px-6 py-5">
-              <p className="text-xs font-semibold tracking-wide text-primary uppercase">{firstPublish ? "Publicar · 2/2" : "Publicar alterações"}</p>
+              <p className="text-xs font-semibold text-primary">{firstPublish ? "Publicar · 2/2" : "Publicar alterações"}</p>
               <DialogTitle className="mt-1 text-lg font-semibold">Ligar respostas aos campos do lead</DialogTitle>
               <p className="text-sm text-muted-foreground">Escolha onde cada resposta aparece no lead. Campos novos são criados sozinhos.</p>
             </div>

@@ -231,24 +231,14 @@ export default function AiMonitorPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Monitor de IA</h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-600 uppercase">
-              <span className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-70" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-              </span>
-              Ao vivo
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="max-w-[60ch] text-[15px] text-muted-foreground">
             O que cada agente está fazendo agora: quem está atendendo, o que decidiu e quem passou para a equipe.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {updatedAt && <span>Atualizado {timeAgo(updatedAt.toISOString())}</span>}
           <Link
-            href="/agents"
+            href="/settings?tab=agents"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Settings2 className="size-4" />
@@ -259,12 +249,10 @@ export default function AiMonitorPage() {
 
       <div className="crm-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map(({ label, value, hint, icon: Icon }) => (
-          <div key={label} className="dash-panel dash-metric rounded-2xl border border-border bg-card p-4">
+          <div key={label} className="dash-panel px-5 py-[18px]">
             <div className="flex items-start justify-between gap-2">
               <span className="text-sm font-medium text-muted-foreground">{label}</span>
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Icon className="size-4" />
-              </span>
+              <Icon className="size-[18px] shrink-0 text-muted-foreground/60" />
             </div>
             <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
               {value === undefined ? '—' : value}
@@ -316,11 +304,6 @@ export default function AiMonitorPage() {
                       )}
                       style={{ ['--desk' as string]: agent.color }}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-6 top-0 h-[3px] rounded-b-full"
-                        style={{ backgroundColor: agent.color }}
-                      />
                       <div className="relative">
                         <span
                           className={cn(
@@ -450,7 +433,7 @@ export default function AiMonitorPage() {
                   {visibleConversations.map((conversation) => (
                     <li key={conversation.id}>
                       <Link
-                        href={`/inbox?conversation=${conversation.id}`}
+                        href={`/inbox?c=${conversation.id}`}
                         className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60"
                       >
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">

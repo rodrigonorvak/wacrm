@@ -576,7 +576,7 @@ function ConversationItem({
       onClick={handleClick}
       className={cn(
         "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50 [-webkit-tap-highlight-color:transparent]",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        isActive && "bg-muted"
       )}
     >
       {/* Avatar */}

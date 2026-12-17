@@ -1,7 +1,7 @@
 export const PLATFORM_FEATURES = [
   { key: "broadcasts", label: "Disparos", href: "/broadcasts" },
   { key: "automations", label: "Automações", href: "/automations" },
-  { key: "flows", label: "Fluxos (BETA)", href: "/flows" },
+  { key: "flows", label: "Fluxos", href: "/flows" },
   { key: "agents", label: "Agentes de IA", href: "/agents" },
 ] as const;
 

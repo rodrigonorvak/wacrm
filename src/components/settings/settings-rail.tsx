@@ -69,7 +69,7 @@ export function SettingsRail({
             className="flex shrink-0 gap-1 lg:mb-5 lg:flex-col lg:gap-0.5 last:lg:mb-0"
           >
             {label ? (
-              <div className="hidden px-3 pt-4 pb-2 text-[11px] font-semibold tracking-[0.045em] text-[#737780] uppercase lg:block">
+              <div className="hidden px-3 pt-4 pb-2 text-[11px] font-semibold text-[#737780] lg:block">
                 {t(`groups.${group}`)}
               </div>
             ) : null}
@@ -91,7 +91,7 @@ export function SettingsRail({
                     'relative flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap',
                     'lg:w-full lg:py-2',
                     isActive
-                      ? 'bg-primary/10 text-primary before:absolute before:top-2 before:bottom-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
+                      ? 'bg-primary/10 text-primary'
                       : 'text-[#4b5563] hover:bg-[#f4f7fb] hover:text-foreground',
                   )}
                 >

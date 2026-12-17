@@ -26,18 +26,15 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   ArrowLeft,
-  CircleDot,
   History,
   Loader2,
   PauseCircle,
   PlayCircle,
   Save,
   Trash2,
-  Workflow,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import {
   useFlowEditor,
   type BuilderState,
@@ -73,9 +70,6 @@ export function EditorHeader() {
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-          <Workflow className="h-[18px] w-[18px]" />
-        </span>
         <input
           value={state.name}
           onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))}
@@ -87,11 +81,10 @@ export function EditorHeader() {
         <StatusChip status={state.status} />
         {dirty && (
           <span
-            className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-amber-300"
+            className="shrink-0 text-[13px] text-muted-foreground"
             title={t("unsavedChanges")}
             aria-live="polite"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             {t("edited")}
           </span>
         )}
@@ -182,28 +175,21 @@ function StatusChip({ status }: { status: BuilderState["status"] }) {
   const t = useTranslations("Flows.header");
   const cfg = {
     draft: {
-      // Neutral, not amber — amber is reserved for the adjacent
-      // "Edited" dirty signal, so the two don't read as the same alert.
-      cls: "border-border bg-muted text-muted-foreground",
+      dot: "#d97706",
       label: t("statusDraft"),
     },
     active: {
-      cls: "border-emerald-600/40 bg-emerald-500/10 text-emerald-300",
+      dot: "#0b9b76",
       label: t("statusActive"),
     },
     archived: {
-      cls: "border-border bg-muted/50 text-muted-foreground",
+      dot: "#94a3b8",
       label: t("statusArchived"),
     },
   }[status];
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium",
-        cfg.cls,
-      )}
-    >
-      <CircleDot className="h-3 w-3" />
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+      <i aria-hidden className="size-2 rounded-full" style={{ backgroundColor: cfg.dot }} />
       {cfg.label}
     </span>
   );

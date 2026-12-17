@@ -80,7 +80,7 @@ export function PipelineList({
                     {((deal.labels?.length ?? 0) > 0 || deal.contact?.has_ad_referral || deal.needs_attention) && (
                       <span className="mb-1 flex flex-wrap gap-1">
                         {deal.needs_attention && (
-                          <span className="inline-flex h-4 max-w-full items-center rounded-full border border-orange-300/80 bg-orange-500/10 px-2 text-[10px] font-semibold leading-none text-orange-700">
+                          <span className="inline-flex h-4 max-w-full items-center text-[11px] font-semibold leading-none text-orange-700 dark:text-orange-300">
                             <span className="truncate">{attentionCaption(deal.attention_label, t("awaitingReply"))}</span>
                           </span>
                         )}

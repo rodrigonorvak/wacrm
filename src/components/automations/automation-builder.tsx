@@ -107,26 +107,25 @@ interface StepMeta {
   label: string
   icon: typeof Zap
   /** Left-border accent color per spec. */
-  border: string
 }
 
 const STEP_META: Record<AutomationStepType, StepMeta> = {
-  send_message: { label: "send_message", icon: MessageSquare, border: "border-l-primary" },
-  send_buttons: { label: "send_buttons", icon: MousePointerClick, border: "border-l-primary" },
-  send_list: { label: "send_list", icon: List, border: "border-l-primary" },
-  send_template: { label: "send_template", icon: FileText, border: "border-l-primary" },
-  send_email: { label: "send_email", icon: Mail, border: "border-l-primary" },
-  add_tag: { label: "add_tag", icon: Tag, border: "border-l-primary" },
-  remove_tag: { label: "remove_tag", icon: TagIcon, border: "border-l-primary" },
-  assign_conversation: { label: "assign_conversation", icon: UserCheck, border: "border-l-primary" },
-  update_contact_field: { label: "update_contact_field", icon: PencilLine, border: "border-l-primary" },
-  create_deal: { label: "create_deal", icon: Briefcase, border: "border-l-primary" },
-  send_to_pipeline: { label: "send_to_pipeline", icon: Briefcase, border: "border-l-primary" },
-  move_deal_on_reply: { label: "move_deal_on_reply", icon: Briefcase, border: "border-l-primary" },
-  wait: { label: "wait", icon: Hourglass, border: "border-l-border" },
-  condition: { label: "condition", icon: GitBranch, border: "border-l-amber-500" },
-  send_webhook: { label: "send_webhook", icon: Webhook, border: "border-l-primary" },
-  close_conversation: { label: "close_conversation", icon: CircleSlash, border: "border-l-primary" },
+  send_message: { label: "send_message", icon: MessageSquare },
+  send_buttons: { label: "send_buttons", icon: MousePointerClick },
+  send_list: { label: "send_list", icon: List },
+  send_template: { label: "send_template", icon: FileText },
+  send_email: { label: "send_email", icon: Mail },
+  add_tag: { label: "add_tag", icon: Tag },
+  remove_tag: { label: "remove_tag", icon: TagIcon },
+  assign_conversation: { label: "assign_conversation", icon: UserCheck },
+  update_contact_field: { label: "update_contact_field", icon: PencilLine },
+  create_deal: { label: "create_deal", icon: Briefcase },
+  send_to_pipeline: { label: "send_to_pipeline", icon: Briefcase },
+  move_deal_on_reply: { label: "move_deal_on_reply", icon: Briefcase },
+  wait: { label: "wait", icon: Hourglass },
+  condition: { label: "condition", icon: GitBranch },
+  send_webhook: { label: "send_webhook", icon: Webhook },
+  close_conversation: { label: "close_conversation", icon: CircleSlash },
 }
 
 const ADDABLE_STEPS: AutomationStepType[] = [
@@ -900,17 +899,15 @@ function TriggerCard({
     // Card width: full on mobile, fixed 320px on sm+. The canvas wrapper
     // (max-w-2xl + px-4) keeps this tidy on tablet/desktop.
     <div className={cn("z-10 w-full max-w-[320px] sm:w-80", type === "lead_silence" && "max-w-md sm:w-[28rem]")}>
-      <div className="rounded-lg border border-border border-l-4 border-l-blue-500 bg-card shadow-lg">
+      <div className="rounded-2xl border border-border bg-card shadow-lg">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex w-full items-center gap-3 px-4 py-3 text-left"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-500/10 text-blue-400">
-            <Zap className="h-4 w-4" />
-          </div>
+          <Zap className="size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] uppercase tracking-wide text-blue-300">{t("trigger")}</div>
+            <div className="text-xs text-muted-foreground">{t("trigger")}</div>
             <div className="truncate text-sm font-medium text-foreground">
               {t(`triggers.${type}.label`)}
             </div>
@@ -1308,10 +1305,7 @@ function StepRenderer({
     <>
       <div className={cn("z-10 flex min-w-0 flex-col", width)}>
         <div
-          className={cn(
-            "rounded-lg border border-border border-l-4 bg-card shadow-lg",
-            meta.border,
-          )}
+          className="rounded-2xl border border-border bg-card shadow-lg"
         >
           <button
             type="button"
@@ -1319,11 +1313,9 @@ function StepRenderer({
             className="flex w-full items-center gap-3 px-4 py-3 text-left"
           >
             <GripVertical className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              <Icon className="h-4 w-4" />
-            </div>
+            <Icon className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+              <div className="text-[11px] text-muted-foreground">
                 {isCondition
                   ? t("stepKinds.condition")
                   : step.step_type === "wait"
@@ -1443,7 +1435,7 @@ function BranchColumn({
 }) {
   return (
     <div className="flex min-w-0 flex-col items-center">
-      <div className={cn("mb-2 text-[11px] font-semibold uppercase", color)}>{label}</div>
+      <div className={cn("mb-2 text-[11px] font-semibold", color)}>{label}</div>
       {children}
     </div>
   )

@@ -420,7 +420,7 @@ function StageColumn({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72 p-1.5">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide uppercase">
+                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold">
                     {t("columnRole")}
                   </DropdownMenuLabel>
                   {STAGE_ROLE_OPTIONS.map(({ type, icon: Icon, tone }) => {
@@ -458,7 +458,7 @@ function StageColumn({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator className="my-1.5" />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide uppercase">
+                  <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] font-semibold">
                     {t("columnColor")}
                   </DropdownMenuLabel>
                   <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">

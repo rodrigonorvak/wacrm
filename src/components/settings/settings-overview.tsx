@@ -179,7 +179,6 @@ export function SettingsOverview({
   const displayName = profile?.full_name || profile?.email || t('yourAccount');
   const initial = (profile?.full_name || profile?.email || 'U').charAt(0).toUpperCase();
   const roleMeta = accountRole ? ROLE_META[accountRole] : null;
-  const RoleIcon = roleMeta?.icon;
 
   const currencyLabel = t('currencyBRL');
   const { state: glass } = useGlassTheme(accountId);
@@ -222,6 +221,7 @@ export function SettingsOverview({
         </>
       ),
     },
+    { section: 'agents', loading: false, subtitle: 'Configuração, testes e uso da IA' },
     {
       section: 'members',
       loading: countsLoading,
@@ -299,9 +299,8 @@ export function SettingsOverview({
             </div>
           ) : null}
         </div>
-        {roleMeta && RoleIcon ? (
+        {roleMeta ? (
           <SettingsChip variant={roleMeta.variant}>
-            <RoleIcon />
             {tRoles(accountRole!)}
           </SettingsChip>
         ) : null}
@@ -324,7 +323,7 @@ export function SettingsOverview({
                 phoneOnly && 'lg:hidden',
               )}
             >
-              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-primary max-lg:mt-0 max-lg:size-11 max-lg:rounded-full max-lg:bg-primary/10">
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-primary max-lg:mt-0 max-lg:size-11 max-lg:rounded-full max-lg:bg-muted max-lg:text-foreground">
                 <Icon className="size-4 max-lg:size-5" />
               </span>
               <span className="min-w-0 flex-1">

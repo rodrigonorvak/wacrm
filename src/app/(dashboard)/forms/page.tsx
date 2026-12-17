@@ -131,7 +131,7 @@ export default function FormsPage() {
           </div>
         ) : forms.length === 0 ? (
           <div className="flex flex-col items-center py-16 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <span className="flex text-primary [&_svg]:size-6">
               <ClipboardList className="size-7" />
             </span>
             <h2 className="mt-4 text-lg font-semibold text-foreground">Crie seu primeiro formulário</h2>
@@ -158,7 +158,7 @@ export default function FormsPage() {
                     <p className="flex items-center gap-2">
                       <span className="truncate font-semibold text-foreground">{form.title}</span>
                       {form.status !== "published" && (
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                           Rascunho
                         </span>
                       )}

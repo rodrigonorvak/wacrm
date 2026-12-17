@@ -525,7 +525,7 @@ function SortableEmailBlock({
       } ${isDragging ? 'z-20 opacity-70' : ''}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-        <span className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+        <span className="text-[11px] font-semibold text-slate-500">
           {label}
         </span>
         <div className="flex items-center gap-1">

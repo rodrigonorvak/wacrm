@@ -228,8 +228,8 @@
     "page": {
       "title": "대시보드",
       "description": "대화, 연락처, 딜, 브로드캐스트, 자동화 전반의 실시간 분석입니다.",
-      "greeting": "안녕하세요, {name}님 👋",
-      "greetingNoName": "안녕하세요 👋",
+      "greeting": "안녕하세요, {name}님",
+      "greetingNoName": "안녕하세요",
       "greetingHint": "오늘의 CRM 요약입니다.",
       "activeConversations": "진행 중인 대화",
       "newContactsToday": "오늘의 신규 연락처",
@@ -2360,6 +2360,7 @@
       "whatsapp": "WhatsApp",
       "integrations": "통합",
       "templates": "템플릿",
+      "agents": "AI 에이전트",
       "quick-replies": "빠른 답장",
       "fields": "필드 & 태그",
       "deals": "CRM 통화",

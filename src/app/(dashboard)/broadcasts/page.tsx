@@ -186,8 +186,7 @@ export default function BroadcastsPage() {
 
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-[15px] text-muted-foreground">
             {t('subtitle')}
           </p>
         </div>
@@ -284,7 +283,7 @@ export default function BroadcastsPage() {
                     </TableCell>
                     <TableCell>
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${status.classes}`}
+                        className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${status.classes}`}
                       >
                         {status.pulse && (
                           <span className="relative flex h-1.5 w-1.5">

@@ -44,7 +44,7 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
       {
         step_type: 'send_message',
         step_config: {
-          text: "Oi! 👋 Obrigado por entrar em contato. Já vamos te responder.",
+          text: "Oi! Obrigado por entrar em contato. Já vamos te responder.",
         },
       },
       {

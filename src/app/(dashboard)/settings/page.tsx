@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { useAuth } from '@/hooks/use-auth';
+import { AgentsPanel } from '@/components/agents/agents-panel';
 import { useGlassTheme } from '@/hooks/use-glass-theme';
 import { useIsPhone } from '@/hooks/use-is-phone';
 import { SettingsRail } from '@/components/settings/settings-rail';
@@ -120,6 +121,7 @@ function SettingsPageInner() {
     ) : (
       <IntegrationsOverview onOpenMeta={openMetaIntegration} />
     ),
+    agents: <AgentsPanel />,
     templates: <TemplateManager />,
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,

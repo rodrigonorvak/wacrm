@@ -281,8 +281,8 @@ export default function PlatformAccountPage() {
           <>
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <MetricCard title={t("members")} value={String(detail.members.length)} icon={Users} subtitle={`${t("created")}: ${formatDate(detail.account.created_at)}`} />
-              <MetricCard title={t("contacts")} value={String(detail.usage_summary.contacts)} icon={Contact} tone="blue" />
-              <MetricCard title={t("conversations")} value={String(detail.usage_summary.conversations)} icon={MessageSquare} tone="emerald" />
+              <MetricCard title={t("contacts")} value={String(detail.usage_summary.contacts)} icon={Contact} />
+              <MetricCard title={t("conversations")} value={String(detail.usage_summary.conversations)} icon={MessageSquare} />
             </section>
 
             {isOwner && <section className="dash-panel mt-5 p-5">

@@ -87,7 +87,7 @@ export function AdsPortfolios({
   return (
     <section className="dash-panel p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
+        <span className="flex shrink-0 text-blue-600 [&_svg]:size-6">
           <Megaphone className="size-5" />
         </span>
         <div className="min-w-0 flex-1 basis-56">

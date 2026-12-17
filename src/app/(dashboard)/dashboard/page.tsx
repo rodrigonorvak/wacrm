@@ -149,14 +149,14 @@ export default function DashboardPage() {
 
       <div className="space-y-6 max-lg:hidden">
       {/* Greeting + date */}
-      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+      <div className="flex items-end justify-between gap-6">
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <h2 className="truncate text-3xl font-semibold tracking-tight text-foreground">
             {firstName ? t('greeting', { name: firstName }) : t('greetingNoName')}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t('greetingHint')}</p>
+          <p className="mt-1 text-[15px] text-muted-foreground first-letter:uppercase">{today}</p>
         </div>
-        <p className="shrink-0 text-sm text-muted-foreground capitalize">{today}</p>
+        <QuickActions />
       </div>
 
       <div className="crm-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
@@ -170,13 +170,12 @@ export default function DashboardPage() {
               title={t('activeConversations')}
               value={metrics.activeConversations.current.toLocaleString()}
               icon={MessageSquare}
-              tone="primary"
               delta={{
                 sign: metrics.activeConversations.previous,
                 label: deltaLabel(
                   metrics.activeConversations.previous, 
                   t('newTodayVsYesterday'), 
-                  t('noChange', { suffix: t('newTodayVsYesterday') })
+                  t('noChange', { suffix: t('vsYesterday') })
                 ),
               }}
             />
@@ -184,7 +183,6 @@ export default function DashboardPage() {
               title={t('newContactsToday')}
               value={metrics.newContactsToday.current.toLocaleString()}
               icon={UserPlus}
-              tone="blue"
               delta={{
                 sign:
                   metrics.newContactsToday.current - metrics.newContactsToday.previous,
@@ -199,7 +197,6 @@ export default function DashboardPage() {
               title={t('adLeadsToday')}
               value={metrics.adLeadsToday.current.toLocaleString()}
               icon={Megaphone}
-              tone="primary"
               delta={{
                 sign: metrics.adLeadsToday.current - metrics.adLeadsToday.previous,
                 label: deltaLabel(
@@ -213,7 +210,6 @@ export default function DashboardPage() {
               title={t('organicLeadsToday')}
               value={metrics.organicLeadsToday.current.toLocaleString()}
               icon={Leaf}
-              tone="emerald"
               delta={{
                 sign: metrics.organicLeadsToday.current - metrics.organicLeadsToday.previous,
                 label: deltaLabel(
@@ -227,14 +223,12 @@ export default function DashboardPage() {
               title={t('openDealsValue')}
               value={formatCurrency(metrics.openDealsValue, defaultCurrency)}
               icon={Banknote}
-              tone="emerald"
               subtitle={t('openDeals', { count: metrics.openDealsCount })}
             />
             <MetricCard
               title={t('messagesSentToday')}
               value={metrics.messagesSentToday.current.toLocaleString()}
               icon={Send}
-              tone="amber"
               delta={{
                 sign:
                   metrics.messagesSentToday.current - metrics.messagesSentToday.previous,
@@ -248,9 +242,6 @@ export default function DashboardPage() {
           </>
         )}
       </div>
-
-      {/* Quick actions */}
-      <QuickActions />
 
       {/* Charts row */}
       {/* items-stretch (the grid default) stretches the two columns to

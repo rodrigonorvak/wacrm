@@ -56,7 +56,7 @@ function EventRow({ event, noName, status }: { event: CalendarEvent; noName: str
       <span className="w-[46px] shrink-0 text-[15px] font-semibold text-foreground tabular-nums">
         {event.start.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}
       </span>
-      <span aria-hidden="true" className={cn("h-10 w-1 shrink-0 rounded-full", deal ? "bg-primary" : "bg-violet-500")} />
+      <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", deal ? "bg-primary" : "bg-slate-400")} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-semibold text-foreground">{event.name || noName}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">

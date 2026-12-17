@@ -70,7 +70,7 @@ export function PushSetup() {
         <X className="size-4" />
       </button>
       <div className="flex gap-3 pr-6">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="flex shrink-0 text-primary [&_svg]:size-6">
           <BellRing className="size-5" />
         </span>
         <div>

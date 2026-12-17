@@ -1034,7 +1034,7 @@ export function DealForm({
 
             {deal && (
               <div className="border-border bg-muted/50 space-y-2 rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
+                <p className="text-muted-foreground text-xs font-medium">
                   {t('status')}
                 </p>
                 <div className="flex gap-2">

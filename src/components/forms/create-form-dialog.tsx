@@ -135,10 +135,10 @@ export function CreateFormDialog({
         ) : (
           tutorial && (
             <div key={step} className="form-step-in p-6">
-              <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+              <p className="text-xs font-semibold text-primary">
                 Como criar seu formulário · {step}/3
               </p>
-              <span className="mt-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <span className="mt-4 flex text-primary [&_svg]:size-6">
                 <tutorial.icon className="size-6" />
               </span>
               <DialogTitle className="mt-4 text-lg font-semibold">{tutorial.title}</DialogTitle>

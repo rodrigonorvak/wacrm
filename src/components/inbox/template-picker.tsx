@@ -234,7 +234,7 @@ export function TemplatePicker({
                           {tCategories(t.category)}
                         </Badge>
                         {t.language && (
-                          <span className="text-[10px] uppercase text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             {t.language}
                           </span>
                         )}

@@ -193,7 +193,7 @@ export default function FlowRunsPage() {
       </p>
 
       {runs.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-dashed border-border bg-card/50 px-6 py-12 text-center text-sm text-muted-foreground">
+        <div className="mt-6 rounded-lg bg-card px-6 py-12 text-center text-sm text-muted-foreground">
           {t("emptyState")}
         </div>
       ) : (

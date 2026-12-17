@@ -13,11 +13,10 @@ import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
   Activity,
-  Bot,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
   ClipboardList,
-  Crown,
   GitBranch,
   LayoutDashboard,
   LockKeyhole,
@@ -25,53 +24,19 @@ import {
   MessageSquare,
   Radio,
   Settings,
-  Shield,
   User,
-  UserCog,
   Users,
-  UsersRound,
   Workflow,
   X,
   Zap,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
-// Per-role chip metadata used in the sidebar's account strip + the
-// Members tab roster. Keeping this near both consumers in a single
-// place avoids drift between the two surfaces — when a designer
-// wants to recolour "agent" rows, this is the one diff.
-const ROLE_CHIP: Record<
-  AccountRole,
-  { icon: typeof Crown; labelKey: string; className: string }
-> = {
-  owner: {
-    icon: Crown,
-    labelKey: "roleOwner",
-    // Amber: scarce, immutable, "the boss" — gets visual emphasis.
-    className:
-      "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  },
-  admin: {
-    icon: Shield,
-    labelKey: "roleAdmin",
-    // Primary-tinted: significant but not as scarce as owner.
-    className:
-      "border-primary/40 bg-primary/10 text-primary",
-  },
-  agent: {
-    icon: UserCog,
-    labelKey: "roleAgent",
-    // Neutral slate: the operational default.
-    className:
-      "border-border bg-muted text-foreground",
-  },
-  viewer: {
-    icon: User,
-    labelKey: "roleViewer",
-    // Muted slate: read-only role; visually quieter than agent.
-    className:
-      "border-border bg-card text-muted-foreground",
-  },
+const ROLE_LABEL: Record<AccountRole, string> = {
+  owner: "roleOwner",
+  admin: "roleAdmin",
+  agent: "roleAgent",
+  viewer: "roleViewer",
 };
 import {
   Avatar,
@@ -91,15 +56,8 @@ export interface NavItem {
   labelKey: string;
   icon: typeof LayoutDashboard;
   feature?: PlatformFeatureKey;
-  /**
-   * When true, the nav row renders a small "Beta" chip after the label.
-   * Purely informational — doesn't affect routing or access.
-   */
-  beta?: boolean;
   /** Section heading shown above the first item of each group. */
   section?: string;
-  /** Shows a pulsing "Ao vivo" chip after the label. */
-  live?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -108,13 +66,12 @@ export const navItems: NavItem[] = [
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare, section: "Atendimento" },
   { href: "/contacts", labelKey: "contacts", icon: Users, section: "Atendimento" },
-  { href: "/monitor", labelKey: "aiMonitor", icon: Activity, section: "Atendimento", live: true },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot, feature: "agents", section: "Atendimento" },
+  { href: "/monitor", labelKey: "aiMonitor", icon: Activity, section: "Atendimento" },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, section: "Vendas" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, feature: "broadcasts", section: "Marketing" },
   { href: "/forms", labelKey: "forms", icon: ClipboardList, section: "Marketing" },
   { href: "/automations", labelKey: "automations", icon: Zap, feature: "automations", section: "Marketing" },
-  { href: "/flows", labelKey: "flows", icon: Workflow, feature: "flows", beta: true, section: "Marketing" },
+  { href: "/flows", labelKey: "flows", icon: Workflow, feature: "flows", section: "Marketing" },
 ];
 
 const bottomNavItems = [
@@ -194,7 +151,6 @@ export function Sidebar({
     "/calendar",
     "/broadcasts",
     "/flows",
-    "/agents",
   ]);
 
   useEffect(() => {
@@ -285,7 +241,7 @@ export function Sidebar({
             aria-label={collapsed ? "Abrir barra lateral" : "Fechar barra lateral"}
             className={cn("flex h-9 w-9 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white", collapsed ? "absolute right-1" : "", "hidden lg:flex")}
           >
-            <span className="text-lg leading-none">{collapsed ? "›" : "‹"}</span>
+            <ChevronLeft className={cn("size-[18px] transition-transform duration-300", collapsed && "rotate-180")} />
           </button>
           <button
             type="button"
@@ -298,7 +254,7 @@ export function Sidebar({
         </div>
 
         {/* Main navigation */}
-        <nav className={cn("flex-1 overflow-y-auto py-4", collapsed ? "lg:px-0" : "lg:px-0")}>
+        <nav className={cn("crm-sidebar-nav flex-1 overflow-y-auto pt-4 pb-7")}>
           <ul className="flex flex-col gap-1">
             {navItems.map((item, index) => {
               const sectionStart =
@@ -309,7 +265,7 @@ export function Sidebar({
                 <li
                   aria-hidden="true"
                   className={cn(
-                    "crm-sidebar-section mt-3 px-6 pb-0.5 text-[10px] font-bold tracking-[0.14em] uppercase text-white/55",
+                    "crm-sidebar-section mt-3 px-6 pb-0.5 text-xs font-medium text-white/55",
                     collapsed && "lg:mx-auto lg:mt-2 lg:h-px lg:w-8 lg:overflow-hidden lg:bg-white/20 lg:p-0 lg:text-transparent",
                   )}
                 >
@@ -350,18 +306,6 @@ export function Sidebar({
                   <span className={cn("flex-1 text-left", collapsed ? "lg:hidden" : "")}>{t(item.labelKey as string)}</span>
                   {isNavLocked ? (
                     <LockKeyhole className={cn("size-3.5 shrink-0", collapsed ? "lg:hidden" : "")} />
-                  ) : item.beta && !collapsed ? (
-                    <span
-                      aria-label={t("beta")}
-                      className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300"
-                    >
-                      {t("beta")}
-                    </span>
-                  ) : item.live && !collapsed ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-700 uppercase">
-                      <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
-                      Ao vivo
-                    </span>
                   ) : null}
                   {showUnreadDot && !collapsed && (
                     <span
@@ -407,22 +351,23 @@ export function Sidebar({
                       <item.icon className="h-4 w-4" />
                       <span className={cn("flex-1 text-left", collapsed ? "lg:hidden" : "")}>{t(item.labelKey as string)}</span>
                       <ChevronDown
-                        className={cn("size-3.5 shrink-0 transition-transform", campaignsOpen && "rotate-180", collapsed ? "lg:hidden" : "")}
+                        className={cn("size-3.5 shrink-0 transition-transform duration-300", campaignsOpen && "rotate-180", collapsed ? "lg:hidden" : "")}
                       />
                     </button>
-                    {campaignsOpen && !collapsed && (
-                      <ul className="mt-1 flex flex-col gap-0.5">
+                    {!collapsed && (
+                      <div className="crm-sidebar-sub" data-open={campaignsOpen} inert={!campaignsOpen}>
+                      <ul className="flex min-h-0 flex-col gap-0.5 overflow-hidden">
                         {subItems.map((sub) => (
                           <li key={sub.key}>
                             {sub.href ? (
                               <Link
                                 href={sub.href}
                                 className={cn(
-                                  "flex items-center gap-3 py-2 pl-10 pr-3 text-sm transition-none",
+                                  "mr-3 ml-12 flex items-center rounded-xl px-3 py-1.5 text-sm transition-colors",
                                   (sub.key === "email" && emailActive) ||
                                     (sub.key === "ads" && adsActive) ||
                                     (sub.key === "whatsapp" && onCampaignsRoute && !emailActive && !adsActive)
-                                    ? "font-semibold text-white"
+                                    ? "bg-white/15 font-medium text-white"
                                     : "text-white/65 hover:bg-white/10 hover:text-white",
                                 )}
                               >
@@ -431,17 +376,16 @@ export function Sidebar({
                             ) : (
                               <span
                                 aria-disabled="true"
-                                className="flex items-center justify-between gap-2 py-2 pl-10 pr-3 text-sm text-white/40"
+                                className="mr-3 ml-12 flex items-baseline gap-1.5 px-3 py-1.5 text-sm text-white/45"
                               >
                                 {sub.label}
-                                <span className="rounded-full border border-white/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider">
-                                  {t("comingSoon")}
-                                </span>
+                                <span className="text-xs lowercase">({t("comingSoon")})</span>
                               </span>
                             )}
                           </li>
                         ))}
                       </ul>
+                      </div>
                     )}
                   </li>
                 </Fragment>
@@ -559,33 +503,10 @@ export function Sidebar({
               below; for renamed or shared accounts it tells the user
               which account they're acting in. */}
           {showAccountStrip && account?.name && !collapsed ? (
-            <div className="mb-2 flex items-center gap-2 px-3 text-xs text-white/70">
-              <UsersRound className="size-3.5 shrink-0" />
-              {/* `title=` exposes the full name on hover when it
-                  gets truncated (long account names + narrow
-                  sidebars). Cheap a11y win. */}
-              <span className="truncate" title={account.name}>
-                {account.name}
-              </span>
-              {accountRole ? (
-                // Always render the chip — owners used to be
-                // invisible here, which made them indistinguishable
-                // from admins at a glance. Now everyone sees their
-                // role (with a colour cue) regardless of tier.
-                (() => {
-                  const meta = ROLE_CHIP[accountRole];
-                  const Icon = meta.icon;
-                  return (
-                    <span
-                      className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${meta.className}`}
-                    >
-                      <Icon className="size-3" />
-                      {t(meta.labelKey as string)}
-                    </span>
-                  );
-                })()
-              ) : null}
-            </div>
+            <p className="mb-1 truncate px-3 text-xs text-white/60" title={account.name}>
+              <span className="font-medium text-white/85">{account.name}</span>
+              {accountRole ? `, ${t(ROLE_LABEL[accountRole]).toLocaleLowerCase()}` : null}
+            </p>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/10 focus:bg-white/10 focus:outline-none data-popup-open:bg-white/10">

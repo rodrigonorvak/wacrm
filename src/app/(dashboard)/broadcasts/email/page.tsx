@@ -295,7 +295,7 @@ export default function EmailCampaignsPage() {
             </div>
           ) : campaigns.length === 0 ? (
             <div className="bg-card border-border flex flex-col items-center rounded-lg border px-6 py-16 text-center">
-              <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-xl">
+              <span className="text-primary flex [&_svg]:size-6">
                 <Mail className="size-6" />
               </span>
               <h2 className="text-foreground mt-4 font-semibold">{t('emptyTitle')}</h2>

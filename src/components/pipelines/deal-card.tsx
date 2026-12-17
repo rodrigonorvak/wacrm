@@ -127,12 +127,12 @@ export function DealCard({
       {(labels.length > 0 || deal.contact?.has_ad_referral || deal.needs_attention || scheduledDue || followUpDue) && (
         <div className="mb-1.5 flex flex-wrap gap-1 pr-7">
           {deal.needs_attention && (
-            <span className="inline-flex h-4 max-w-full items-center rounded-full border border-orange-300/80 bg-orange-500/10 px-2 text-[10px] font-semibold leading-none text-orange-700">
+            <span className="inline-flex h-4 max-w-full items-center text-[11px] font-semibold leading-none text-orange-700 dark:text-orange-300">
               <span className="truncate">{attentionCaption(deal.attention_label, t("awaitingReply"))}</span>
             </span>
           )}
           {(followUpDue || scheduledDue) && !deal.needs_attention && (
-            <span className="inline-flex h-4 max-w-full items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-[10px] font-semibold leading-none text-primary">
+            <span className="inline-flex h-4 max-w-full items-center text-[11px] font-semibold leading-none text-primary">
               <span className="truncate">
                 {followUpDue
                   ? t("followUpToday")
@@ -208,7 +208,7 @@ export function DealCard({
             <div className="group/note relative ml-auto inline-flex shrink-0">
               <StickyNote className="size-4 text-yellow-500" aria-label="Nota interna" />
               <div className="pointer-events-none absolute bottom-full right-0 z-50 mb-1 hidden w-56 max-w-[70vw] whitespace-pre-wrap break-words rounded-md border border-border bg-popover p-2 text-xs font-normal text-popover-foreground shadow-lg group-hover/note:block">
-                <span className="mb-0.5 block text-[10px] font-semibold uppercase text-muted-foreground">Última nota</span>
+                <span className="mb-0.5 block text-[11px] font-semibold text-muted-foreground">Última nota</span>
                 <span className="line-clamp-6">{deal.last_note}</span>
               </div>
             </div>

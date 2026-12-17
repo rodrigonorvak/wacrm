@@ -112,8 +112,26 @@ html[data-visual="glass"] .inbox-message-outgoing {
   background:
     radial-gradient(120% 40% at 0% 0%, rgb(255 255 255 / 8%), transparent 60%),
     linear-gradient(to bottom, #e10073 0%, #c80066 55%, #9c004f 100%);
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
+}
+
+/* Scrolls without a bar; the list fades out where it continues. */
+.crm-sidebar-nav {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+.crm-sidebar-nav::-webkit-scrollbar { display: none; }
+
+.crm-sidebar-sub {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.crm-sidebar-sub[data-open="true"] {
+  grid-template-rows: 1fr;
+  margin-top: 4px;
+  opacity: 1;
 }
 
 .crm-sidebar-item {
@@ -122,6 +140,10 @@ html[data-visual="glass"] .inbox-message-outgoing {
   margin-left: 20px;
   min-height: 44px;
   border-radius: 16px 0 0 16px;
+}
+
+@media (min-width: 1024px) {
+  .crm-sidebar-item { min-height: 40px; }
 }
 
 .crm-sidebar-item-active {
@@ -287,24 +309,6 @@ html[data-visual="glass"] .inbox-message-outgoing {
   border-bottom: 1px solid var(--border);
 }
 
-/* Metric tile: left accent stripe, no blur / no lift animation. */
-.dash-metric {
-  position: relative;
-  overflow: hidden;
-}
-
-.dash-metric::before {
-  position: absolute;
-  top: 0.85rem;
-  bottom: 0.85rem;
-  left: 0;
-  width: 3px;
-  border-radius: 9999px;
-  background: var(--metric-tone, var(--primary));
-  content: "";
-  opacity: 0.85;
-}
-
 html[data-visual="glass"] .app-canvas {
   background: transparent;
 }
@@ -314,9 +318,6 @@ html[data-visual="glass"] .dash-panel {
   box-shadow: none;
 }
 
-html[data-visual="glass"] .dash-metric::before {
-  opacity: 1;
-}
 }
 
 /* ---- ACCENT: primary color ----
@@ -925,14 +926,6 @@ html[data-visual="glass"] .crm-mobile-tab-active {
 }
 
 /* Sidebar: icons nudge on hover, active pill eases in. */
-.crm-sidebar-item svg {
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.crm-sidebar-item:hover svg {
-  transform: scale(1.12) rotate(-4deg);
-}
-
 .crm-sidebar-item-active {
   animation: crm-fade 0.3s ease both;
 }
@@ -1017,7 +1010,6 @@ html[data-visual="glass"] .crm-mobile-tab-active {
   }
 
   .dash-metric:hover,
-  .crm-sidebar-item:hover svg,
   [data-slot="button"]:active:not(:disabled) {
     transform: none !important;
   }
@@ -1675,3 +1667,12 @@ html[data-visual="glass"] .wa-in { background-color: #202c33; color: #e9edef; }
 html[data-visual="glass"] .wa-out { background-color: #005c4b; color: #e9edef; }
 html[data-visual="glass"] .wa-link { color: #21c8a2; }
 html[data-visual="glass"] .wa-field { background-color: rgb(255 90 168 / 20%); color: #ff9ccb; }
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-sidebar-sub { transition: none; }
+}
+
+/* Barra de ações dos contatos escolhidos. */
+.bulk-bar { animation: bulk-bar 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes bulk-bar { from { opacity: 0; transform: translate(0, 24px); } }
+@media (prefers-reduced-motion: reduce) { .bulk-bar { animation: none; } }

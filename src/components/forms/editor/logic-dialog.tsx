@@ -41,7 +41,7 @@ export function LogicDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 p-0 sm:max-w-lg">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="flex text-primary [&_svg]:size-6">
             <GitFork className="size-4.5" />
           </span>
           <div>

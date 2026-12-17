@@ -144,7 +144,7 @@ export function QuickRepliesManager() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl bg-muted/50 py-10 text-center text-sm text-muted-foreground">
           {t("empty")}
         </p>
       ) : (

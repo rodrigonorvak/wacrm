@@ -27,14 +27,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-card/40 px-4 py-6 text-center',
+        'flex h-full min-h-40 flex-col items-center justify-center gap-1.5 px-4 py-6 text-center',
         className,
       )}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="h-5 w-5" />
-      </div>
-      <p className="text-sm font-medium text-muted-foreground">{title || defaultTitle}</p>
+      <Icon className="mb-1 size-6 text-muted-foreground/50" />
+      <p className="text-sm font-medium text-foreground">{title || defaultTitle}</p>
       {hint && <p className="max-w-xs text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
