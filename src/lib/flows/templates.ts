@@ -77,7 +77,7 @@ const WELCOME_MENU: FlowTemplate = {
     "Cumprimente quem enviar uma palavra-chave e encaminhe a conversa ao atendente adequado para clientes novos ou atuais.",
   icon: "MessageSquare",
   trigger_type: "keyword",
-  trigger_config: { keywords: ["support", "help", "hi"], match_type: "contains" },
+  trigger_config: { keywords: ["oi", "olá", "ajuda", "atendimento"], match_type: "contains" },
   entry_node_id: "start",
   nodes: [
     {
@@ -133,7 +133,7 @@ const FAQ_BOT: FlowTemplate = {
   icon: "HelpCircle",
   trigger_type: "keyword",
   trigger_config: {
-    keywords: ["faq", "question", "info"],
+    keywords: ["dúvida", "informação", "horário", "preço"],
     match_type: "contains",
   },
   entry_node_id: "start",
@@ -195,7 +195,7 @@ const FAQ_BOT: FlowTemplate = {
       node_key: "answer_pricing",
       node_type: "send_message",
       config: {
-        text: "Nossos preços começam em US$ 9 por mês. Acesse https://example.com/pricing para ver os detalhes.",
+        text: "Os valores dependem do que você precisa. Escreva aqui os seus preços ou o link da sua página.",
         next_node_key: "end",
       } as SendMessageNodeConfig,
     },

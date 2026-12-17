@@ -5,29 +5,9 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import type { Notification } from "@/types";
-import { AlarmClock, Bell, CalendarClock, CheckCheck, Loader2, Megaphone, MessageCircle, UserPlus } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { NotificationFeed, hrefOf } from "@/components/notifications/notification-feed";
 import { toast } from "sonner";
-
-// Icon per notification type. Only one type exists today
-// (conversation_assigned) but this keeps future types a one-line add.
-const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
-  conversation_assigned: UserPlus,
-  deal_reminder: AlarmClock,
-  lead_awaiting: MessageCircle,
-  platform_message: Megaphone,
-  follow_up_due: CalendarClock,
-};
-
-/** Where the notice leads, if anywhere. */
-function hrefOf(n: Notification): string | undefined {
-  if (n.conversation_id) return `/inbox?c=${n.conversation_id}`;
-  if (!n.deal_id) return undefined;
-  return `/pipelines/${n.deal_id}${n.pipeline_id ? `?pipeline=${encodeURIComponent(n.pipeline_id)}` : ""}`;
-}
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -166,116 +146,19 @@ export default function NotificationsPage() {
 
   if (notifications === null) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="mx-auto max-w-4xl space-y-3" aria-busy>
+        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="crm-skeleton h-[72px] !rounded-3xl" />)}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-lg:space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold text-foreground">Notificações</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Avisos da equipe, leads aguardando resposta e mensagens da administração aparecem aqui.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="max-lg:ml-auto max-lg:h-11 max-lg:border-0 max-lg:!bg-[var(--m-tile)] max-lg:px-4"
-          disabled={unreadIds.length === 0 || markingAll}
-          onClick={markAllRead}
-        >
-          {markingAll ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <CheckCheck className="h-4 w-4" />
-          )}
-          Marcar todas como lidas
-        </Button>
-      </div>
-
-      {notifications.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 max-lg:rounded-[28px] max-lg:border-0 max-lg:bg-[var(--m-tile)]">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Bell className="h-6 w-6 text-primary" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-foreground">
-            Nenhuma notificação ainda
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Você verá atualizações da equipe e lembretes dos leads aqui.
-          </p>
-        </div>
-      ) : (
-        <ul className="space-y-2 max-lg:space-y-2.5">
-          {notifications.map((n) => {
-            const Icon = TYPE_ICON[n.type] ?? Bell;
-            const isUnread = !n.read_at;
-            return (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  data-warm-href={hrefOf(n)}
-                  onClick={() => handleClick(n)}
-                  className={cn(
-                    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors max-lg:rounded-[26px] max-lg:border-0 max-lg:bg-[var(--m-tile)]",
-                    isUnread
-                      ? "border-primary/30 bg-primary/5 hover:border-primary/50"
-                      : "border-border bg-card hover:border-border/70",
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg max-lg:size-12 max-lg:rounded-full",
-                      isUnread ? "bg-primary/15 max-lg:bg-primary" : "bg-muted max-lg:bg-[var(--m-inner)]",
-                    )}
-                    aria-hidden
-                  >
-                    <Icon
-                      className={cn(
-                        "h-5 w-5",
-                        isUnread ? "text-primary max-lg:!text-white" : "text-muted-foreground",
-                      )}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "truncate text-sm font-semibold",
-                          isUnread ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {n.title}
-                      </span>
-                      {isUnread && (
-                        <span
-                          aria-label="Não lida"
-                          className="h-2 w-2 flex-shrink-0 rounded-full bg-primary"
-                        />
-                      )}
-                    </div>
-                    {n.body && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground max-lg:line-clamp-2 max-lg:text-[13px] max-lg:whitespace-normal">
-                        {n.body}
-                      </p>
-                    )}
-                    <p className="mt-1 text-[11px] text-muted-foreground/70">
-                      {formatDistanceToNow(new Date(n.created_at), {
-                        addSuffix: true,
-                        locale: ptBR,
-                      })}
-                    </p>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+    <NotificationFeed
+      notifications={notifications}
+      markingAll={markingAll}
+      onOpen={handleClick}
+      onMarkRead={markRead}
+      onMarkAll={markAllRead}
+    />
   );
 }

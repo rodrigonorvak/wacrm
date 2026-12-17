@@ -86,6 +86,8 @@ export function SettingsRail({
                   data-warm-href={`/settings?tab=${s}`}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
+                    // Sound and alerts belong to the phone app.
+                    s === 'mobile' && 'lg:hidden',
                     'relative flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap',
                     'lg:w-full lg:py-2',
                     isActive

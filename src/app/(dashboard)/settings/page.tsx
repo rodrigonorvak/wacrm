@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 
 import { useAuth } from '@/hooks/use-auth';
 import { useGlassTheme } from '@/hooks/use-glass-theme';
+import { useIsPhone } from '@/hooks/use-is-phone';
 import { SettingsRail } from '@/components/settings/settings-rail';
 import { SettingsOverview } from '@/components/settings/settings-overview';
 import { ProfileForm } from '@/components/settings/profile-form';
@@ -51,6 +52,7 @@ function SettingsPageInner() {
   const { accountId, defaultCurrency } = useAuth();
   const { state: glass } = useGlassTheme(accountId);
   const t = useTranslations('Settings');
+  const isPhone = useIsPhone();
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
@@ -71,6 +73,7 @@ function SettingsPageInner() {
   // resolve onto their new home; unknown/empty → the Overview landing.
   const section = ((): SettingsSection => {
     const resolved = resolveSection(searchParams.get('tab'));
+    if (resolved === 'mobile' && !isPhone) return 'overview';
     return PLATFORM_ADMIN_SECTIONS.includes(resolved) && !isSuperAdmin
       ? 'overview'
       : resolved;

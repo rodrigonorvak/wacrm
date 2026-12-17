@@ -1561,3 +1561,117 @@ html.crm-theme-switching * {
     font-size: 15px;
   }
 }
+
+/* ===== CALENDÁRIO ===== */
+/* Linhas de hora e meia hora pintadas no fundo: nenhum elemento extra. */
+.cal-column {
+  background-image:
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 100% 64px, 100% 64px;
+  background-position: 0 0, 0 32px;
+}
+.cal-column-today { background-color: color-mix(in oklab, var(--primary) 4%, transparent); }
+.cal-event {
+  background-color: color-mix(in oklab, var(--event) 16%, var(--card));
+  color: color-mix(in oklab, var(--event) 72%, var(--foreground));
+  animation: cal-pop 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+a.cal-event:hover {
+  z-index: 5;
+  background-color: var(--event);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px var(--event);
+}
+.cal-event-past:not(:hover) { opacity: 0.72; }
+.cal-ghost {
+  position: absolute;
+  inset-inline: 3px;
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  padding-inline: 8px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.cal-now {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 6;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.cal-now::before,
+.cal-now::after {
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  content: "";
+}
+.cal-now::after { animation: cal-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.cal-next { animation: cal-next 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cal-prev { animation: cal-prev 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cal-month { animation: crm-fade 0.35s ease; }
+.cal-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 30;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  transform: translateX(-100%);
+  animation: crm-shimmer 1.1s ease-in-out infinite;
+}
+@keyframes cal-pop { from { opacity: 0; transform: scale(0.94); } }
+@keyframes cal-next { from { opacity: 0; transform: translateX(28px); } }
+@keyframes cal-prev { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes cal-ping { 70%, 100% { opacity: 0; transform: scale(2.6); } }
+
+/* ===== CONVERSA DE EXEMPLO (Fluxos) ===== */
+.chat-step {
+  animation: chat-step 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 650ms);
+}
+.chat-picked {
+  animation: chat-picked 300ms ease-out both;
+  animation-delay: calc(var(--i) * 650ms + 420ms);
+}
+@keyframes chat-step { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+@keyframes chat-picked { to { background-color: #00a884; color: #ffffff; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-event, .cal-next, .cal-prev, .cal-month, .cal-now::after, .cal-progress, .chat-step { animation: none; }
+  .chat-picked { animation-duration: 1ms; animation-delay: 0ms; }
+}
+
+/* Filtro escolhido: escuro no tema claro, claro no tema escuro. */
+.chip-on { background-color: var(--foreground); color: #ffffff; }
+html[data-visual="glass"] .chip-on { background-color: #f4f4f5; color: #17171c; }
+html[data-visual="glass"] .cal-column { --border: rgb(255 255 255 / 9%); }
+html[data-visual="glass"] .cal-event {
+  background-color: color-mix(in oklab, var(--event) 34%, #15131f);
+  color: color-mix(in oklab, var(--event) 30%, #ffffff);
+}
+html[data-visual="glass"] a.cal-event:hover { background-color: var(--event); color: #ffffff; }
+
+/* Balões de exemplo nas cores do WhatsApp, claro e escuro. */
+.wa-in, .wa-out { box-shadow: 0 1px 1px rgb(0 0 0 / 10%); }
+.wa-in { background-color: #ffffff; color: #17211b; }
+.wa-out { background-color: #d9fdd3; color: #17211b; }
+.wa-link { color: #008069; }
+.wa-field { background-color: rgb(225 0 115 / 10%); color: #b3005b; }
+html[data-visual="glass"] .wa-in { background-color: #202c33; color: #e9edef; }
+html[data-visual="glass"] .wa-out { background-color: #005c4b; color: #e9edef; }
+html[data-visual="glass"] .wa-link { color: #21c8a2; }
+html[data-visual="glass"] .wa-field { background-color: rgb(255 90 168 / 20%); color: #ff9ccb; }
