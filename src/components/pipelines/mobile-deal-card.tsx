@@ -16,6 +16,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import type { Deal } from "@/types";
 import type { DealCardProps } from "@/components/pipelines/deal-card";
+import { ContractLight } from "@/components/contracts/contract-light";
 import { AdSourceBadge } from "@/components/inbox/ad-source-badge";
 import { PaymentDueBadge } from "@/components/pipelines/payment-agreement";
 import {
@@ -71,6 +72,7 @@ export function MobileDealCard({
   isOverlay,
   hasScheduledMessage = false,
   hasContract = false,
+  contractLight,
   scheduledDue = false,
   followUpDue = false,
 }: DealCardProps) {
@@ -112,7 +114,10 @@ export function MobileDealCard({
             {name.trim().charAt(0).toUpperCase() || "?"}
           </span>
           <div className="min-w-0 flex-1 pt-0.5">
-            <h4 className="truncate text-[17px] leading-tight font-semibold text-foreground">{name}</h4>
+            <div className="flex items-center gap-2">
+              <h4 className="min-w-0 truncate text-[17px] leading-tight font-semibold text-foreground">{name}</h4>
+              {contractLight && <ContractLight state={contractLight} className="mr-2.5 size-2" />}
+            </div>
             <p className="mt-1 truncate text-[13px] text-muted-foreground">
               {subtitle || source || deal.contact?.phone || "Sem detalhes"}
             </p>

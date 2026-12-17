@@ -1,6 +1,8 @@
 "use client";
 
 import type { Deal } from "@/types";
+import { ContractLight } from "@/components/contracts/contract-light";
+import type { ContractLightState } from "@/lib/contracts/active";
 import { BellOff, CalendarClock, CalendarDays, Clock, ExternalLink, MessageCircle, Pencil, StickyNote, Tag, FileSignature } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatScheduledDate } from "@/lib/schedule-date";
@@ -30,6 +32,8 @@ export interface DealCardProps {
   hasScheduledMessage?: boolean;
   /** Lead has a contract in the contract automation (form icon). */
   hasContract?: boolean;
+  /** Closed column: green light = active contract, off = expired or none. */
+  contractLight?: ContractLightState;
   /** Appointment falls on today — glow + priority badge (any stage). */
   scheduledDue?: boolean;
   /** Follow-up stage due today — more specific badge than scheduledDue. */
@@ -46,6 +50,7 @@ export function DealCard({
   isOverlay,
   hasScheduledMessage = false,
   hasContract = false,
+  contractLight,
   scheduledDue = false,
   followUpDue = false,
 }: DealCardProps) {
@@ -156,9 +161,12 @@ export function DealCard({
         </div>
       )}
       <div className={`min-w-0 ${labels.length === 0 ? "pr-7" : ""}`}>
-        <h4 className="truncate text-sm font-semibold leading-snug text-foreground">
-          {deal.title}
-        </h4>
+        <div className="flex items-center gap-2">
+          <h4 className="min-w-0 truncate text-sm font-semibold leading-snug text-foreground">
+            {deal.title}
+          </h4>
+          {contractLight && <ContractLight state={contractLight} className="mr-2.5" />}
+        </div>
         {hasContract && (
           <span className="mt-1 mr-1.5 inline-flex text-indigo-600" role="img" aria-label="Contrato" title="Contrato: abra o lead para ver e copiar os links">
             <FileSignature className="size-4" />

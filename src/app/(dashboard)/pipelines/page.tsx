@@ -81,6 +81,7 @@ import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
 import { isFollowUpDueToday, isScheduledDateToday } from '@/lib/pipelines/follow-up';
 import { isPaidStageName } from '@/lib/pipelines/paid-stage';
+import { contractLights, type ContractLightState, type ContractPeriod } from '@/lib/contracts/active';
 import { ContractTermsDialog, type ContractTermsTarget } from '@/components/contracts/contract-terms-dialog';
 import { PaymentAgreement } from '@/components/pipelines/payment-agreement';
 import { parseMoney } from '@/lib/contracts/money';
@@ -262,14 +263,19 @@ export default function PipelinesPage() {
   const isPhone = useIsPhone();
   const [contractTarget, setContractTarget] = useState<ContractTermsTarget | null>(null);
   const [contractDealIds, setContractDealIds] = useState<Set<string>>(new Set());
+  const [lights, setLights] = useState<Map<string, ContractLightState> | undefined>(undefined);
 
   useEffect(() => {
     if (!isMaster) return;
     let alive = true;
     fetch('/api/contracts', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : { contracts: [] }))
-      .then((data: { contracts: { deal_id: string | null; status: string }[] }) => {
+      .then((response) => {
+        if (!response.ok) throw new Error('contracts');
+        return response.json();
+      })
+      .then((data: { contracts: (ContractPeriod & { deal_id: string | null })[] }) => {
         if (!alive) return;
+        setLights(contractLights(data.contracts));
         setContractDealIds(
           new Set(
             data.contracts
@@ -1376,6 +1382,8 @@ export default function PipelinesPage() {
               }
               onContractAutomationChange={isMaster ? handleContractAutomationChange : undefined}
               contractDealIds={isMaster ? contractDealIds : undefined}
+              contractLights={isMaster ? lights : undefined}
+              allDeals={boardDeals}
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
               onEditDeal={handleEditDeal}

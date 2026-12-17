@@ -31,6 +31,8 @@ import { MobileDealCard } from "./mobile-deal-card";
 import { MobileFunnelStages, MobileStageHeader, MoveStageSheet } from "./mobile-funnel";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { isPaidStageName } from "@/lib/pipelines/paid-stage";
+import { ContractLight } from "@/components/contracts/contract-light";
+import { isClosedStage, type ContractLightState } from "@/lib/contracts/active";
 import { FileSignature } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +58,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useTranslations } from "next-intl";
 import { useScheduledContacts } from "@/hooks/use-scheduled-contacts";
@@ -82,6 +85,9 @@ interface PipelineBoardProps {
   onPaidLeadsOnlyChange?: (stageId: string, paidLeadsOnly: boolean) => void;
   onContractAutomationChange?: (stageId: string, enabled: boolean) => void;
   contractDealIds?: Set<string>;
+  contractLights?: Map<string, ContractLightState>;
+  /** Leads of any period: the active contracts filter ignores the dates. */
+  allDeals?: Deal[];
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
@@ -93,6 +99,13 @@ interface PipelineBoardProps {
   onOpenStage?: (stageId: string | null) => void;
   /** Phone: name of the period being shown ("Hoje"). */
   periodLabel?: string;
+}
+
+const ACTIVE_LIGHT: ContractLightState = { active: true, label: "Contrato ativo" };
+const NO_CONTRACT: ContractLightState = { active: false, label: "Sem contrato ativo no CRM" };
+
+function lightFor(lights: Map<string, ContractLightState> | undefined, deal: Deal, stage: PipelineStage) {
+  return lights && isClosedStage(stage) ? lights.get(deal.id) ?? NO_CONTRACT : undefined;
 }
 
 const INITIAL_VISIBLE_DEALS = 6;
@@ -108,6 +121,8 @@ export function PipelineBoard({
   onPaidLeadsOnlyChange,
   onContractAutomationChange,
   contractDealIds,
+  contractLights,
+  allDeals,
   onDealMoved,
   onAddDeal,
   onEditDeal,
@@ -184,7 +199,7 @@ export function PipelineBoard({
   );
 
   const activeDeal = activeDealId
-    ? deals.find((deal) => deal.id === activeDealId) ?? null
+    ? (allDeals ?? deals).find((deal) => deal.id === activeDealId) ?? null
     : null;
 
   function handleDragStart(event: DragStartEvent) {
@@ -197,7 +212,7 @@ export function PipelineBoard({
     if (!over) return;
     const dealId = String(active.id);
     const targetStageId = String(over.id);
-    const deal = deals.find((item) => item.id === dealId);
+    const deal = (allDeals ?? deals).find((item) => item.id === dealId);
     if (!deal || deal.stage_id === targetStageId) return;
     if (!sortedStages.some((stage) => stage.id === targetStageId)) return;
     onDealMoved(dealId, targetStageId);
@@ -224,6 +239,8 @@ export function PipelineBoard({
               onPaidLeadsOnlyChange={onPaidLeadsOnlyChange}
               onContractAutomationChange={onContractAutomationChange}
               contractDealIds={contractDealIds}
+              contractLights={contractLights}
+              allDeals={allDeals}
               onAddDeal={onAddDeal}
               onEditDeal={onEditDeal}
               onEditLabels={onEditLabels}
@@ -260,6 +277,7 @@ export function PipelineBoard({
                 onChangeStage={canMove ? setMovingDeal : undefined}
                 hasScheduledMessage={!!deal.contact_id && scheduledContacts.has(deal.contact_id)}
                 hasContract={contractDealIds?.has(deal.id) ?? false}
+                contractLight={lightFor(contractLights, deal, stage)}
                 scheduledDue={isScheduledDateToday(deal.scheduled_date)}
                 followUpDue={isFollowUpDueToday(stage.stage_type, deal.scheduled_date)}
               />
@@ -294,6 +312,8 @@ export function PipelineBoard({
             onPaidLeadsOnlyChange={onPaidLeadsOnlyChange}
             onContractAutomationChange={onContractAutomationChange}
             contractDealIds={contractDealIds}
+            contractLights={contractLights}
+            allDeals={allDeals}
             onAddDeal={onAddDeal}
             onEditDeal={onEditDeal}
             onEditLabels={onEditLabels}
@@ -362,7 +382,7 @@ export function PipelineBoard({
 
 function StageColumn({
   stage,
-  deals,
+  deals: periodDeals,
   visibleCardFields,
   canEditStageColors,
   onStageColorChange,
@@ -370,6 +390,8 @@ function StageColumn({
   onPaidLeadsOnlyChange,
   onContractAutomationChange,
   contractDealIds,
+  contractLights,
+  allDeals,
   onAddDeal,
   onEditDeal,
   onEditLabels,
@@ -388,6 +410,9 @@ function StageColumn({
   onPaidLeadsOnlyChange?: (stageId: string, paidLeadsOnly: boolean) => void;
   onContractAutomationChange?: (stageId: string, enabled: boolean) => void;
   contractDealIds?: Set<string>;
+  contractLights?: Map<string, ContractLightState>;
+  /** Leads of any period: the active contracts filter ignores the dates. */
+  allDeals?: Deal[];
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
   onEditLabels?: (deal: Deal) => void;
@@ -406,6 +431,14 @@ function StageColumn({
   const currentMetaEvent = getMetaEventForStageType(currentType);
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_DEALS);
+  // null = never touched, so the cards only animate after a choice.
+  const [onlyActive, setOnlyActive] = useState<boolean | null>(null);
+  const showLights = !!contractLights && isClosedStage(stage);
+  const activeDeals = showLights
+    ? (allDeals ?? periodDeals).filter((deal) => deal.stage_id === stage.id && contractLights.get(deal.id)?.active)
+    : [];
+  const filterActive = showLights && onlyActive === true;
+  const deals = filterActive ? activeDeals : periodDeals;
   const visibleDeals = deals.slice(0, visibleCount);
   const hiddenCount = deals.length - visibleDeals.length;
   const isLeadColumn = currentType === "lead";
@@ -589,16 +622,45 @@ function StageColumn({
         </div>
       </header>
 
+      {showLights && (
+        <Segmented
+          aria-label="Filtrar contratos"
+          value={filterActive ? "active" : "all"}
+          onChange={(value) => setOnlyActive(value === "active")}
+          className="h-9 max-lg:mt-3 max-lg:h-12"
+          options={[
+            { value: "all", label: "Todos" },
+            {
+              value: "active",
+              title: "Contratos ativos, de qualquer período",
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <ContractLight state={ACTIVE_LIGHT} />
+                  Ativos <span className="tabular-nums">{activeDeals.length}</span>
+                </span>
+              ),
+            },
+          ]}
+        />
+      )}
+
       <div
+        key={filterActive ? "active" : "all"}
         ref={setNodeRef}
-        className={`${phoneHeader ? "crm-stagger mt-3" : ""} flex flex-col gap-2.5 rounded-lg transition-colors lg:mt-3 lg:flex-1 lg:gap-2 ${
+        className={`${phoneHeader ? "mt-3" : ""} ${phoneHeader || onlyActive !== null ? "crm-stagger" : ""} flex flex-col gap-2.5 rounded-lg transition-colors lg:mt-3 lg:flex-1 lg:gap-2 ${
           isOver ? "bg-primary/5 outline outline-2 outline-dashed outline-primary outline-offset-2" : ""
         }`}
       >
         {deals.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border py-8 text-xs text-muted-foreground max-lg:rounded-[28px] max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:py-14 max-lg:text-sm">
-            <span className="lg:hidden">Nenhum lead nesta etapa</span>
-            <span className="max-lg:hidden">{t("dropDealHere")}</span>
+            {filterActive ? (
+              <span>Nenhum contrato ativo</span>
+            ) : (
+              <>
+                <span className="lg:hidden">Nenhum lead nesta etapa</span>
+                <span className="max-lg:hidden">{t("dropDealHere")}</span>
+              </>
+            )}
           </div>
         ) : (
           visibleDeals.map((deal) => (
@@ -613,6 +675,7 @@ function StageColumn({
               onChangeStage={onChangeStage}
               hasScheduledMessage={!!deal.contact_id && scheduledContacts.has(deal.contact_id)}
               hasContract={contractDealIds?.has(deal.id) ?? false}
+              contractLight={lightFor(contractLights, deal, stage)}
               scheduledDue={isScheduledDateToday(deal.scheduled_date)}
               followUpDue={isFollowUpDueToday(stage.stage_type, deal.scheduled_date)}
             />
@@ -666,6 +729,7 @@ function DraggableDealCard({
   onChangeStage,
   hasScheduledMessage,
   hasContract = false,
+  contractLight,
   scheduledDue,
   followUpDue,
 }: {
@@ -678,6 +742,7 @@ function DraggableDealCard({
   onChangeStage?: (deal: Deal) => void;
   hasScheduledMessage: boolean;
   hasContract?: boolean;
+  contractLight?: ContractLightState;
   scheduledDue: boolean;
   followUpDue: boolean;
 }) {
@@ -723,6 +788,7 @@ function DraggableDealCard({
             onChangeStage={onChangeStage}
             hasScheduledMessage={hasScheduledMessage}
             hasContract={hasContract}
+            contractLight={contractLight}
             scheduledDue={scheduledDue}
             followUpDue={followUpDue}
           />

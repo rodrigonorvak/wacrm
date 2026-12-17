@@ -31,7 +31,7 @@ const inGroup = (template: MessageTemplate, group: Group) =>
   !group.statuses || (group.statuses as readonly string[]).includes(statusOf(template));
 
 const ACCENTS: Record<string, string> = {
-  aniversario: 'aniversário', saudacao: 'saudação', formulario: 'formulário', confirmacao: 'confirmação',
+  aniversario: 'aniversário', pascoa: 'páscoa', saudacao: 'saudação', formulario: 'formulário', confirmacao: 'confirmação',
   promocao: 'promoção', avaliacao: 'avaliação', reuniao: 'reunião', orcamento: 'orçamento', cobranca: 'cobrança',
 };
 
