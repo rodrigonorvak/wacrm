@@ -288,7 +288,7 @@ function CollaboratorForm({
           <DialogDescription>
             {person
               ? "Gestor de tráfego vê só as contas de anúncios passadas para ele."
-              : "A pessoa recebe no WhatsApp as boas-vindas da Malybo, com o botão para criar a senha."}
+              : "A pessoa recebe no WhatsApp as boas-vindas da Malybo, com o botão para o primeiro acesso."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void save(event)} className="grid gap-4">

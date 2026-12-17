@@ -53,7 +53,7 @@ describe('team invites', () => {
     const result = await sendInvite(fakeDb(), 'malybo', ANA)
     expect(result.sent).toBe(true)
     expect(mocks.send.mock.calls[0][4]).toEqual({
-      template: 'malybo_convite_crm', body: ['Ana'], button: tokenOf(result.link),
+      template: 'malybo_convite_atendimento', body: ['Ana'], button: tokenOf(result.link),
     })
     expect(row?.sent_at).toBeTruthy()
   })

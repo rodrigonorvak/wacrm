@@ -12,9 +12,9 @@ const TOKEN = /^[A-Za-z0-9_-]{20,64}$/
 /** Approved at Meta with these same words; {{1}} is the first name. */
 export const INVITE_TEMPLATES: Record<TeamSystem, { name: string; body: string; button: string }> = {
   crm: {
-    name: 'malybo_convite_crm',
-    body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe comercial. Seu acesso ao CRM da agência está liberado. Crie sua senha no botão abaixo para começar. O link é pessoal e vale por 7 dias.',
-    button: 'Criar senha',
+    name: 'malybo_convite_atendimento',
+    body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe. Seu acesso ao sistema de atendimento da agência está liberado. Para começar, faça seu primeiro acesso no botão abaixo. O link é pessoal e vale por 7 dias.',
+    button: 'Primeiro acesso',
   },
   panel: {
     name: 'malybo_convite_gestao',
