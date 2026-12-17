@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, Smartphone } from "lucide-react";
 
-export function AccessForm({ token }: { token: string }) {
-  const [info, setInfo] = useState<{ valid: boolean; reason?: string } | null>(null);
+export function AccessForm({ endpoint }: { endpoint: string }) {
+  const [info, setInfo] = useState<{ valid: boolean; reason?: string; intro?: string } | null>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -13,11 +13,11 @@ export function AccessForm({ token }: { token: string }) {
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/contracts/access/${token}`, { cache: "no-store" })
+    fetch(endpoint, { cache: "no-store" })
       .then((response) => response.json())
       .then(setInfo)
       .catch(() => setInfo({ valid: false, reason: "Link inválido." }));
-  }, [token]);
+  }, [endpoint]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -26,7 +26,7 @@ export function AccessForm({ token }: { token: string }) {
     if (password !== confirm) return setError("As senhas não são iguais.");
     setBusy(true);
     try {
-      const response = await fetch(`/api/contracts/access/${token}`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
@@ -76,7 +76,7 @@ export function AccessForm({ token }: { token: string }) {
           <p className="text-xs font-bold tracking-[0.14em] text-[#e20b7f]">MALYBO</p>
           <h1 className="mt-2 text-2xl font-bold">Crie sua senha</h1>
           <p className="mt-2 text-[15px] leading-relaxed text-[#5b606a]">
-            Seu acesso ao sistema de gestão de marketing da Malybo, para acompanhar atendimentos, anúncios e vendas.
+            {info.intro ?? "Seu acesso ao sistema de gestão de marketing da Malybo, para acompanhar atendimentos, anúncios e vendas."}
           </p>
           <div className="mt-6 space-y-4">
             <input className={input} type="password" placeholder="Nova senha (mínimo 8 caracteres)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />

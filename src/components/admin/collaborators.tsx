@@ -25,17 +25,28 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatPhone } from "@/lib/contacts/format-phone";
 import { jobOf, PLATFORM_AREAS, type PlatformArea } from "@/lib/platform-areas";
 import type { Collaborator } from "@/lib/platform-collaborators";
 
 const ENDPOINT = "/api/platform-admin/collaborators";
 
-interface Access {
+const SALES = "Comercial";
+
+const jobName = (person: Collaborator) => (person.system === "crm" ? SALES : jobOf(person.areas));
+
+interface Created {
+  id: string;
   email: string;
-  /** Null when it cannot be shown: only who made it just now sees it. */
-  password: string | null;
-  /** Set when opened from the list, not right after creating. */
-  person?: Collaborator;
+  /** Null for who already had a login. */
+  invite: { link: string; sent: boolean; detail: string } | null;
+}
+
+/** What to say about the invite in the list; nothing once the person is in. */
+function inviteLabel(invite: Collaborator["invite"]): string | null {
+  if (!invite || invite.status === "accepted") return null;
+  if (invite.status === "sent") return "Convite enviado";
+  return invite.status === "expired" ? "Convite vencido" : "Convite não enviado";
 }
 
 async function send<T>(url: string, method: string, body?: unknown): Promise<T> {
@@ -57,7 +68,7 @@ export function Collaborators() {
   const [people, setPeople] = useState<Collaborator[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<Collaborator | "new" | null>(null);
-  const [access, setAccess] = useState<Access | null>(null);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -72,11 +83,10 @@ export function Collaborators() {
     void load();
   }, [load]);
 
-  async function change(person: Collaborator, body: object, done?: string) {
+  async function change(person: Collaborator, body: object, done: string) {
     setBusyId(person.id);
     try {
-      const result = await send<Partial<Access>>(`${ENDPOINT}/${person.id}`, "PATCH", body);
-      if (result.email && result.password) setAccess({ email: result.email, password: result.password });
+      await send(`${ENDPOINT}/${person.id}`, "PATCH", body);
       if (done) toast.success(done);
       await load();
     } catch (error) {
@@ -91,7 +101,10 @@ export function Collaborators() {
       person.active &&
       !(await confirmAction({
         title: `Desativar ${person.name}?`,
-        description: "O acesso ao painel é cortado na hora. Você pode reativar quando quiser.",
+        description:
+          person.system === "crm"
+            ? "A pessoa perde o acesso ao CRM em alguns minutos. Os contatos e as vendas dela continuam lá. Você pode reativar quando quiser."
+            : "O acesso é cortado na hora. Você pode reativar quando quiser.",
         confirmLabel: "Desativar",
         destructive: true,
       }))
@@ -100,7 +113,7 @@ export function Collaborators() {
     await change(
       person,
       { active: !person.active },
-      person.active ? `${person.name} não entra mais no painel.` : `${person.name} voltou a ter acesso.`,
+      person.active ? `${person.name} não entra mais no sistema.` : `${person.name} voltou a ter acesso.`,
     );
   }
 
@@ -126,21 +139,14 @@ export function Collaborators() {
     }
   }
 
-  async function newPassword(person: Collaborator) {
-    const confirmed = await confirmAction({
-      title: `Criar nova senha para ${person.name}?`,
-      description: "A senha atual deixa de funcionar.",
-      confirmLabel: "Criar nova senha",
-    });
-    if (confirmed) await change(person, { new_password: true });
-  }
+  const inviting = people?.find((person) => person.id === invitingId);
 
   return (
     <section className="dash-panel mb-6 text-foreground">
       <div className="dash-panel-header flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="min-w-0">
           <h2 className="font-semibold">Colaboradores</h2>
-          <p className="text-sm text-muted-foreground">Quem trabalha no painel e o que cada um pode abrir.</p>
+          <p className="text-sm text-muted-foreground">Quem trabalha na Malybo e o que cada um pode abrir.</p>
         </div>
         <Button onClick={() => setEditing("new")}>
           <UserPlus className="mr-1.5 size-4" /> Novo colaborador
@@ -156,7 +162,7 @@ export function Collaborators() {
         <div className="p-5"><Skeleton className="h-14 w-full" /></div>
       ) : people.length === 0 ? (
         <p className="px-5 py-6 text-sm text-muted-foreground">
-          Só você usa o painel. Crie um colaborador para dividir o trabalho sem dar acesso a tudo.
+          Só você por aqui. Adicione alguém e a pessoa recebe no WhatsApp o link para criar a senha.
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -176,7 +182,8 @@ export function Collaborators() {
                 </p>
                 <p className="truncate text-xs text-muted-foreground">{person.email}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {jobOf(person.areas)}: {PLATFORM_AREAS.filter((area) => person.areas.includes(area.key)).map((area) => area.label).join(", ")}
+                  {jobName(person)}: {person.system === "crm" ? "CRM" : PLATFORM_AREAS.filter((area) => person.areas.includes(area.key)).map((area) => area.label).join(", ")}
+                  {inviteLabel(person.invite) && ` · ${inviteLabel(person.invite)}`}
                 </p>
               </div>
               <DropdownMenu>
@@ -188,17 +195,20 @@ export function Collaborators() {
                   {busyId === person.id ? <LoaderCircle className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => setAccess({ email: person.email ?? "", password: null, person })}>
-                    Ver acesso
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setEditing(person)}>Mudar áreas</DropdownMenuItem>
-                  {!person.hasAccount && (
-                    <DropdownMenuItem onClick={() => void newPassword(person)}>Criar nova senha</DropdownMenuItem>
+                  {person.active && (person.system === "crm" || !person.hasAccount) && (
+                    <DropdownMenuItem onClick={() => setInvitingId(person.id)}>
+                      {inviteLabel(person.invite) ? "Ver convite" : "Enviar link de senha"}
+                    </DropdownMenuItem>
+                  )}
+                  {person.system === "panel" && (
+                    <DropdownMenuItem onClick={() => setEditing(person)}>Mudar áreas</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => void toggle(person)}>
                     {person.active ? "Desativar" : "Reativar"}
                   </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => void remove(person)}>Excluir</DropdownMenuItem>
+                  {person.system === "panel" && (
+                    <DropdownMenuItem variant="destructive" onClick={() => void remove(person)}>Excluir</DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </li>
@@ -212,22 +222,15 @@ export function Collaborators() {
           onClose={() => setEditing(null)}
           onSaved={async (created) => {
             setEditing(null);
-            if (created) setAccess(created);
-            else toast.success("Áreas atualizadas.");
             await load();
+            if (!created) toast.success("Áreas atualizadas.");
+            else if (!created.invite) toast.success("Acesso liberado. A pessoa entra com o e-mail e a senha que já usa.");
+            else if (created.invite.sent) toast.success("Convite enviado por WhatsApp.");
+            else setInvitingId(created.id);
           }}
         />
       )}
-      {access && (
-        <AccessDialog
-          access={access}
-          onClose={() => setAccess(null)}
-          onNewPassword={(person) => {
-            setAccess(null);
-            void newPassword(person);
-          }}
-        />
-      )}
+      {inviting && <InviteDialog person={inviting} onClose={() => setInvitingId(null)} onSent={load} />}
     </section>
   );
 }
@@ -239,11 +242,12 @@ function CollaboratorForm({
 }: {
   person: Collaborator | null;
   onClose: () => void;
-  onSaved: (created: Access | null) => Promise<void>;
+  onSaved: (created: Created | null) => Promise<void>;
 }) {
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [job, setJob] = useState<string>(person ? jobOf(person.areas) : "Gestor de tráfego");
+  const [job, setJob] = useState<string>(person ? jobOf(person.areas) : SALES);
   const [areas, setAreas] = useState<PlatformArea[]>(person?.areas ?? ["ads"]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,7 +267,12 @@ function CollaboratorForm({
         await send(`${ENDPOINT}/${person.id}`, "PATCH", { areas: chosen });
         await onSaved(null);
       } else {
-        await onSaved(await send<Access>(ENDPOINT, "POST", { name, email, areas: chosen }));
+        await onSaved(await send<Created>(ENDPOINT, "POST", {
+          name,
+          phone,
+          email,
+          ...(job === SALES ? { system: "crm" } : { system: "panel", areas: chosen }),
+        }));
       }
     } catch (failure) {
       setError(messageOf(failure));
@@ -277,15 +286,21 @@ function CollaboratorForm({
         <DialogHeader>
           <DialogTitle>{person ? `Áreas de ${person.name}` : "Novo colaborador"}</DialogTitle>
           <DialogDescription>
-            Gestor de tráfego vê só as contas de anúncios passadas para ele.
+            {person
+              ? "Gestor de tráfego vê só as contas de anúncios passadas para ele."
+              : "A pessoa recebe no WhatsApp as boas-vindas da Malybo, com o botão para criar a senha."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void save(event)} className="grid gap-4">
           {!person && (
             <>
               <div className="grid gap-1.5">
-                <Label htmlFor="collaborator-name">Nome</Label>
+                <Label htmlFor="collaborator-name">Nome completo</Label>
                 <Input id="collaborator-name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="collaborator-phone">WhatsApp</Label>
+                <Input id="collaborator-phone" type="tel" inputMode="tel" autoComplete="off" required placeholder="(11) 99999-9999" value={phone} onChange={(event) => setPhone(event.target.value)} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="collaborator-email">E-mail</Label>
@@ -296,9 +311,19 @@ function CollaboratorForm({
           <div className="grid gap-1.5">
             <Label htmlFor="collaborator-job">Função</Label>
             <AppSelect id="collaborator-job" aria-label="Função" value={job} onChange={setJob}>
+              {!person && <option value={SALES}>{SALES}</option>}
               <option value="Gestor de tráfego">Gestor de tráfego</option>
               <option value="Personalizado">Personalizado</option>
             </AppSelect>
+            {!person && (
+              <p className="text-xs text-muted-foreground">
+                {job === SALES
+                  ? "Entra só no CRM, para atender os leads da agência."
+                  : custom
+                    ? "Entra só neste painel, nas áreas marcadas abaixo."
+                    : "Entra só neste painel e vê as contas de anúncios passadas para ele."}
+              </p>
+            )}
           </div>
           {custom && (
             <fieldset className="grid gap-1">
@@ -323,7 +348,7 @@ function CollaboratorForm({
             <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={saving}>
               {saving && <LoaderCircle className="mr-1.5 size-4 animate-spin" />}
-              {person ? "Salvar áreas" : "Criar colaborador"}
+              {person ? "Salvar áreas" : "Adicionar e enviar convite"}
             </Button>
           </DialogFooter>
         </form>
@@ -332,57 +357,82 @@ function CollaboratorForm({
   );
 }
 
-function AccessDialog({
-  access,
+/** The link to make a password: its state, a copy of it and a new one. */
+function InviteDialog({
+  person,
   onClose,
-  onNewPassword,
+  onSent,
 }: {
-  access: Access;
+  person: Collaborator;
   onClose: () => void;
-  onNewPassword: (person: Collaborator) => void;
+  onSent: () => Promise<void>;
 }) {
-  const { person } = access;
-  const login = `${window.location.origin}/login`;
-  const text = [`Entrar em: ${login}`, `E-mail: ${access.email}`, access.password && `Senha: ${access.password}`]
-    .filter(Boolean)
-    .join("\n");
+  const { invite } = person;
+  const [phone, setPhone] = useState(invite?.phone ? formatPhone(invite.phone) : "");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const notSent = invite?.status === "not_sent";
 
-  async function copy() {
+  async function copy(link: string) {
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Acesso copiado.");
+      await navigator.clipboard.writeText(link);
+      toast.success("Link copiado.");
     } catch {
       toast.error("Não foi possível copiar. Selecione o texto e copie.");
     }
   }
 
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setSending(true);
+    setError(null);
+    try {
+      const result = await send<Created>(`${ENDPOINT}/${person.id}`, "PATCH", { invite: true, phone });
+      await onSent();
+      if (result.invite?.sent) {
+        toast.success("Link enviado por WhatsApp.");
+        onClose();
+      }
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{person ? `Acesso de ${person.name}` : "Acesso pronto"}</DialogTitle>
+          <DialogTitle>{notSent ? "O WhatsApp não saiu" : `Link de senha de ${person.name}`}</DialogTitle>
           <DialogDescription>
-            {access.password
-              ? "Copie e envie para a pessoa. A senha só aparece agora; depois, só criando outra."
-              : person && !person.hasAccount
-                ? "A senha não fica guardada. Se a pessoa não tem mais a dela, crie uma nova."
-                : "Esta pessoa já usava o CRM: entra com o e-mail e a senha que já tem."}
+            {notSent
+              ? `O acesso de ${person.name} está pronto. Copie o link e envie você, ou tente de novo.`
+              : "A pessoa abre o link e cria a própria senha. Ele vale por 7 dias e só funciona uma vez."}
           </DialogDescription>
         </DialogHeader>
-        <p className="rounded-lg bg-muted p-3 text-sm break-words whitespace-pre-line select-all">{text}</p>
-        {person && !person.active && (
-          <p className="text-sm text-muted-foreground">Esta pessoa está desativada. Reative para ela entrar no painel.</p>
-        )}
-        <DialogFooter>
-          {person && !person.hasAccount ? (
-            <Button variant="outline" onClick={() => onNewPassword(person)}>Criar nova senha</Button>
-          ) : (
-            <Button variant="outline" onClick={onClose}>Fechar</Button>
+        <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+          {notSent && invite?.error && <p className="text-sm text-muted-foreground">Motivo: {invite.error}</p>}
+          {invite?.link && (
+            <p className="rounded-lg bg-muted p-3 text-sm break-all select-all">{invite.link}</p>
           )}
-          <Button onClick={() => void copy()}>
-            <Copy className="mr-1.5 size-4" /> Copiar acesso
-          </Button>
-        </DialogFooter>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invite-phone">WhatsApp</Label>
+            <Input id="invite-phone" type="tel" inputMode="tel" autoComplete="off" required placeholder="(11) 99999-9999" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          </div>
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+          <DialogFooter>
+            <Button type="submit" variant={invite?.link ? "outline" : "default"} disabled={sending}>
+              {sending && <LoaderCircle className="mr-1.5 size-4 animate-spin" />}
+              {invite?.link ? "Enviar novo link" : "Enviar link"}
+            </Button>
+            {invite?.link && (
+              <Button type="button" disabled={sending} onClick={() => void copy(invite.link!)}>
+                <Copy className="mr-1.5 size-4" /> Copiar link
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

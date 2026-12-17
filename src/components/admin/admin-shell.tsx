@@ -84,9 +84,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             alt="CRM Malybo"
             className="h-7 w-auto max-w-[150px] object-contain object-left"
           />
-          <p className="mt-1 text-xs font-medium text-white/80">Administração</p>
+          <p className="mt-1 text-xs font-medium text-white/80">Central Malybo</p>
         </div>
-        <nav className="flex-1 overflow-y-auto py-4" aria-label="Administração da plataforma">
+        <nav className="flex-1 overflow-y-auto py-4" aria-label="Central Malybo">
           <ul className="flex flex-col gap-1">
             {tabs.map((tab) => (
               <li key={tab.key}>
@@ -176,7 +176,7 @@ function AdminTabBar({ tabs, current, hasAccount }: { tabs: Tab[]; current: Plat
 
   return (
     <nav
-      aria-label="Administração da plataforma"
+      aria-label="Central Malybo"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pt-8 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden"
     >
       <span aria-hidden="true" className="m-bar-fade absolute inset-0 -z-10" />

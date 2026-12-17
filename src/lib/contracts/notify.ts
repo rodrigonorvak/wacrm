@@ -15,7 +15,7 @@ export interface SendOutcome {
   messageId?: string;
 }
 
-function toE164(phone: string): string | null {
+export function toE164(phone: string): string | null {
   const digits = phone.replace(/\D/g, '');
   return digits ? `+${digits.length <= 11 ? `55${digits}` : digits}` : null;
 }
@@ -133,7 +133,13 @@ export async function sendApprovedTemplate(
   accountId: string,
   phone: string,
   name: string,
-  message: { template: string; body: string[]; claim: () => Promise<boolean> },
+  message: {
+    template: string;
+    body: string[];
+    /** Last part of the first button's address. */
+    button?: string;
+    claim?: () => Promise<boolean>;
+  },
 ): Promise<SendOutcome | null> {
   const e164 = toE164(phone);
   if (!e164) return null;
@@ -145,7 +151,7 @@ export async function sendApprovedTemplate(
     .eq('language', 'pt_BR')
     .eq('status', 'APPROVED')
     .maybeSingle();
-  if (!template || !(await message.claim())) return null;
+  if (!template || (message.claim && !(await message.claim()))) return null;
   try {
     const { conversationId } = await resolveConversationByPhone(db, accountId, e164, name);
     const { messageId } = await sendMessageToConversation(db, accountId, {
@@ -154,7 +160,10 @@ export async function sendApprovedTemplate(
       messageType: 'template',
       templateName: message.template,
       templateLanguage: 'pt_BR',
-      templateMessageParams: { body: message.body },
+      templateMessageParams: {
+        body: message.body,
+        ...(message.button ? { buttonParams: { 0: message.button } } : {}),
+      },
     });
     return { ok: true, detail: `WhatsApp enviado para ${e164}`, messageId };
   } catch (error) {
