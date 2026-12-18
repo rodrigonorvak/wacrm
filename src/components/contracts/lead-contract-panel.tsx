@@ -152,7 +152,7 @@ export function LeadContractPanel({ dealId, refreshKey = 0 }: { dealId: string; 
         )}
         {contract.access_link && <CopyRow label="Link para o cliente criar a senha" url={contract.access_link} />}
         {contract.last_error && <p className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{contract.last_error}</p>}
-        <Link href="/admin/fluxos" className="inline-block text-xs font-medium text-primary hover:underline">
+        <Link href="/central/fluxos" className="inline-block text-xs font-medium text-primary hover:underline">
           Ver o fluxo completo
         </Link>
       </div>

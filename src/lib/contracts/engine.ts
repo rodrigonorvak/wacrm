@@ -404,7 +404,7 @@ async function sendToSignature(db: SupabaseClient, contract: ContractRow): Promi
   await pushToOwner(db, plugin, {
     title: 'Contrato pronto para assinar',
     body: `${client.name} preencheu os dados. Falta assinar.`,
-    url: contractorLink ?? '/admin/fluxos',
+    url: contractorLink ?? '/central/fluxos',
   });
 }
 
@@ -721,7 +721,7 @@ export async function finalizeContract(db: SupabaseClient, contractId: string): 
     await pushToOwner(db, plugin, {
       title: 'Contrato concluído',
       body: `${contract.lead_name}: cobrança criada no Asaas e acesso enviado.`,
-      url: '/admin/fluxos',
+      url: '/central/fluxos',
     });
     return contract;
   } catch (error) {

@@ -86,11 +86,11 @@ describe("warm-fetch", () => {
 
   it("does not replay a forced refresh", async () => {
     const mod = await load();
-    go("/admin/anuncios");
+    go("/central/anuncios");
     await fetch("/api/platform-admin/ads/report?level=account&refresh=1");
-    go("/admin");
+    go("/central");
     calls = [];
-    await mod.warmRoute("/admin/anuncios");
+    await mod.warmRoute("/central/anuncios");
     expect(calls).toEqual([]);
   });
 

@@ -69,7 +69,7 @@ function LoginPageInner() {
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
       : data.user.app_metadata?.platform_collaborator === true
-        ? "/admin"
+        ? "/central"
         : "/dashboard";
     window.location.href = destination;
   };

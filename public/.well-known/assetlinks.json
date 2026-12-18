@@ -6,5 +6,13 @@
       "package_name": "br.com.malybo.crm",
       "sha256_cert_fingerprints": ["ED:C2:FB:E8:39:03:46:64:66:66:2B:92:FE:D8:4F:63:71:22:3B:07:28:58:39:C6:88:CB:92:DE:D5:BE:A3:FC"]
     }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.malybo.gestao",
+      "sha256_cert_fingerprints": ["ED:C2:FB:E8:39:03:46:64:66:66:2B:92:FE:D8:4F:63:71:22:3B:07:28:58:39:C6:88:CB:92:DE:D5:BE:A3:FC"]
+    }
   }
 ]

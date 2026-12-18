@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { APP_LOGIN_COOKIE, isAppLaunch } from '@/lib/auth/app-login'
+import { CENTRAL_APP_LOGIN_COOKIE, isCentralAppLaunch, isCentralPanelPath } from '@/lib/auth/central'
 import { RESERVED_FORM_SLUGS } from '@/lib/forms/slug'
 
 // Public form pages (crm.malybo.com.br/<form> and /f/<form>) need no
@@ -165,7 +166,7 @@ export async function middleware(request: NextRequest) {
       // suspension takes effect on the next click.
       if (CRM_PAGES.some((path) => request.nextUrl.pathname.startsWith(path))) {
         const url = request.nextUrl.clone()
-        url.pathname = '/admin'
+        url.pathname = '/central'
         url.search = ''
         return withRefreshedCookies(NextResponse.redirect(url))
       }
@@ -212,6 +213,19 @@ export async function middleware(request: NextRequest) {
       url.search = '?app=1'
       return withRefreshedCookies(NextResponse.redirect(url))
     }
+  }
+
+  // Opened from the Malybo Gestão app: same idea, with the Central's own login.
+  if (
+    isPage &&
+    isCentralPanelPath(request.nextUrl.pathname) &&
+    isCentralAppLaunch(request.headers.get('referer'), request.nextUrl.searchParams) &&
+    (!user || request.cookies.get(CENTRAL_APP_LOGIN_COOKIE)?.value !== user.id)
+  ) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/central/login'
+    url.search = '?app=1'
+    return withRefreshedCookies(NextResponse.redirect(url))
   }
 
   // Auth pages - redirect to dashboard if already logged in.

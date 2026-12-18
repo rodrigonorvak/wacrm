@@ -220,7 +220,7 @@ function OwnerMap() {
     return (
       <div className="dash-panel px-5 py-10 text-center text-sm text-muted-foreground">
         <p>Conecte um portfólio da Meta para ver as contas aqui.</p>
-        <Link href="/admin/anuncios" className="mt-2 inline-block font-medium text-primary hover:underline">
+        <Link href="/central/anuncios" className="mt-2 inline-block font-medium text-primary hover:underline">
           Ir para Campanhas
         </Link>
       </div>
@@ -422,7 +422,7 @@ function NoManagers() {
   return (
     <p className="text-sm text-muted-foreground">
       Ainda não há gestor de tráfego.{' '}
-      <Link href="/admin/users" className="font-medium text-primary hover:underline">
+      <Link href="/central/users" className="font-medium text-primary hover:underline">
         Criar em Usuários
       </Link>
     </p>

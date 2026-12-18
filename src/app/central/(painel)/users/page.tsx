@@ -142,8 +142,8 @@ export default function PlatformUsersPage() {
               {visibleUsers.map((user) => {
                 const name = user.full_name || user.email || "Usuário";
                 const href = isOwner && user.account_id
-                  ? `/admin/accounts/${user.account_id}?user=${user.id}`
-                  : `/admin/users/${user.id}`;
+                  ? `/central/accounts/${user.account_id}?user=${user.id}`
+                  : `/central/users/${user.id}`;
                 return (
                   <article
                     key={user.id}

@@ -213,10 +213,10 @@ export const HOME_BLOCKS: HomeBlockDefinition[] = [
       return { value: ((data ?? []) as { value: number | null }[]).reduce((sum, row) => sum + (row.value ?? 0), 0) };
     },
   },
-  { id: "contracts_sent", label: "Contratos enviados no mês", group: "Contratos", size: "small", href: "/admin/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).sent }) },
-  { id: "contracts_form", label: "Esperando dados do cliente", group: "Contratos", size: "small", href: "/admin/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).awaiting_form }) },
-  { id: "contracts_waiting", label: "Esperando assinatura", group: "Contratos", size: "small", href: "/admin/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).awaiting_signatures }) },
-  { id: "contracts_signed", label: "Contratos concluídos", group: "Contratos", size: "small", href: "/admin/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).completed }) },
+  { id: "contracts_sent", label: "Contratos enviados no mês", group: "Contratos", size: "small", href: "/central/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).sent }) },
+  { id: "contracts_form", label: "Esperando dados do cliente", group: "Contratos", size: "small", href: "/central/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).awaiting_form }) },
+  { id: "contracts_waiting", label: "Esperando assinatura", group: "Contratos", size: "small", href: "/central/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).awaiting_signatures }) },
+  { id: "contracts_signed", label: "Contratos concluídos", group: "Contratos", size: "small", href: "/central/fluxos", masterOnly: true, load: async ({ contracts }) => ({ value: (await contracts()).completed }) },
   { id: "open_conversations", label: "Conversas abertas", group: "Conversas", size: "small", href: "/inbox", fromMetrics: (m) => ({ value: m.activeConversations.current, delta: m.activeConversations.previous }) },
   {
     id: "unread_conversations",

@@ -40,7 +40,7 @@ export default function OpenedUserPage() {
 
   return (
     <div>
-      <Link href="/admin/users" className="text-xs text-muted-foreground hover:text-foreground">← Voltar para usuários</Link>
+      <Link href="/central/users" className="text-xs text-muted-foreground hover:text-foreground">← Voltar para usuários</Link>
       {!user && !failed ? (
         <p className="flex items-center py-16 text-sm text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" />Carregando usuário...</p>
       ) : failed || !user ? (

@@ -218,10 +218,28 @@ describe('middleware — collaborator without a CRM', () => {
     mockProfile = { access_status: 'approved', account_id: null };
 
     const crm = await middleware(new NextRequest('https://app.test/dashboard'));
-    expect(crm.headers.get('location')).toBe('https://app.test/admin');
+    expect(crm.headers.get('location')).toBe('https://app.test/central');
 
-    const admin = await middleware(new NextRequest('https://app.test/admin'));
+    const admin = await middleware(new NextRequest('https://app.test/central'));
     expect(admin.headers.get('location')).toBeNull();
     expect(admin.cookies.get('wacrm.access_ok')).toBeUndefined();
+  });
+});
+
+describe('middleware — Malybo Gestão app', () => {
+  it('asks for the Central login in the app, then lets it through', async () => {
+    mockUser = { id: 'user-1' };
+    mockProfile = { access_status: 'approved', account_id: 'acc-1' };
+    const launch = () => new NextRequest('https://app.test/central?app=1');
+
+    const first = await middleware(launch());
+    expect(first.headers.get('location')).toBe('https://app.test/central/login?app=1');
+
+    const signedIn = launch();
+    signedIn.cookies.set('malybo_central_app', 'user-1');
+    expect((await middleware(signedIn)).headers.get('location')).toBeNull();
+
+    mockUser = null;
+    expect((await middleware(launch())).headers.get('location')).toBe('https://app.test/central/login?app=1');
   });
 });

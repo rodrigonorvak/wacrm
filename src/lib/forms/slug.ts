@@ -3,7 +3,7 @@
  * are reserved so a form can never hide one of them.
  */
 export const RESERVED_FORM_SLUGS = new Set([
-  "account-denied", "account-pending", "account-status", "admin", "agents", "api", "apple-icon",
+  "account-denied", "account-pending", "account-status", "admin", "central", "agents", "api", "apple-icon",
   "auth", "automations", "broadcasts", "calendar", "change-password", "contacts", "dashboard",
   "email", "f", "favicon", "flows", "forgot-password", "forms", "icon", "inbox", "join", "login",
   "logout", "monitor", "more", "celular", "contrato", "convite", "notifications", "pipelines", "politica-de-privacidade", "politica-de-servico",

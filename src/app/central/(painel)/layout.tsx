@@ -1,13 +1,27 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminAccessProvider } from "@/components/admin/admin-access";
 import { AdminDenied } from "@/components/admin/admin-denied";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ForbiddenError, UnauthorizedError } from "@/lib/auth/account";
+import { CENTRAL_LOGIN_COOKIE, canEnterCentral } from "@/lib/auth/central";
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
+
+export const metadata: Metadata = {
+  title: "Central Malybo",
+  icons: { icon: "/central/icon-192.png", apple: "/central/apple-touch-icon.png" },
+  robots: { index: false, follow: false },
+};
 
 async function loadAccess() {
   try {
     const admin = await requirePlatformAdmin();
+    // The Central has its own login: a CRM session alone does not open it.
+    const cookieStore = await cookies();
+    if (cookieStore.get(CENTRAL_LOGIN_COOKIE)?.value !== admin.userId) return "signed-out";
+    // For now only the master admin gets in.
+    if (!canEnterCentral({ role: admin.role, active: true })) return "denied";
     const { data } = await admin.supabase
       .from("profiles")
       .select("account_id")
@@ -26,9 +40,9 @@ async function loadAccess() {
   }
 }
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function CentralLayout({ children }: { children: React.ReactNode }) {
   const access = await loadAccess();
-  if (access === "signed-out") redirect("/login");
+  if (access === "signed-out") redirect("/central/login");
   if (access === "denied") return <AdminDenied />;
   return (
     <AdminAccessProvider value={access}>

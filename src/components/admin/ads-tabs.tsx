@@ -7,8 +7,8 @@ import { useAdminAccess } from '@/components/admin/admin-access';
 import { cn } from '@/lib/utils';
 
 const TABS = [
-  ['/admin/anuncios', 'Campanhas'],
-  ['/admin/anuncios/mapa', 'Mapa'],
+  ['/central/anuncios', 'Campanhas'],
+  ['/central/anuncios/mapa', 'Mapa'],
 ] as const;
 
 /** Only the owner hands accounts over, so only the owner has a second tab. */

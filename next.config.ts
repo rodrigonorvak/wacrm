@@ -171,6 +171,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The management panel moved from /admin to /central (its own login).
+  // Old links and saved notifications land on the new address.
+  async redirects() {
+    return [
+      { source: "/admin", destination: "/central", permanent: false },
+      { source: "/admin/:path*", destination: "/central/:path*", permanent: false },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

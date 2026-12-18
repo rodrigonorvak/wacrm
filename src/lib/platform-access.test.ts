@@ -116,9 +116,9 @@ describe('areas', () => {
   })
 
   it('finds the area of a page and the name of the job', () => {
-    expect(areaOfPath('/admin')).toBe('results')
-    expect(areaOfPath('/admin/accounts/1')).toBe('results')
-    expect(areaOfPath('/admin/anuncios/mapa')).toBe('ads')
+    expect(areaOfPath('/central')).toBe('results')
+    expect(areaOfPath('/central/accounts/1')).toBe('results')
+    expect(areaOfPath('/central/anuncios/mapa')).toBe('ads')
     expect(jobOf(['ads'])).toBe('Gestor de tráfego')
     expect(jobOf(['ads', 'users'])).toBe('Personalizado')
   })

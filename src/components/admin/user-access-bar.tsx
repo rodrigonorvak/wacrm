@@ -32,7 +32,7 @@ export function UserAccessBar({
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(body?.error ?? "Não foi possível atualizar o usuário.");
       if (action === "delete") {
-        router.push("/admin/users");
+        router.push("/central/users");
         return;
       }
       onChanged?.();

@@ -1,12 +1,12 @@
 /** Areas of the master panel. The database accepts only these keys (migration 105). */
 export const PLATFORM_AREAS = [
-  { key: "results", label: "Resultados", href: "/admin" },
-  { key: "ads", label: "Anúncios", href: "/admin/anuncios" },
-  { key: "users", label: "Usuários", href: "/admin/users" },
-  { key: "scripts", label: "Scripts", href: "/admin/scripts" },
-  { key: "notifications", label: "Avisos", href: "/admin/notifications" },
-  { key: "requests", label: "Pedidos", href: "/admin/requests" },
-  { key: "flows", label: "Fluxos", href: "/admin/fluxos" },
+  { key: "results", label: "Resultados", href: "/central" },
+  { key: "ads", label: "Anúncios", href: "/central/anuncios" },
+  { key: "users", label: "Usuários", href: "/central/users" },
+  { key: "scripts", label: "Scripts", href: "/central/scripts" },
+  { key: "notifications", label: "Avisos", href: "/central/notifications" },
+  { key: "requests", label: "Pedidos", href: "/central/requests" },
+  { key: "flows", label: "Fluxos", href: "/central/fluxos" },
 ] as const;
 
 export type PlatformArea = (typeof PLATFORM_AREAS)[number]["key"];
@@ -32,7 +32,7 @@ export function canUseArea(
 
 export function areaOfPath(pathname: string): PlatformArea {
   const inside = PLATFORM_AREAS.find(
-    (area) => area.href !== "/admin" && (pathname === area.href || pathname.startsWith(`${area.href}/`)),
+    (area) => area.href !== "/central" && (pathname === area.href || pathname.startsWith(`${area.href}/`)),
   );
   return inside?.key ?? "results";
 }

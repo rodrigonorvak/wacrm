@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Bell,
   BookOpenText,
   ClipboardList,
@@ -24,7 +23,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useGlassTheme } from "@/hooks/use-glass-theme";
 import { applyGlassState } from "@/lib/glass-theme";
 import { areaOfPath, PLATFORM_AREAS, type PlatformArea } from "@/lib/platform-areas";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 // Serves what the hover already loaded; must be in place before the first read.
 import "@/lib/warm-fetch";
@@ -44,15 +42,16 @@ const ICONS: Record<PlatformArea, LucideIcon> = {
 /** Areas in the phone bar; the others go under "Mais", which is always there. */
 const BAR_AREAS = 4;
 
+/** Closes the Central only: the CRM session in this browser stays as it is. */
 async function leave() {
-  await createClient().auth.signOut();
-  window.location.href = "/login";
+  await fetch("/api/central/session", { method: "DELETE" }).catch(() => undefined);
+  window.location.href = "/central/login";
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { can, hasAccount, themeKey } = useAdminAccess();
+  const { can, themeKey } = useAdminAccess();
   const { state: theme } = useGlassTheme(themeKey);
   const tabs: Tab[] = PLATFORM_AREAS.filter((area) => can(area.key)).map((area) => ({ ...area, icon: ICONS[area.key] }));
   const current = areaOfPath(pathname);
@@ -105,15 +104,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </nav>
-        {hasAccount ? (
-          <Link href="/dashboard" className={exitClass}>
-            <ArrowLeft className="size-4" /> Voltar ao CRM
-          </Link>
-        ) : (
-          <button type="button" onClick={() => void leave()} className={exitClass}>
-            <LogOut className="size-4" /> Sair
-          </button>
-        )}
+        <button type="button" onClick={() => void leave()} className={exitClass}>
+          <LogOut className="size-4" /> Sair
+        </button>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -124,7 +117,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               themeKey={themeKey}
               className="max-lg:size-12 max-lg:border-0 max-lg:bg-[var(--m-round)] max-lg:text-foreground max-lg:shadow-none"
             />
-            {!hasBar && <ExitButton hasAccount={hasAccount} />}
+            {!hasBar && <ExitButton />}
           </div>
         </header>
         <main className="app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 max-lg:pt-1 max-lg:pb-[calc(24px+var(--admin-bar,0px)+env(safe-area-inset-bottom))] sm:p-6 lg:px-8 lg:pt-2">
@@ -134,19 +127,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {hasBar && <AdminTabBar tabs={tabs} current={current} hasAccount={hasAccount} />}
+      {hasBar && <AdminTabBar tabs={tabs} current={current} />}
     </div>
   );
 }
 
 /** For whoever has a single area and so no bar with "Mais". */
-function ExitButton({ hasAccount }: { hasAccount: boolean }) {
+function ExitButton() {
   const className = "flex size-12 items-center justify-center rounded-full bg-[var(--m-round)] active:scale-95 lg:hidden";
-  return hasAccount ? (
-    <Link href="/dashboard" aria-label="Voltar ao CRM" className={className}>
-      <ArrowLeft className="size-[21px]" />
-    </Link>
-  ) : (
+  return (
     <button type="button" aria-label="Sair" onClick={() => void leave()} className={className}>
       <LogOut className="size-[21px]" />
     </button>
@@ -154,7 +143,7 @@ function ExitButton({ hasAccount }: { hasAccount: boolean }) {
 }
 
 /** Phone navigation, same floating pill as the CRM. */
-function AdminTabBar({ tabs, current, hasAccount }: { tabs: Tab[]; current: PlatformArea; hasAccount: boolean }) {
+function AdminTabBar({ tabs, current }: { tabs: Tab[]; current: PlatformArea }) {
   const [open, setOpen] = useState(false);
   const shown = tabs.slice(0, BAR_AREAS);
   const rest = tabs.slice(BAR_AREAS);
@@ -216,15 +205,9 @@ function AdminTabBar({ tabs, current, hasAccount }: { tabs: Tab[]; current: Plat
               </li>
             ))}
             <li>
-              {hasAccount ? (
-                <Link href="/dashboard" className={rowClass}>
-                  <ArrowLeft className="size-5" /> Voltar ao CRM
-                </Link>
-              ) : (
-                <button type="button" onClick={() => void leave()} className={rowClass}>
-                  <LogOut className="size-5" /> Sair
-                </button>
-              )}
+              <button type="button" onClick={() => void leave()} className={rowClass}>
+                <LogOut className="size-5" /> Sair
+              </button>
             </li>
           </ul>
         </SheetContent>

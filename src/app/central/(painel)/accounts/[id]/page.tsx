@@ -238,7 +238,7 @@ export default function PlatformAccountPage() {
       )}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
         <div>
-          <Link href="/admin" className="text-xs text-muted-foreground hover:text-foreground">← Voltar para contas</Link>
+          <Link href="/central" className="text-xs text-muted-foreground hover:text-foreground">← Voltar para contas</Link>
           <h2 className="mt-2 text-xl font-semibold">{detail?.account.name ?? t("account")}</h2>
           {detail && (
             <span className={detail.account.access_status === "suspended" ? "mt-1 inline-block rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive" : "mt-1 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-400"}>
