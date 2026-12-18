@@ -18,8 +18,8 @@ export const INVITE_TEMPLATES: Record<TeamSystem, { name: string; body: string; 
   },
   panel: {
     name: 'malybo_convite_gestao',
-    body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe. Seu acesso ao sistema de gestão da agência está liberado. Crie sua senha no botão abaixo para começar. O link é pessoal e vale por 7 dias.',
-    button: 'Criar senha',
+    body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe. Seu acesso ao sistema de gestão da agência está liberado. Para começar, faça seu primeiro acesso no botão abaixo. O link é pessoal e vale por 7 dias.',
+    button: 'Primeiro acesso',
   },
 }
 
