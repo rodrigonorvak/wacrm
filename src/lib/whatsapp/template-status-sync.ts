@@ -10,15 +10,25 @@ import { normalizeStatus } from './template-status-normalize'
  * through an override, so approvals may never arrive by webhook.
  *
  * Only status fields are written: content and ownership stay as they are.
+ * Templates belong to a WABA, so after the number moves to another one the
+ * rows Meta no longer lists go back to draft instead of looking approved.
  */
 
 const META_API_BASE = 'https://graph.facebook.com/v21.0'
 const WAITING = ['PENDING', 'IN_APPEAL']
 const PAGE_CAP = 20
 const TIMEOUT_MS = 8_000
+/** A template just submitted may take a moment to show up in Meta's list. */
+const RECENT_SUBMIT_MS = 10 * 60_000
+const MISSING_MESSAGE =
+  'Este modelo não existe na conta do WhatsApp conectada. Envie de novo para aprovação.'
+
+const nameKey = (name: string, language: string | null | undefined) => `${name}|${language ?? ''}`
 
 interface MetaTemplateStatus {
   id: string
+  name?: string
+  language?: string
   status: string
   rejected_reason?: string
 }
@@ -26,10 +36,10 @@ interface MetaTemplateStatus {
 async function fetchStatuses(
   wabaId: string,
   accessToken: string,
-): Promise<Map<string, MetaTemplateStatus>> {
-  const found = new Map<string, MetaTemplateStatus>()
+): Promise<{ templates: MetaTemplateStatus[]; complete: boolean }> {
+  const templates: MetaTemplateStatus[] = []
   let url: string | null =
-    `${META_API_BASE}/${encodeURIComponent(wabaId)}/message_templates?limit=100&fields=id,status,rejected_reason`
+    `${META_API_BASE}/${encodeURIComponent(wabaId)}/message_templates?limit=100&fields=id,name,language,status,rejected_reason`
   for (let page = 0; url && page < PAGE_CAP; page++) {
     const res: Response = await fetch(url, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -41,10 +51,11 @@ async function fetchStatuses(
       error?: { message?: string }
     }
     if (!res.ok) throw new Error(body.error?.message ?? `Erro da Meta: ${res.status}`)
-    for (const template of body.data ?? []) found.set(String(template.id), template)
+    if (!Array.isArray(body.data)) throw new Error('Resposta inesperada da Meta.')
+    templates.push(...body.data)
     url = body.paging?.next ?? null
   }
-  return found
+  return { templates, complete: url === null }
 }
 
 /** Returns how many templates of this account changed status. */
@@ -54,7 +65,7 @@ export async function refreshTemplateStatuses(
 ): Promise<number> {
   const { data: rows, error } = await db
     .from('message_templates')
-    .select('id, status, meta_template_id')
+    .select('id, name, language, status, meta_template_id, last_submitted_at')
     .eq('account_id', accountId)
     .not('meta_template_id', 'is', null)
   if (error) throw new Error(error.message)
@@ -68,18 +79,45 @@ export async function refreshTemplateStatuses(
   if (configError) throw new Error(configError.message)
   if (!config?.waba_id || !config.access_token) return 0
 
-  const remote = await fetchStatuses(config.waba_id, decrypt(config.access_token))
+  const { templates, complete } = await fetchStatuses(
+    config.waba_id,
+    decrypt(config.access_token),
+  )
+  const byId = new Map(templates.map((t) => [String(t.id), t]))
+  const byName = new Map(
+    templates.filter((t) => t.name).map((t) => [nameKey(t.name!, t.language), t]),
+  )
   let changed = 0
   for (const row of rows) {
-    const template = remote.get(String(row.meta_template_id))
-    if (!template?.status) continue
+    const template =
+      byId.get(String(row.meta_template_id)) ?? byName.get(nameKey(row.name, row.language))
+    if (!template) {
+      const submittedAt = row.last_submitted_at ? Date.parse(row.last_submitted_at) : 0
+      if (!complete || Date.now() - submittedAt < RECENT_SUBMIT_MS) continue
+      const { error: missingError } = await db
+        .from('message_templates')
+        .update({
+          status: 'DRAFT',
+          meta_template_id: null,
+          rejection_reason: null,
+          submission_error: MISSING_MESSAGE,
+        })
+        .eq('id', row.id)
+        .eq('account_id', accountId)
+      if (missingError) throw new Error(missingError.message)
+      changed++
+      continue
+    }
+    if (!template.status) continue
     const status = normalizeStatus(template.status)
-    if (status === row.status) continue
+    const metaTemplateId = String(template.id)
+    if (status === row.status && metaTemplateId === String(row.meta_template_id)) continue
     const reason = template.rejected_reason
     const { error: updateError } = await db
       .from('message_templates')
       .update({
         status,
+        meta_template_id: metaTemplateId,
         rejection_reason:
           status === 'REJECTED'
             ? reason && reason !== 'NONE' ? reason : 'Rejected by Meta'

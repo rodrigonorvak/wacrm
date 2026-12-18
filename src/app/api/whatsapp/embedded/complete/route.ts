@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
+import { refreshTemplateStatuses } from '@/lib/whatsapp/template-status-sync'
 import { registerPhoneNumber, subscribeWabaToApp, verifyPhoneNumber } from '@/lib/whatsapp/meta-api'
 import {
   exchangeSignupCode,
@@ -147,6 +148,13 @@ export async function POST(request: Request) {
     if (saveError) {
       console.error('[embedded] save failed:', saveError)
       return NextResponse.json({ error: 'Não foi possível salvar a conexão.' }, { status: 500 })
+    }
+
+    // The number may now sit in another WABA, which has its own templates.
+    try {
+      await refreshTemplateStatuses(admin, accountId)
+    } catch (err) {
+      console.warn('[embedded] template refresh failed:', err instanceof Error ? err.message : err)
     }
 
     let sync: { ok: boolean; error?: string } | null = null

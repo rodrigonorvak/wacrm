@@ -1237,6 +1237,7 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         open={templatePickerOpen}
         onOpenChange={setTemplatePickerOpen}
         onSelect={sendTemplate}
+        contactName={contact?.name}
       />
 
       <Dialog open={reminderDialogOpen} onOpenChange={setReminderDialogOpen}>

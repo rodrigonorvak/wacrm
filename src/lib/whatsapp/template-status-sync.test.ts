@@ -69,6 +69,24 @@ describe('template status sync', () => {
     expect(rows[1].rejection_reason).toBe('INVALID_FORMAT')
   })
 
+  it('sends back to draft what the connected account does not have', async () => {
+    const recent = new Date().toISOString()
+    const rows: Row[] = [
+      { ...template('1', 'a', 'APPROVED'), name: 'antigo', language: 'pt_BR' },
+      { ...template('2', 'a', 'APPROVED'), name: 'reenviado', language: 'pt_BR' },
+      { ...template('3', 'a'), name: 'novo', language: 'pt_BR', last_submitted_at: recent },
+    ]
+    fetchMock.mockResolvedValueOnce(reply({
+      data: [{ id: '20', name: 'reenviado', language: 'pt_BR', status: 'PENDING' }],
+    }))
+    const db = fakeDb({ message_templates: rows, whatsapp_config: [config('a')] })
+    expect(await refreshTemplateStatuses(db, 'a')).toBe(2)
+    expect(rows[0]).toMatchObject({ status: 'DRAFT', meta_template_id: null, body_text: 'texto' })
+    expect(rows[0].submission_error).toContain('não existe na conta')
+    expect(rows[1]).toMatchObject({ status: 'PENDING', meta_template_id: '20' })
+    expect(rows[2]).toMatchObject({ status: 'PENDING', meta_template_id: '3' })
+  })
+
   it('keeps statuses when Meta returns an error', async () => {
     const rows = [template('1', 'a')]
     fetchMock.mockResolvedValueOnce(reply({ error: { message: 'token expired' } }, 401))

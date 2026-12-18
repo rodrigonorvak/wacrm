@@ -22,6 +22,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { extractVariableIndices } from "@/lib/whatsapp/template-validators";
+import { prefillBodyParams } from "@/lib/whatsapp/template-prefill";
 import { useTranslations } from "next-intl";
 
 export interface TemplateSendValues {
@@ -34,6 +35,8 @@ interface TemplatePickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (template: MessageTemplate, values: TemplateSendValues) => void;
+  /** Who receives it: fills in the name the template greets. */
+  contactName?: string | null;
 }
 
 function renderBodyPreview(body: string, params: string[]): string {
@@ -78,6 +81,7 @@ export function TemplatePicker({
   open,
   onOpenChange,
   onSelect,
+  contactName,
 }: TemplatePickerProps) {
   const t = useTranslations("Inbox.templatePicker");
   const tCategories = useTranslations("Settings.templates.categories");
@@ -157,7 +161,7 @@ export function TemplatePicker({
       return;
     }
     setSelected(template);
-    setParams(new Array(slots.bodyVars.length).fill(""));
+    setParams(prefillBodyParams(template.body_text, slots.bodyVars, contactName));
     setHeaderText("");
     setButtonParams({});
   }
@@ -268,6 +272,7 @@ export function TemplatePicker({
                   {t("headerVariable", { variable: "{{1}}" })}
                 </Label>
                 <Input
+                  autoComplete="off"
                   value={headerText}
                   onChange={(e) => setHeaderText(e.target.value)}
                   placeholder={t("headerValuePlaceholder")}
@@ -279,6 +284,7 @@ export function TemplatePicker({
               <div key={v} className="space-y-1">
                 <Label>{t("bodyVariable", { variable: `{{${v}}}` })}</Label>
                 <Input
+                  autoComplete="off"
                   value={params[i] ?? ""}
                   onChange={(e) => {
                     const next = [...params];
@@ -296,6 +302,7 @@ export function TemplatePicker({
                   {t("urlButtonVariable", { name: slot.text, variable: "{{1}}" })}
                 </Label>
                 <Input
+                  autoComplete="off"
                   value={buttonParams[slot.index] ?? ""}
                   onChange={(e) =>
                     setButtonParams((prev) => ({
