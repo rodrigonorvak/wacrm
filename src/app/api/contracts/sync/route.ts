@@ -5,6 +5,7 @@ import { sendBirthdays } from '@/lib/contracts/birthday';
 import { sendSeasonalGreetings } from '@/lib/contracts/seasonal';
 import { sendInvoices } from '@/lib/contracts/invoices';
 import { loadPlugin } from '@/lib/contracts/plugin';
+import { refreshWaitingTemplates } from '@/lib/whatsapp/template-status-sync';
 
 export const maxDuration = 60;
 
@@ -44,6 +45,13 @@ export async function GET() {
       console.error('[contracts/sync]', row.id, error instanceof Error ? error.message : error);
     }
   }
+  // Before the sends below, which only use templates marked as approved.
+  let templates = 0;
+  try {
+    templates = await refreshWaitingTemplates(db);
+  } catch (error) {
+    console.error('[contracts/sync] templates:', error instanceof Error ? error.message : error);
+  }
   let resent = 0;
   try {
     resent = await retryFailedWhatsApp(db);
@@ -74,5 +82,5 @@ export async function GET() {
   } catch (error) {
     console.error('[contracts/sync] invoices:', error instanceof Error ? error.message : error);
   }
-  return NextResponse.json({ checked, resent, reminded, birthdays, seasonal, invoices });
+  return NextResponse.json({ checked, templates, resent, reminded, birthdays, seasonal, invoices });
 }

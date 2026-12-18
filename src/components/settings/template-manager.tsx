@@ -188,13 +188,25 @@ export function TemplateManager({ createOnly = false, onCreateClose }: { createO
       setLoading(false);
       return;
     }
-    fetchTemplates(user.id);
+    let active = true;
+    void (async () => {
+      await fetchTemplates(user.id);
+      if (createOnly || !active) return;
+      // Quiet check with Meta; the sync button still reports failures.
+      const changed = await fetch('/api/whatsapp/templates/refresh', { method: 'POST' })
+        .then(async (res) => (res.ok ? Number((await res.json()).changed) : 0))
+        .catch(() => 0);
+      if (active && changed > 0) await fetchTemplates(user.id, true);
+    })();
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id]);
 
-  async function fetchTemplates(userId: string) {
+  async function fetchTemplates(userId: string, quiet = false) {
     try {
-      setLoading(true);
+      if (!quiet) setLoading(true);
       const { data, error } = await supabase
         .from('message_templates')
         .select('*')
