@@ -719,7 +719,7 @@ export function PipelineSettings({
                         <div key={event.id} className="text-sm">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium text-foreground">{EVENT_STATUS[event.status] ?? event.status}</span>
-                            <span className="text-muted-foreground">{new Date(event.received_at).toLocaleString()}</span>
+                            <span className="text-muted-foreground">{new Date(event.received_at).toLocaleString('pt-BR')}</span>
                           </div>
                           {event.external_event_id && (
                             <p className="mt-1 truncate text-muted-foreground">ID: {event.external_event_id}</p>

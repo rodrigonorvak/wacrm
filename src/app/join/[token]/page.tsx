@@ -307,7 +307,7 @@ export default function JoinPage() {
           {ROLE_LABEL[peek.role]}
         </span>
         . Link válido até{' '}
-        {new Date(peek.expires_at).toLocaleDateString(undefined, {
+        {new Date(peek.expires_at).toLocaleDateString('pt-BR', {
           year: 'numeric',
           month: 'short',
           day: 'numeric',

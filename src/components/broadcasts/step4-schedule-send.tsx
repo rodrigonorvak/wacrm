@@ -132,7 +132,7 @@ export function Step4ScheduleSend({
               ) : (
                 <>
                   <Users className="h-3.5 w-3.5 text-primary" />
-                  <p className="font-medium text-foreground">{estimatedReach.toLocaleString()}</p>
+                  <p className="font-medium text-foreground">{estimatedReach.toLocaleString('pt-BR')}</p>
                 </>
               )}
             </div>
@@ -204,7 +204,7 @@ export function Step4ScheduleSend({
               <DialogTitle>Confirmar disparo</DialogTitle>
               <DialogDescription>
                 Você vai enviar este disparo para{' '}
-                <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString()}</span>{' '}
+                <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString('pt-BR')}</span>{' '}
                 contatos com o modelo{' '}
                 <span className="font-medium text-popover-foreground">{template.name}</span>. Esta ação não pode ser desfeita.
               </DialogDescription>

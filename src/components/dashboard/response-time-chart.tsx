@@ -24,7 +24,7 @@ import { useTranslations } from 'next-intl'
 // Single category, single colour — the data is "average minutes
 // per weekday". Tremor expects categories as the second tuple in
 // the row object, so we shape the buckets into
-// `{ day: 'Mon', 'Avg minutes': 4.2 }` rows below.
+// `{ day: 'Seg', 'Média em minutos': 4.2 }` rows below.
 const CATEGORY = 'Média em minutos'
 
 export function ResponseTimeChart({
@@ -97,12 +97,12 @@ export function ResponseTimeChart({
             // 'violet' maps to Tailwind's `fill-violet-500` — matches
             // the brand accent the hand-rolled bars used (#7c3aed).
             colors={['violet']}
-            valueFormatter={(value) => `${value.toFixed(1)}m`}
+            valueFormatter={(value) => `${oneDecimal(value)} min`}
             showLegend={false}
-            yAxisWidth={48}
+            yAxisWidth={64}
             // Compact height so the chart sits well inside the card
             // without dominating the row alongside the donut + activity feed.
-            className="h-[260px]"
+            className="h-[260px] [&_.recharts-surface]:outline-none"
           />
         )}
       </div>
@@ -110,9 +110,13 @@ export function ResponseTimeChart({
   )
 }
 
+function oneDecimal(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+}
+
 function fmt(mins: number | null): string {
   if (mins == null) return '—'
   if (mins < 1) return `${Math.max(1, Math.round(mins * 60))}s`
-  if (mins < 60) return `${mins.toFixed(1)}m`
-  return `${(mins / 60).toFixed(1)}h`
+  if (mins < 60) return `${oneDecimal(mins)} min`
+  return `${oneDecimal(mins / 60)} h`
 }

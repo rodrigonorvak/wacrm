@@ -65,7 +65,7 @@ export function formatCurrency(
   const code = (currency || DEFAULT_CURRENCY).trim();
   const amount = Number(value) || 0;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("pt-BR", {
       style: "currency",
       currency: code,
       minimumFractionDigits: 0,
@@ -74,7 +74,7 @@ export function formatCurrency(
   } catch {
     // Invalid ISO code — show the raw code + grouped number so the
     // value is still legible instead of throwing.
-    return `${code} ${new Intl.NumberFormat(undefined, {
+    return `${code} ${new Intl.NumberFormat("pt-BR", {
       maximumFractionDigits: 0,
     }).format(amount)}`;
   }
@@ -95,13 +95,13 @@ export function formatCurrencyShort(
 }
 
 /**
- * Compact number for tight spaces (chart tiles, legends): 1_234 → "1.2k",
- * 1_200_000 → "1.2M", 900 → "900". The unit-less core shared with
+ * Compact number for tight spaces (chart tiles, legends): 1_234 → "1,2k",
+ * 1_200_000 → "1,2M", 900 → "900". The unit-less core shared with
  * {@link formatCurrencyShort}.
  */
 export function formatCompactNumber(value: number): string {
   const v = Number(value || 0);
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace('.', ',')}M`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1).replace('.', ',')}k`;
   return v.toFixed(0);
 }

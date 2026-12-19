@@ -1172,7 +1172,7 @@ export function EmailCampaignEditor({
         toast.success(
           t('campaignScheduled', {
             count: result.queuedCount,
-            date: new Date(result.scheduledAt).toLocaleString(),
+            date: new Date(result.scheduledAt).toLocaleString('pt-BR'),
           })
         );
       } else {
@@ -1263,7 +1263,7 @@ export function EmailCampaignEditor({
           t('pipelineStage'));
   const dateSummary =
     sendMode === 'schedule' && scheduledAtLocal
-      ? new Date(scheduledAtLocal).toLocaleString()
+      ? new Date(scheduledAtLocal).toLocaleString('pt-BR')
       : sendMode === 'schedule'
         ? t('scheduleOption')
         : t('sendNowOption');
@@ -2104,7 +2104,7 @@ export function EmailCampaignEditor({
                         <span className="mt-3 block space-y-2">
                           <span className="block rounded-md border border-blue-500 bg-white px-3 py-1.5 text-xs text-slate-800">
                             {scheduledAtLocal
-                              ? new Date(scheduledAtLocal).toLocaleString()
+                              ? new Date(scheduledAtLocal).toLocaleString('pt-BR')
                               : t('scheduleAt')}
                           </span>
                           <SchedulePicker
