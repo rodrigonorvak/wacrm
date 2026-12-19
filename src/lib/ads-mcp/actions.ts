@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/flows/admin-client'
-import { ESCRITAS, escrever, isObject, PartialPublishError, validarEscrita, type Args, type Escrita } from './campaigns'
+import { descrever, ESCRITAS, escrever, isObject, PartialPublishError, validarEscrita, type Args, type Escrita } from './campaigns'
 import { describeError, McpToolError } from './errors'
+import { avisarPedido } from './notify'
 
 export const explain = (error: unknown) =>
   error instanceof PartialPublishError ? `${error.message} ${describeError(error.reason)}` : describeError(error)
@@ -35,14 +36,19 @@ export async function executarEscrita(tool: Escrita, params: Args, scheduleId: s
 
 // ---- Scheduling ------------------------------------------------------------
 
-const COLUMNS = 'id, tool, params, run_at, status, result, error, created_at, finished_at'
+const COLUMNS =
+  'id, tool, params, run_at, status, result, error, created_at, finished_at, reason, context, decided_at, decision_note'
 const STATUS = {
+  awaiting: 'aguardando_aprovacao',
   pending: 'pendente',
   running: 'executando',
   done: 'feito',
   failed: 'falhou',
   canceled: 'cancelado',
-}
+  rejected: 'recusado',
+  expired: 'expirado',
+} as const
+export const STATUS_AGENDAMENTO = Object.values(STATUS)
 
 interface Scheduled {
   id: string
@@ -54,6 +60,10 @@ interface Scheduled {
   error: string | null
   created_at: string
   finished_at: string | null
+  reason: string | null
+  context: Awaited<ReturnType<typeof descrever>> | null
+  decided_at: string | null
+  decision_note: string | null
 }
 
 const toAgendamento = (row: Scheduled) => ({
@@ -66,11 +76,17 @@ const toAgendamento = (row: Scheduled) => ({
   erro: row.error,
   criado_em: row.created_at,
   terminado_em: row.finished_at,
+  motivo: row.reason,
+  contexto: row.context,
+  decidido_em: row.decided_at,
+  observacao: row.decision_note,
 })
+export type Agendamento = ReturnType<typeof toAgendamento>
 
 const WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
 const YEAR_MS = 366 * 86_400_000
 
+/** Only asks: it runs if the owner approves it in the Central before the time. */
 export async function agendar(args: Args) {
   const tool = args.ferramenta as Escrita
   if (!ESCRITAS.includes(tool)) throw new McpToolError(`ferramenta deve ser uma destas: ${ESCRITAS.join(', ')}.`)
@@ -86,20 +102,36 @@ export async function agendar(args: Args) {
   if (when <= Date.now() || when > Date.now() + YEAR_MS) {
     throw new McpToolError('executar_em deve estar no futuro, em até um ano.')
   }
+  const { motivo } = args
+  if (motivo !== undefined && (typeof motivo !== 'string' || motivo.length > 500)) {
+    throw new McpToolError('motivo deve ser um texto de até 500 caracteres.')
+  }
+  const context = await descrever(tool, args.parametros)
   const { data, error } = await supabaseAdmin()
     .from('mcp_scheduled_actions')
-    .insert({ tool, params: args.parametros, run_at: new Date(when).toISOString() })
+    .insert({
+      tool,
+      params: args.parametros,
+      run_at: new Date(when).toISOString(),
+      status: 'awaiting',
+      reason: motivo?.trim() || null,
+      context,
+    })
     .select(COLUMNS)
     .single()
   if (error) throw error
-  return toAgendamento(data as Scheduled)
+  await avisarPedido(context.nome)
+  return {
+    ...toAgendamento(data as Scheduled),
+    aviso: 'Ainda não vai rodar. O administrador precisa aprovar na Central, em Anúncios → Aprovações, antes do horário.',
+  }
 }
 
 export async function listarAgendamentos(args: Args) {
   let query = supabaseAdmin().from('mcp_scheduled_actions').select(COLUMNS)
   if (args.status !== undefined) {
     const status = Object.entries(STATUS).find(([, label]) => label === args.status)?.[0]
-    if (!status) throw new McpToolError(`status deve ser um destes: ${Object.values(STATUS).join(', ')}.`)
+    if (!status) throw new McpToolError(`status deve ser um destes: ${STATUS_AGENDAMENTO.join(', ')}.`)
     query = query.eq('status', status)
   }
   const { data, error } = await query.order('run_at', { ascending: false }).limit(100)
@@ -116,7 +148,7 @@ export async function cancelarAgendamento(args: Args) {
     .from('mcp_scheduled_actions')
     .update({ status: 'canceled', finished_at: new Date().toISOString() })
     .eq('id', args.id)
-    .eq('status', 'pending')
+    .in('status', ['awaiting', 'pending'])
   if (error) throw error
   const { data, error: readError } = await db
     .from('mcp_scheduled_actions')
@@ -130,6 +162,45 @@ export async function cancelarAgendamento(args: Args) {
     throw new McpToolError(`Este agendamento não pode mais ser cancelado. Status: ${row.status}.`)
   }
   return row
+}
+
+// ---- Approval (the Central only: no MCP tool reaches this) -------------------
+
+export async function listarPedidos() {
+  const table = () => supabaseAdmin().from('mcp_scheduled_actions').select(COLUMNS)
+  const [open, closed] = await Promise.all([
+    table().in('status', ['awaiting', 'pending', 'running']).order('run_at').limit(200),
+    table()
+      .in('status', ['done', 'failed', 'canceled', 'rejected', 'expired'])
+      .order('run_at', { ascending: false })
+      .limit(30),
+  ])
+  if (open.error) throw open.error
+  if (closed.error) throw closed.error
+  const rows = (data: unknown) => ((data ?? []) as Scheduled[]).map(toAgendamento)
+  return { abertos: rows(open.data), encerrados: rows(closed.data) }
+}
+
+export type Decisao = 'aprovar' | 'recusar' | 'cancelar'
+
+/** Null when it was already decided, has started or its time has passed. */
+export async function decidirPedido(id: string, decisao: Decisao, userId: string, nota: string | null) {
+  const now = new Date().toISOString()
+  const decided = { decided_by: userId, decided_at: now, decision_note: nota }
+  const patch = {
+    aprovar: { ...decided, status: 'pending', approved_at: now },
+    recusar: { ...decided, status: 'rejected', finished_at: now },
+    cancelar: { ...decided, status: 'canceled', finished_at: now },
+  }[decisao]
+  let query = supabaseAdmin()
+    .from('mcp_scheduled_actions')
+    .update(patch)
+    .eq('id', id)
+    .eq('status', decisao === 'cancelar' ? 'pending' : 'awaiting')
+  if (decisao === 'aprovar') query = query.gt('run_at', now)
+  const { data, error } = await query.select(COLUMNS).maybeSingle()
+  if (error) throw error
+  return data ? toAgendamento(data as Scheduled) : null
 }
 
 const LATE_MS = 60 * 60_000
@@ -159,6 +230,13 @@ export async function executarAgendados() {
     .eq('status', 'running')
     .lt('started_at', new Date(now - STUCK_MS).toISOString())
   if (stuckError) throw stuckError
+
+  const { error: expireError } = await db
+    .from('mcp_scheduled_actions')
+    .update({ status: 'expired', finished_at: new Date(now).toISOString() })
+    .eq('status', 'awaiting')
+    .lte('run_at', new Date(now).toISOString())
+  if (expireError) throw expireError
 
   const { data, error } = await db
     .from('mcp_scheduled_actions')

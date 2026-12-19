@@ -104,10 +104,25 @@ Tudo nasce pausado. Cada chamada cria uma campanha nova. Se o conjunto ou um an�
 ### Agendar
 
 ```bash
-mcp agendar_acao '{"ferramenta":"pausar","parametros":{"nivel":"campanha","id":"120000000001"},"executar_em":"2026-12-20T04:00:00-03:00"}'
-mcp listar_agendamentos '{"status":"pendente"}'
+mcp agendar_acao '{"ferramenta":"pausar","parametros":{"nivel":"campanha","id":"120000000001"},"executar_em":"2026-12-20T04:00:00-03:00","motivo":"CPA acima do teto há 2 dias"}'
+mcp listar_agendamentos '{"status":"aguardando_aprovacao"}'
 mcp cancelar_agendamento '{"id":"<id do agendamento>"}'
 ```
+
+**Nada agendado roda sem aprovação.** O pedido nasce `aguardando_aprovacao` e o administrador mestre recebe um aviso no celular.
+Ele decide na Central, em Anúncios → Aprovações. Nenhuma ferramenta do MCP aprova, e o banco recusa executar uma linha sem aprovação.
+
+| Status | Significado |
+| --- | --- |
+| `aguardando_aprovacao` | Ainda não vai rodar |
+| `pendente` | Aprovado, espera o horário |
+| `executando`, `feito`, `falhou` | Execução |
+| `recusado` | O motivo, se houver, vem em `observacao` |
+| `expirado` | O horário chegou sem aprovação |
+| `cancelado` | Cancelado pelo agente ou pelo administrador |
+
+Aprovado, o pedido não muda: para outro valor ou horário, cancele e peça de novo.
+A trava vale para agendamentos. `pausar`, `retomar`, `alterar_orcamento` e `publicar_campanha` chamadas direto executam na hora.
 
 Aceita `pausar`, `retomar`, `alterar_orcamento` e `publicar_campanha`. O servidor verifica a cada minuto, mesmo com o agente desligado.
 Uma ação que falha não é repetida. Se passar mais de uma hora do horário marcado, ela não é executada.

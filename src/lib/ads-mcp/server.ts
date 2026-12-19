@@ -1,4 +1,11 @@
-import { agendar, cancelarAgendamento, executarEscrita, explain, listarAgendamentos } from './actions'
+import {
+  agendar,
+  cancelarAgendamento,
+  executarEscrita,
+  explain,
+  listarAgendamentos,
+  STATUS_AGENDAMENTO,
+} from './actions'
 import { ESCRITAS, isObject, listar, listarContas, metricas, OBJETIVOS, type Args, type Escrita } from './campaigns'
 
 type Schema = Record<string, unknown>
@@ -133,12 +140,14 @@ const TOOLS: Record<string, Tool> = {
     run: write('publicar_campanha'),
   },
   agendar_acao: {
-    description: 'Marca uma ação para o servidor executar na hora, mesmo com o agente desligado.',
+    description: 
+      'Pede uma ação com hora marcada. Nasce aguardando_aprovacao e só roda se o administrador aprovar na Central antes do horário. Depois disso, o servidor executa sozinho, mesmo com o agente desligado.',
     inputSchema: schema(
       {
         ferramenta: str('Ação a executar.', { enum: ESCRITAS }),
         parametros: { type: 'object', description: 'Os mesmos parâmetros da ferramenta.' },
         executar_em: str('Data e hora ISO com fuso, como 2026-12-20T08:00:00-03:00.'),
+        motivo: str('Por que fazer e o efeito esperado, com os números usados. O administrador lê antes de decidir.'),
       },
       ['ferramenta', 'parametros', 'executar_em'],
     ),
@@ -148,7 +157,7 @@ const TOOLS: Record<string, Tool> = {
   listar_agendamentos: {
     description: 'Até 100 agendamentos, do horário mais distante para o mais antigo, com status e resultado.',
     inputSchema: schema({
-      status: str('Opcional.', { enum: ['pendente', 'executando', 'feito', 'falhou', 'cancelado'] }),
+      status: str('Opcional.', { enum: STATUS_AGENDAMENTO }),
     }),
     annotations: READ,
     run: listarAgendamentos,

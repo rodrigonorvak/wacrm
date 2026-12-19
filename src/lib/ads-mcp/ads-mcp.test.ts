@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   graphGet: vi.fn(),
   graphList: vi.fn(),
   graphPost: vi.fn(),
+  avisar: vi.fn(),
   tables: {} as Record<string, Record<string, unknown>[]>,
   auditFails: false,
 }))
@@ -21,6 +22,7 @@ vi.mock('@/lib/platform-ads', () => ({
     { id: 'act_11111', name: 'Conta', currency: 'BRL', status: 1, connectionId: 'p1', open: () => ({}) },
   ],
 }))
+vi.mock('./notify', () => ({ avisarPedido: mocks.avisar }))
 vi.mock('@/lib/shared-rate-limit', () => ({ clientIp: () => 'ip', limitPublicRequest: async () => null }))
 
 /** Just enough of the Supabase query builder, over arrays. */
@@ -54,6 +56,8 @@ function from(table: string) {
     order: () => query,
     limit: () => query,
     eq: (key: string, value: unknown) => (filters.push((row) => row[key] === value), query),
+    in: (key: string, values: unknown[]) => (filters.push((row) => values.includes(row[key])), query),
+    gt: (key: string, value: string) => (filters.push((row) => String(row[key]) > value), query),
     lt: (key: string, value: string) => (filters.push((row) => String(row[key]) < value), query),
     lte: (key: string, value: string) => (filters.push((row) => String(row[key]) <= value), query),
     single: one,
@@ -66,7 +70,7 @@ vi.mock('@/lib/flows/admin-client', () => ({ supabaseAdmin: () => ({ from }) }))
 
 import { POST } from '@/app/api/mcp/route'
 import { MetaAdsError } from '@/lib/meta-ads'
-import { executarAgendados } from './actions'
+import { decidirPedido, executarAgendados } from './actions'
 
 const TOKEN = 't'.repeat(43)
 const ID = '120000000001'
@@ -96,6 +100,7 @@ beforeEach(() => {
   vi.stubEnv('MCP_ORCAMENTO_MAX_CENTAVOS', '10000')
   mocks.tables = {}
   mocks.auditFails = false
+  mocks.avisar.mockReset()
   meta = { id: ID, name: 'C', status: 'ACTIVE', effective_status: 'ACTIVE', account_id: '11111', daily_budget: '5000' }
   mocks.graphGet.mockReset().mockImplementation(async (_client, id) => ({ ...meta, id }))
   mocks.graphPost.mockReset().mockImplementation(async (_client, _path, params) => {
@@ -226,9 +231,55 @@ describe('scheduling', () => {
     expect((await call('agendar_acao', { ...budget, executar_em: soon(60_000) })).error).toContain('teto')
   })
 
+  const approve = (id: string) => decidirPedido(id, 'aprovar', 'owner', null)
+
+  it('never runs without the approval, and tells the agent it expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { data } = await call('agendar_acao', { ...pause, executar_em: soon(60_000), motivo: 'CPA alto' })
+    expect(data).toMatchObject({
+      status: 'aguardando_aprovacao',
+      motivo: 'CPA alto',
+      contexto: { conta: 'act_11111', conta_nome: 'Conta', nome: 'C', orcamento_diario_centavos: 5000 },
+    })
+    expect(mocks.avisar).toHaveBeenCalledWith('C')
+    vi.setSystemTime(Date.now() + 61_000)
+    expect(await approve(data.id)).toBeNull()
+    expect(await executarAgendados()).toEqual({ executed: 0 })
+    expect(mocks.graphPost).not.toHaveBeenCalled()
+    expect((await call('listar_agendamentos', { status: 'expirado' })).data.agendamentos).toHaveLength(1)
+    expect(await approve(data.id)).toBeNull()
+  })
+
+  it('does not run what was refused, and a refusal cannot be approved later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { data } = await call('agendar_acao', { ...pause, executar_em: soon(60_000) })
+    expect(await decidirPedido(data.id, 'recusar', 'owner', 'caro')).toMatchObject({
+      status: 'recusado',
+      observacao: 'caro',
+    })
+    expect(await approve(data.id)).toBeNull()
+    vi.setSystemTime(Date.now() + 61_000)
+    expect(await executarAgendados()).toEqual({ executed: 0 })
+  })
+
+  it('gives the agent no way to approve', async () => {
+    const { data } = await call('agendar_acao', { ...pause, executar_em: soon(60_000), status: 'pending', approved_at: soon(0) })
+    expect(data.status).toBe('aguardando_aprovacao')
+    expect(mocks.tables.mcp_scheduled_actions[0]).not.toHaveProperty('approved_at')
+  })
+
+  it('refuses to ask for a budget the item does not hold', async () => {
+    delete meta.daily_budget
+    const budget = { ferramenta: 'alterar_orcamento', parametros: { nivel: 'campanha', id: ID, valor_centavos: 6000 } }
+    expect((await call('agendar_acao', { ...budget, executar_em: soon(60_000) })).error).toContain('nível conjunto')
+    expect(mocks.tables.mcp_scheduled_actions ?? []).toHaveLength(0)
+  })
+
   it('runs once, when the time comes, and logs it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const { data } = await call('agendar_acao', { ...pause, executar_em: soon(60_000) })
+    expect(await approve(data.id)).toMatchObject({ status: 'pendente' })
+    expect(await approve(data.id)).toBeNull()
     expect(await executarAgendados()).toEqual({ executed: 0 })
     vi.setSystemTime(Date.now() + 61_000)
     expect(await executarAgendados()).toEqual({ executed: 1 })
@@ -242,7 +293,9 @@ describe('scheduling', () => {
   it('does not run what was canceled or is more than an hour late', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const first = await call('agendar_acao', { ...pause, executar_em: soon(60_000) })
-    await call('agendar_acao', { ...pause, executar_em: soon(60_000) })
+    const second = await call('agendar_acao', { ...pause, executar_em: soon(60_000) })
+    await approve(first.data.id)
+    await approve(second.data.id)
     expect((await call('cancelar_agendamento', { id: first.data.id })).data.status).toBe('cancelado')
     vi.setSystemTime(Date.now() + 2 * 3_600_000)
     await executarAgendados()

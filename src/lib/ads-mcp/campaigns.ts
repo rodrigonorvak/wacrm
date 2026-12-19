@@ -268,6 +268,25 @@ export function validarEscrita(tool: Escrita, args: Args) {
   } as const
 }
 
+function budgetKey(nivel: Nivel, entity: Entity) {
+  if (cents(entity.daily_budget)) return 'daily_budget'
+  if (cents(entity.lifetime_budget)) return 'lifetime_budget'
+  const other = nivel === 'campanha' ? 'conjunto' : 'campanha'
+  throw new McpToolError(`O orçamento deste item não fica no nível ${nivel}. Altere no nível ${other}.`)
+}
+
+/** What the owner sees before approving: the account and the item as they are now. */
+export async function descrever(tool: Escrita, args: Args) {
+  const input = validarEscrita(tool, args)
+  if (input.tool === 'publicar_campanha') {
+    const { account } = await openAccount(input.conta)
+    return { conta: account.id, conta_nome: account.name, moeda: account.currency, nome: input.nome }
+  }
+  const { entity, account } = await locate(input.nivel, input.id)
+  if (input.tool === 'alterar_orcamento') budgetKey(input.nivel, entity)
+  return { conta: account.id, conta_nome: account.name, moeda: account.currency, ...toState(input.nivel, entity) }
+}
+
 /** Every write answers with what Meta shows afterwards. */
 export async function escrever(tool: Escrita, args: Args): Promise<{ id: string; [key: string]: unknown }> {
   const input = validarEscrita(tool, args)
@@ -286,11 +305,7 @@ export async function escrever(tool: Escrita, args: Args): Promise<{ id: string;
   }
 
   if (input.tool === 'alterar_orcamento') {
-    const key = cents(entity.daily_budget) ? 'daily_budget' : cents(entity.lifetime_budget) ? 'lifetime_budget' : null
-    if (!key) {
-      const other = input.nivel === 'campanha' ? 'conjunto' : 'campanha'
-      throw new McpToolError(`O orçamento deste item não fica no nível ${input.nivel}. Altere no nível ${other}.`)
-    }
+    const key = budgetKey(input.nivel, entity)
     const changed = Number(entity[key]) !== input.valor
     if (changed) await graphPost(client, input.id, { [key]: String(input.valor) })
     return finish(changed, (state) => Number(state[key]) === input.valor)

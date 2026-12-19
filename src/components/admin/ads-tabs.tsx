@@ -10,8 +10,8 @@ const TABS = [
   ['/central/anuncios', 'Visão geral'],
   ['/central/anuncios/campanhas', 'Campanhas'],
 ] as const;
-/** Only the owner hands accounts over. */
-const OWNER_TABS = [...TABS, ['/central/anuncios/mapa', 'Gestores']] as const;
+/** Only the owner hands accounts over and approves what the agent schedules. */
+const OWNER_TABS = [...TABS, ['/central/anuncios/mapa', 'Gestores'], ['/central/anuncios/aprovacoes', 'Aprovações']] as const;
 
 export function AdsTabs() {
   const pathname = usePathname();
@@ -24,7 +24,7 @@ export function AdsTabs() {
           href={href}
           aria-current={pathname === href ? 'page' : undefined}
           className={cn(
-            'flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors max-lg:flex-1 max-lg:rounded-full max-lg:px-2',
+            'flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors max-lg:flex-auto max-lg:rounded-full max-lg:px-1.5 max-sm:text-[13px]',
             pathname === href ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
