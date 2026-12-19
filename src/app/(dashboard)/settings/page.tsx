@@ -3,6 +3,7 @@
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
+import { useAuth } from '@/hooks/use-auth';
 import { useIsMaster } from '@/hooks/use-is-master';
 import { useIsPhone } from '@/hooks/use-is-phone';
 import { AgentsPanel } from '@/components/agents/agents-panel';
@@ -16,6 +17,7 @@ import { ProfileForm } from '@/components/settings/profile-form';
 import { SettingsOverview } from '@/components/settings/settings-overview';
 import { SettingsRail } from '@/components/settings/settings-rail';
 import { TemplateManager } from '@/components/settings/template-manager';
+import { cn } from '@/lib/utils';
 import {
   PLATFORM_ADMIN_SECTIONS,
   movedSection,
@@ -40,6 +42,7 @@ function SettingsPageInner() {
   const router = useRouter();
   const isPhone = useIsPhone();
   const isMaster = useIsMaster();
+  const { isSupportSession } = useAuth();
   const tab = useSearchParams().get('tab');
   const moved = movedSection(tab);
 
@@ -49,6 +52,8 @@ function SettingsPageInner() {
 
   // The address is the only source of truth for what is open.
   const section = ((): SettingsSection => {
+    // Inside a company, the platform owner only connects integrations.
+    if (isSupportSession) return 'plugins';
     const asked = resolveSection(tab);
     const allowed =
       asked !== 'overview' &&
@@ -81,10 +86,15 @@ function SettingsPageInner() {
   };
 
   return (
-    <div className="settings-workspace grid items-start gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="rounded-3xl bg-card p-3 pt-4 max-lg:hidden lg:sticky lg:top-0">
+    <div
+      className={cn(
+        'settings-workspace grid items-start gap-4',
+        !isSupportSession && 'lg:grid-cols-[232px_minmax(0,1fr)]',
+      )}
+    >
+      {!isSupportSession && <aside className="rounded-3xl bg-card p-3 pt-4 max-lg:hidden lg:sticky lg:top-0">
         <SettingsRail active={section} onSelect={go} isMaster={isMaster} />
-      </aside>
+      </aside>}
       <div className="settings-panel min-h-[420px] min-w-0 rounded-3xl bg-card lg:p-8">
         <div key={section} className={`crm-page-enter ${WIDE.includes(section) ? '' : 'max-w-3xl'}`}>
           {panel[section]}

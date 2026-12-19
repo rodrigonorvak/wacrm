@@ -89,6 +89,7 @@ describe('what each person reaches in the master panel', { timeout: 60_000 }, ()
       'POST platform-admin/ads/sync',
       'GET platform-admin/ads/managers',
       'POST platform-admin/ads/managers',
+      'POST platform-admin/ads/companies',
       'POST contracts',
       'POST contracts/[id]',
     ]) {

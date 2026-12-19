@@ -8,8 +8,10 @@ import { Loader2 } from 'lucide-react';
 import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/components/ui/confirm-dialog';
+import { useAuth } from '@/hooks/use-auth';
 import { useIsMaster } from '@/hooks/use-is-master';
 import { MetaLogo } from '@/components/settings/brand-logos';
+import { companyHeaders } from '@/lib/company-header';
 import { cn } from '@/lib/utils';
 import { loadFacebookSdk } from '@/lib/facebook-sdk';
 import type { AdAccount } from '@/lib/meta-ads';
@@ -27,10 +29,14 @@ export interface MetaAdsState {
 }
 
 export function useMetaAds() {
+  const { accountId } = useAuth();
   const [state, setState] = useState<MetaAdsState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => {
-    const response = await fetch('/api/integrations/meta-ads', { cache: 'no-store' }).catch(() => null);
+    const response = await fetch('/api/integrations/meta-ads', {
+      cache: 'no-store',
+      headers: companyHeaders(accountId),
+    }).catch(() => null);
     const data = await response?.json().catch(() => null);
     if (response?.ok && data) {
       setState(data as MetaAdsState);
@@ -42,7 +48,7 @@ export function useMetaAds() {
           : 'Não foi possível carregar a conexão com o Meta Ads.',
       );
     }
-  }, []);
+  }, [accountId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     void reload();
@@ -50,10 +56,10 @@ export function useMetaAds() {
   return { state, error, reload };
 }
 
-async function send(method: string, body?: Record<string, unknown>) {
+async function send(accountId: string | null, method: string, body?: Record<string, unknown>) {
   const response = await fetch('/api/integrations/meta-ads', {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...companyHeaders(accountId) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -78,13 +84,17 @@ export function MetaAdsConnection({
   plain?: boolean;
 }) {
   const isMaster = useIsMaster();
+  const { accountId } = useAuth();
   const [busy, setBusy] = useState(false);
   const [accounts, setAccounts] = useState<AdAccount[] | null>(null);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const connected = state.connection !== null;
 
   const loadAccounts = useCallback(async () => {
-    const response = await fetch('/api/integrations/meta-ads/accounts', { cache: 'no-store' }).catch(() => null);
+    const response = await fetch('/api/integrations/meta-ads/accounts', {
+      cache: 'no-store',
+      headers: companyHeaders(accountId),
+    }).catch(() => null);
     const data = await response?.json().catch(() => null);
     if (response?.ok && data) {
       setAccounts(data.accounts as AdAccount[]);
@@ -96,7 +106,7 @@ export function MetaAdsConnection({
           : (data?.error ?? 'Não foi possível listar as contas de anúncios.'),
       );
     }
-  }, []);
+  }, [accountId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when connected
@@ -129,7 +139,7 @@ export function MetaAdsConnection({
             return;
           }
           void run(async () => {
-            await send('POST', { code });
+            await send(accountId, 'POST', { code });
             await loadAccounts();
           }, 'Meta Ads conectado!');
         },
@@ -144,7 +154,7 @@ export function MetaAdsConnection({
   const disconnect = async () => {
     if (!(await confirmAction('Desconectar o Meta Ads desta conta?'))) return;
     await run(async () => {
-      await send('DELETE');
+      await send(accountId, 'DELETE');
       setAccounts(null);
     }, 'Meta Ads desconectado.');
   };
@@ -176,7 +186,7 @@ export function MetaAdsConnection({
             disabled={busy}
             onChange={(id) => {
               if (id && id !== state.connection?.ad_account_id) {
-                void run(() => send('PATCH', { ad_account_id: id }), 'Conta de anúncios escolhida.');
+                void run(() => send(accountId, 'PATCH', { ad_account_id: id }), 'Conta de anúncios escolhida.');
               }
             }}
           >

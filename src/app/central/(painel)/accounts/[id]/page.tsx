@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Contact, LoaderCircle, LockKeyhole, MessageSquare, RefreshCw, ShieldAlert, UnlockKeyhole, Users } from "lucide-react";
+import { Contact, LoaderCircle, Plug, LockKeyhole, MessageSquare, RefreshCw, ShieldAlert, UnlockKeyhole, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -19,6 +19,7 @@ import {
   type PlatformFeatureAccess,
   type PlatformFeatureKey,
 } from "@/lib/platform-features";
+import { SUPPORT_HOME } from "@/lib/support-access";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { AppSelect } from "@/components/ui/app-select";
 
@@ -46,6 +47,7 @@ interface AccountDetail {
       registered: boolean;
       has_error: boolean;
     };
+    meta_ads: null | { ad_account: string | null };
     meta: Array<{
       source_type: string;
       active: boolean;
@@ -92,6 +94,7 @@ export default function PlatformAccountPage() {
   const [memberPassword, setMemberPassword] = useState("");
   const [memberRole, setMemberRole] = useState("agent");
   const [creatingMember, setCreatingMember] = useState(false);
+  const [entering, setEntering] = useState(false);
   const [openedAccess, setOpenedAccess] = useState<"enabled" | "suspended" | null>(null);
 
   const loadDetail = useCallback(async () => {
@@ -193,6 +196,32 @@ export default function PlatformAccountPage() {
       await loadDetail();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível atualizar a conta.");
+    }
+  }
+
+  async function openIntegrations() {
+    if (!detail) return;
+    const ok = await confirmAction({
+      title: `Conectar integrações de ${detail.account.name}?`,
+      description: "Você entra por 30 minutos e mexe só em integrações e automações. Conversas, contatos e funis ficam fechados, e o acesso fica registrado.",
+      confirmLabel: "Entrar",
+    });
+    if (!ok) return;
+    setEntering(true);
+    try {
+      const response = await fetch("/api/platform-admin/support-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "Não foi possível entrar na empresa.");
+      }
+      window.location.assign(SUPPORT_HOME);
+    } catch (error) {
+      setEntering(false);
+      toast.error(error instanceof Error ? error.message : "Não foi possível entrar na empresa.");
     }
   }
 
@@ -323,11 +352,23 @@ export default function PlatformAccountPage() {
             </section>}
 
             <section className="dash-panel mt-5 p-5">
-              <h2 className="mb-3 text-sm font-semibold">{t("integrationsHeading")}</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold">{t("integrationsHeading")}</h2>
+                {isOwner && (
+                  <Button type="button" onClick={() => void openIntegrations()} disabled={entering} className="max-sm:w-full">
+                    {entering ? <LoaderCircle className="size-4 animate-spin" /> : <Plug className="size-4" />}
+                    Conectar integrações
+                  </Button>
+                )}
+              </div>
               <ul className="divide-y divide-border">
                 <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                   <div><p className="font-medium">{t("whatsapp")}</p><p className="text-xs text-muted-foreground">{detail.integrations.whatsapp ? `${t("registered")}: ${detail.integrations.whatsapp.registered ? t("yes") : t("no")}` : t("noIntegration")}</p></div>
                   {detail.integrations.whatsapp ? <StatusText active={detail.integrations.whatsapp.status === "connected"} error={detail.integrations.whatsapp.has_error} t={t} /> : <span className="text-muted-foreground">—</span>}
+                </li>
+                <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <div><p className="font-medium">Meta Ads</p><p className="text-xs text-muted-foreground">{detail.integrations.meta_ads ? detail.integrations.meta_ads.ad_account ?? "Falta escolher a conta de anúncios" : t("noIntegration")}</p></div>
+                  {detail.integrations.meta_ads ? <StatusText active error={!detail.integrations.meta_ads.ad_account} t={t} /> : <span className="text-muted-foreground">—</span>}
                 </li>
                 {detail.integrations.meta.map((integration) => (
                   <li key={`${integration.source_type}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
@@ -335,9 +376,6 @@ export default function PlatformAccountPage() {
                     <StatusText active={integration.active} error={integration.has_error} t={t} />
                   </li>
                 ))}
-                {!detail.integrations.whatsapp && detail.integrations.meta.length === 0 && (
-                  <li className="py-3 text-sm text-muted-foreground">{t("noIntegration")}</li>
-                )}
               </ul>
             </section>
 

@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { toErrorResponse } from '@/lib/auth/account'
+import { assertSameCompany } from '@/lib/auth/integration-access'
+import { getPlatformAdminSupportSession } from '@/lib/auth/platform-admin'
+import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   getSubscribedApps,
@@ -28,7 +32,7 @@ import {
  * rather than a generic error toast. The combined `live` flag is
  * what the UI badges on.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -46,7 +50,15 @@ export async function GET() {
     .select('account_id')
     .eq('user_id', user.id)
     .maybeSingle()
-  const accountId = profile?.account_id as string | undefined
+  let support
+  let accountId: string | undefined
+  try {
+    support = await getPlatformAdminSupportSession(user.id)
+    accountId = support?.accountId ?? (profile?.account_id as string | undefined)
+    if (accountId) assertSameCompany(request, accountId)
+  } catch (err) {
+    return toErrorResponse(err)
+  }
   if (!accountId) {
     return NextResponse.json({
       live: false,
@@ -55,7 +67,7 @@ export async function GET() {
     })
   }
 
-  const { data: config } = await supabase
+  const { data: config } = await (support ? supabaseAdmin() : supabase)
     .from('whatsapp_config')
     .select('*')
     .eq('account_id', accountId)

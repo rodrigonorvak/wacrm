@@ -432,7 +432,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user || profileLoading) {
-      if (!user) {
+      // While the login is still being read, "no user" is not an answer: the
+      // screens would open on the own company before the one being helped.
+      if (!user && !loading) {
         setSupportSession(null);
         setSupportSessionLoading(false);
       }
@@ -463,7 +465,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user, profileLoading]);
+  }, [user, loading, profileLoading]);
 
   const signOut = useCallback(async () => {
     const supabase = createClient();

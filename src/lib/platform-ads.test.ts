@@ -10,7 +10,7 @@ vi.mock('@/lib/flows/admin-client', () => ({
   supabaseAdmin: () => ({
     from: (table: string) => {
       const query: Record<string, unknown> = {}
-      for (const step of ['select', 'order', 'not', 'in']) query[step] = () => query
+      for (const step of ['select', 'order', 'not', 'in', 'is', 'eq']) query[step] = () => query
       query.then = (done: (value: unknown) => unknown) => done({ data: mocks.tables[table] ?? [], error: null })
       return query
     },
@@ -32,6 +32,7 @@ const stored = (id: string, connection: string | null) => ({
   status: 1,
   platform_connection_id: connection,
   account_id: null,
+  crm_account_id: null as string | null,
   manager_user_id: null as string | null,
   last_synced_at: null,
 })

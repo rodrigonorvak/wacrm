@@ -34,7 +34,7 @@ export async function GET(
     }
     if (!account) return NextResponse.json({ error: 'Conta não encontrada' }, { status: 404 })
 
-    const [membersResult, whatsappResult, metaResult, contactsResult, conversationsResult] = await Promise.all([
+    const [membersResult, whatsappResult, metaResult, contactsResult, conversationsResult, metaAdsResult] = await Promise.all([
       admin
         .from('profiles')
         .select('user_id, full_name, email, avatar_url, account_role, access_status, created_at')
@@ -58,9 +58,14 @@ export async function GET(
         .from('conversations')
         .select('id', { count: 'exact', head: true })
         .eq('account_id', id),
+      admin
+        .from('meta_ads_connections')
+        .select('ad_account_name')
+        .eq('account_id', id)
+        .maybeSingle(),
     ])
 
-    const failedQuery = [membersResult, whatsappResult, metaResult, contactsResult, conversationsResult]
+    const failedQuery = [membersResult, whatsappResult, metaResult, contactsResult, conversationsResult, metaAdsResult]
       .find((result) => result.error)
     if (failedQuery?.error) {
       console.error('[platform-admin/account] detail query failed:', failedQuery.error.message)
@@ -96,6 +101,7 @@ export async function GET(
               has_error: Boolean(whatsappResult.data.last_registration_error),
             }
           : null,
+        meta_ads: metaAdsResult.data ? { ad_account: metaAdsResult.data.ad_account_name } : null,
         meta: (metaResult.data ?? []).map((integration) => ({
           source_type: integration.source_type,
           active: integration.is_active,

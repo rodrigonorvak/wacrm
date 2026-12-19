@@ -12,6 +12,13 @@ import {
   routeManualNumber,
 } from '@/lib/whatsapp/platform-app'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
+import { ForbiddenError, toErrorResponse } from '@/lib/auth/account'
+import {
+  assertSameCompany,
+  auditIntegrationChange,
+  requireIntegrationAccess,
+} from '@/lib/auth/integration-access'
+import { getPlatformAdminSupportSession } from '@/lib/auth/platform-admin'
 
 /**
  * Resolve the caller's account_id from their profile. Inlined here
@@ -65,7 +72,7 @@ function supabaseAdmin() {
  *   { connected: false, reason: 'token_corrupted',  message: '...', needs_reset: true }
  *   { connected: false, reason: 'meta_api_error',   message: '...' }
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = await createClient()
 
@@ -78,7 +85,9 @@ export async function GET() {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
 
-    const accountId = await resolveAccountId(supabase, user.id)
+    const support = await getPlatformAdminSupportSession(user.id)
+    const accountId = support?.accountId ?? (await resolveAccountId(supabase, user.id))
+    if (accountId) assertSameCompany(request, accountId)
     if (!accountId) {
       return NextResponse.json(
         {
@@ -90,7 +99,7 @@ export async function GET() {
       )
     }
 
-    const { data: config, error: configError } = await supabase
+    const { data: config, error: configError } = await (support ? supabaseAdmin() : supabase)
       .from('whatsapp_config')
       .select('phone_number_id, access_token, status')
       .eq('account_id', accountId)
@@ -154,6 +163,7 @@ export async function GET() {
       )
     }
   } catch (error) {
+    if (error instanceof ForbiddenError) return toErrorResponse(error)
     console.error('Error in WhatsApp config GET:', error)
     return NextResponse.json(
       { connected: false, reason: 'unknown', message: 'Erro interno do servidor' },
@@ -179,6 +189,14 @@ export async function POST(request: Request) {
 
     if (authError || !user) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+    }
+
+    // Typing a token by hand is not part of the support access.
+    if (await getPlatformAdminSupportSession(user.id)) {
+      return NextResponse.json(
+        { error: 'Durante o acesso de suporte, conecte pelo botão Conectar.' },
+        { status: 403 },
+      )
     }
 
     const accountId = await resolveAccountId(supabase, user.id)
@@ -479,28 +497,13 @@ export async function POST(request: Request) {
  * Used by the "Reset Configuration" button to recover from a corrupted
  * encrypted token (mismatched ENCRYPTION_KEY across environments).
  */
-export async function DELETE() {
+export async function DELETE(request: Request) {
   try {
-    const supabase = await createClient()
+    const access = await requireIntegrationAccess(request)
+    const { accountId } = access
+    await auditIntegrationChange(access, 'whatsapp_disconnected', 'whatsapp_config')
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-    }
-
-    const accountId = await resolveAccountId(supabase, user.id)
-    if (!accountId) {
-      return NextResponse.json(
-        { error: 'Seu perfil não está vinculado a uma conta.' },
-        { status: 403 },
-      )
-    }
-
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await access.db
       .from('whatsapp_config')
       .delete()
       .eq('account_id', accountId)
@@ -515,7 +518,6 @@ export async function DELETE() {
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Error in WhatsApp config DELETE:', error)
-    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
+    return toErrorResponse(error)
   }
 }

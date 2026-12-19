@@ -49,9 +49,17 @@ export interface PlatformAdAccount {
   status: number | null
   /** Portfolio of the company, or the client that connected it. */
   company: string
+  portfolio: string | null
+  /** Company of the CRM that sees it on the dashboard, chosen in the Central. */
+  crmCompanyId: string | null
   source: 'platform' | 'client'
   managerId: string | null
   syncedAt: string | null
+}
+
+export interface CrmCompany {
+  id: string
+  name: string
 }
 
 export interface AdsManager {
@@ -88,7 +96,10 @@ interface StoredAccount {
   currency: string
   status: number | null
   platform_connection_id: string | null
+  /** Client that connected it in its own CRM. */
   account_id: string | null
+  crm_account_id: string | null
+  crm?: { name: string; deleted_at: string | null } | null
   manager_user_id: string | null
   last_synced_at: string | null
 }
@@ -136,7 +147,9 @@ async function loadStored() {
       .not('ad_account_id', 'is', null),
     admin
       .from('platform_ad_accounts')
-      .select('ad_account_id, name, currency, status, platform_connection_id, account_id, manager_user_id, last_synced_at')
+      .select(
+        'ad_account_id, name, currency, status, platform_connection_id, account_id, crm_account_id, manager_user_id, last_synced_at, crm:accounts!platform_ad_accounts_crm_account_id_fkey(name, deleted_at)',
+      )
       .order('name'),
   ])
   const error = connections.error ?? clients.error ?? accounts.error
@@ -146,7 +159,9 @@ async function loadStored() {
     clients: ((clients.data ?? []) as unknown as ClientConnection[]).filter(
       (client) => client.account && !client.account.deleted_at,
     ),
-    accounts: (accounts.data ?? []) as StoredAccount[],
+    accounts: ((accounts.data ?? []) as unknown as StoredAccount[]).map((account) =>
+      account.crm?.deleted_at ? { ...account, crm_account_id: null, crm: null } : account,
+    ),
   }
 }
 
@@ -205,13 +220,44 @@ export async function loadPlatformAds(viewer: Viewer): Promise<{
         // The client says more than the portfolio about whose account it is.
         company:
           (account.account_id && company.get(account.account_id)) ||
+          account.crm?.name ||
           (account.platform_connection_id && portfolio.get(account.platform_connection_id)) ||
           'Sem empresa',
+        portfolio: portfolio.get(account.platform_connection_id ?? '') ?? null,
+        crmCompanyId: account.crm_account_id ?? null,
         source: account.platform_connection_id ? 'platform' : 'client',
         managerId: account.manager_user_id,
         syncedAt: account.last_synced_at,
       })),
   }
+}
+
+/** Companies of the CRM an ad account can be shown to. */
+export async function loadCrmCompanies(): Promise<CrmCompany[]> {
+  const { data, error } = await supabaseAdmin().from('accounts').select('id, name').is('deleted_at', null).order('name')
+  if (error) throw error
+  return (data ?? []) as CrmCompany[]
+}
+
+/** Ad accounts of the Central that were given to this company. */
+export async function loadLinkedAccounts(
+  crmAccountId: string,
+): Promise<{ id: string; currency: string; open: () => MetaAdsClient }[]> {
+  const { data, error } = await supabaseAdmin()
+    .from('platform_ad_accounts')
+    .select('ad_account_id, currency, connection:platform_ads_connections(platform_app_id, access_token_enc)')
+    .eq('crm_account_id', crmAccountId)
+    .not('platform_connection_id', 'is', null)
+    .order('name')
+  if (error) throw error
+  type Row = { ad_account_id: string; currency: string; connection: Omit<StoredConnection, 'id' | 'business_name'> }
+  const rows = (data ?? []) as unknown as Row[]
+  const apps = await loadApps(rows.map((row) => row.connection.platform_app_id))
+  return rows.map((row) => ({
+    id: row.ad_account_id,
+    currency: row.currency,
+    open: () => clientOf(apps, row.connection),
+  }))
 }
 
 /** Who can receive accounts, plus who still holds some without access. */
@@ -374,8 +420,9 @@ export async function loadPlatformOverview(
     const id = account.ad_account_id
     try {
       const client = open()
-      const entry = cachedRows(['overview', id, range.since, range.until].join('|'), refresh, () =>
-        loadAccountOverview(client, { id, crmAccountId: account.account_id, anyCrm: true }, range),
+      const crmAccountId = account.account_id ?? account.crm_account_id ?? null
+      const entry = cachedRows(['overview', id, crmAccountId, range.since, range.until].join('|'), refresh, () =>
+        loadAccountOverview(client, { id, crmAccountId, anyCrm: true }, range),
       )
       return { ...(await entry.rows), updatedAt: entry.at }
     } catch (error) {

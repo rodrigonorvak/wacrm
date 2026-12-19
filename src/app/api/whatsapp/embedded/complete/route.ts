@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse } from '@/lib/auth/account'
+import { auditIntegrationChange, requireIntegrationAccess } from '@/lib/auth/integration-access'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { refreshTemplateStatuses } from '@/lib/whatsapp/template-status-sync'
@@ -21,7 +22,8 @@ import {
  */
 export async function POST(request: Request) {
   try {
-    const { accountId, userId } = await requireRole('admin')
+    const access = await requireIntegrationAccess(request)
+    const { accountId, userId } = access
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
     const code = typeof body.code === 'string' ? body.code : ''
     const wabaId = typeof body.waba_id === 'string' ? body.waba_id : ''
@@ -77,6 +79,21 @@ export async function POST(request: Request) {
         { error: 'Este número já está conectado a outra conta.' },
         { status: 409 },
       )
+    }
+
+    await auditIntegrationChange(access, 'whatsapp_connected', 'whatsapp_config')
+
+    // The webhook signs new contacts with this user, so it has to be someone
+    // of the company, never the platform owner.
+    let connectionUserId = userId
+    if (access.support) {
+      const { data: company, error: companyError } = await admin
+        .from('accounts')
+        .select('owner_user_id')
+        .eq('id', accountId)
+        .single()
+      if (companyError || !company?.owner_user_id) throw companyError ?? new Error('company without owner')
+      connectionUserId = company.owner_user_id as string
     }
 
     let displayPhone: string | null = null
@@ -144,7 +161,7 @@ export async function POST(request: Request) {
       ? await admin.from('whatsapp_config').update(row).eq('account_id', accountId)
       : await admin
           .from('whatsapp_config')
-          .insert({ account_id: accountId, user_id: userId, ...row })
+          .insert({ account_id: accountId, user_id: connectionUserId, ...row })
     if (saveError) {
       console.error('[embedded] save failed:', saveError)
       return NextResponse.json({ error: 'Não foi possível salvar a conexão.' }, { status: 500 })

@@ -22,6 +22,8 @@ import {
   FeatureAccessProvider,
   PlatformFeatureRouteGuard,
 } from "@/components/platform/feature-access-provider";
+import { SupportBar } from "@/components/layout/support-bar";
+import { isSupportRoute } from "@/lib/support-access";
 import { appLoginIs, isAppLaunch } from "@/lib/auth/app-login";
 import { cn } from "@/lib/utils";
 import { LockKeyhole } from "lucide-react";
@@ -47,9 +49,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     ["/pipelines", "/inbox", "/contacts", "/notifications"].includes(pathname) ||
     /^\/pipelines\/[^/]+/.test(pathname);
   const mobileInboxList = pathname === "/inbox" && !mobileConversationOpen;
-  const supportRouteAllowed = pathname === "/automations"
-    || pathname === "/automations/new"
-    || /^\/automations\/[^/]+\/edit$/.test(pathname);
+  const supportRouteAllowed = isSupportRoute(pathname);
 
   useEffect(() => {
     // While the account is still loading, keep what the boot script painted.
@@ -124,9 +124,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         >
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
+          {supportSession && (
+            <SupportBar accountName={supportSession.accountName} expiresAt={supportSession.expiresAt} />
+          )}
           {supportSession && !supportRouteAllowed ? (
             <section className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
-              <LockKeyhole className="size-9 text-amber-600" />
+              <LockKeyhole className="size-9 text-muted-foreground" />
               <h2 className="text-lg font-semibold">Área bloqueada durante o acesso de suporte</h2>
               <p className="max-w-md text-sm text-muted-foreground">
                 Caixa de entrada, contatos, funis, calendário e demais áreas ficam indisponíveis para proteger os dados do cliente.

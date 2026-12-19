@@ -6,8 +6,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 
+import { useAuth } from '@/hooks/use-auth';
 import { useIsMaster } from '@/hooks/use-is-master';
 import { MetaAdsConnection, metaAdsStatus, useMetaAds } from '@/components/ads/meta-ads-connection';
+import { companyHeaders } from '@/lib/company-header';
 import { cn } from '@/lib/utils';
 import { AsaasLogo, AutentiqueLogo, MetaLogo, WhatsAppLogo } from './brand-logos';
 import { AsaasPlugin, AutentiquePlugin } from './contract-plugins';
@@ -31,20 +33,20 @@ const CONTRACT_PLUGINS: typeof PLUGINS = [
   { id: 'autentique', name: 'Autentique', description: 'Gera o contrato e coleta as assinaturas.', logo: AutentiqueLogo },
 ];
 
-async function getJson(url: string) {
-  const response = await fetch(url, { cache: 'no-store' }).catch(() => null);
+async function getJson(url: string, accountId: string | null = null) {
+  const response = await fetch(url, { cache: 'no-store', headers: companyHeaders(accountId) }).catch(() => null);
   return response?.ok ? response.json().catch(() => null) : null;
 }
 
-async function whatsappState(): Promise<PluginState> {
-  const data = await getJson('/api/whatsapp/config');
+async function whatsappState(accountId: string | null): Promise<PluginState> {
+  const data = await getJson('/api/whatsapp/config', accountId);
   if (!data) return null;
   if (data.connected) return { kind: 'on', detail: data.phone_info?.display_phone_number };
   return { kind: data.reason === 'no_config' || data.reason === 'no_account' ? 'new' : 'attention' };
 }
 
-async function metaAdsState(): Promise<PluginState> {
-  const data = await getJson('/api/integrations/meta-ads');
+async function metaAdsState(accountId: string | null): Promise<PluginState> {
+  const data = await getJson('/api/integrations/meta-ads', accountId);
   if (!data) return null;
   if (!data.connection) return { kind: 'new' };
   return data.connection.ad_account_id
@@ -62,20 +64,24 @@ async function metaState(): Promise<PluginState> {
 export function PluginsPanel() {
   const router = useRouter();
   const open = useSearchParams().get('plugin');
-  const isMaster = useIsMaster();
+  const { accountId, isSupportSession } = useAuth();
+  // Malybo's own contracts and the leads of the forms are not part of a support access.
+  const isMaster = useIsMaster() && !isSupportSession;
+  const plugins = isSupportSession ? PLUGINS.filter(({ id }) => id !== 'meta') : PLUGINS;
   const [states, setStates] = useState<Partial<Record<PluginId, PluginState>>>({});
 
   const put = useCallback((id: PluginId, state: PluginState) => {
     setStates((current) => ({ ...current, [id]: state }));
   }, []);
-  const loadWhatsApp = useCallback(() => void whatsappState().then((state) => put('whatsapp', state)), [put]);
-  const loadMetaAds = useCallback(() => void metaAdsState().then((state) => put('meta-ads', state)), [put]);
+  const loadWhatsApp = useCallback(() => void whatsappState(accountId).then((state) => put('whatsapp', state)), [accountId, put]);
+  const loadMetaAds = useCallback(() => void metaAdsState(accountId).then((state) => put('meta-ads', state)), [accountId, put]);
 
   const listOpen = !open;
   useEffect(() => {
     if (!listOpen) return;
     loadWhatsApp();
     loadMetaAds();
+    if (isSupportSession) return;
     void metaState().then((state) => put('meta', state));
     if (!isMaster) return;
     void getJson('/api/contracts/plugin').then((data) => {
@@ -84,13 +90,13 @@ export function PluginsPanel() {
       put('asaas', from(!!data?.asaas_key_saved, data?.asaas_env !== 'production'));
       put('autentique', from(!!data?.autentique_key_saved, !!data?.autentique_sandbox));
     });
-  }, [listOpen, isMaster, loadWhatsApp, loadMetaAds, put]);
+  }, [listOpen, isMaster, isSupportSession, loadWhatsApp, loadMetaAds, put]);
 
   const back = () => router.push('/settings?tab=plugins', { scroll: false });
 
   if (open === 'whatsapp') return <WhatsAppPlugin onBack={back} onChanged={loadWhatsApp} />;
   if (open === 'meta-ads') return <MetaAdsPlugin onBack={back} />;
-  if (open === 'meta') return <MetaIntegrations onBack={back} />;
+  if (open === 'meta' && !isSupportSession) return <MetaIntegrations onBack={back} />;
   if (open === 'asaas' && isMaster) return <AsaasPlugin onBack={back} />;
   if (open === 'autentique' && isMaster) return <AutentiquePlugin onBack={back} />;
 
@@ -119,7 +125,7 @@ export function PluginsPanel() {
   return (
     <div>
       <SettingsPanelHead title="Plugins" />
-      {list(PLUGINS)}
+      {list(plugins)}
       {isMaster && (
         <>
           <h3 className="mt-8 mb-2 text-base font-semibold text-foreground max-lg:mt-5 max-lg:px-4 max-lg:text-[13px] max-lg:font-normal max-lg:text-muted-foreground">
@@ -134,6 +140,7 @@ export function PluginsPanel() {
 
 function MetaAdsPlugin({ onBack }: { onBack: () => void }) {
   const { state, error, reload } = useMetaAds();
+  const { isSupportSession } = useAuth();
   return (
     <PluginScreen
       onBack={onBack}
@@ -141,7 +148,7 @@ function MetaAdsPlugin({ onBack }: { onBack: () => void }) {
       title="Meta Ads"
       status={error ?? (state ? metaAdsStatus(state) : undefined)}
       action={
-        state?.connection?.ad_account_id ? (
+        state?.connection?.ad_account_id && !isSupportSession ? (
           <Link href="/broadcasts/ads" className={buttonVariants({ size: 'lg' })}>
             Ver campanhas
           </Link>

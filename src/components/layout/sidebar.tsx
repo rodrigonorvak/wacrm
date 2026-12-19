@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { warmRouteData } from "@/lib/route-warm";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { AccountMenu } from "@/components/layout/account-menu";
+import { isSupportRoute, SUPPORT_HOME } from "@/lib/support-access";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -85,7 +86,7 @@ export function Sidebar({
 }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
-  const { account, accountRole, isSupportSession, supportSession } = useAuth();
+  const { account, accountRole, isSupportSession } = useAuth();
   const { features, loading: featuresLoading } = usePlatformFeatureAccess();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
@@ -117,16 +118,8 @@ export function Sidebar({
   const onCampaignsRoute = pathname.startsWith("/broadcasts");
   const emailActive = pathname.startsWith("/broadcasts/email");
   const adsActive = pathname.startsWith("/broadcasts/ads");
-  const supportLockedPaths = new Set([
-    "/dashboard",
-    "/inbox",
-    "/notifications",
-    "/contacts",
-    "/pipelines",
-    "/calendar",
-    "/broadcasts",
-    "/flows",
-  ]);
+  // Everything that is not a support screen, so a new page starts closed.
+  const supportLockedPaths = new Set(navItems.map((item) => item.href).filter((href) => !isSupportRoute(href)));
 
   useEffect(() => {
     if (onCampaignsRoute) setCampaignsOpen(true);
@@ -407,26 +400,10 @@ export function Sidebar({
               const isActive = pendingHref
                 ? pendingHref === item.href
                 : pathname.startsWith(item.href);
-              const supportLocked = isSupportSession;
               return (
                 <li key={item.href}>
-                  {supportLocked ? (
-                    <button
-                      type="button"
-                      aria-disabled="true"
-                      onClick={() => toast.info("Configurações estão bloqueadas durante este acesso restrito")}
-                      className={cn(
-                        "crm-sidebar-item flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-white/45 transition-none hover:bg-white/5 lg:py-2",
-                        collapsed ? "lg:mx-auto lg:w-14 lg:justify-center lg:px-0" : "",
-                      )}
-                    >
-                      <item.icon className="h-4 w-4" />
-                      <span className={cn("flex-1", collapsed ? "lg:hidden" : "")}>{t(item.labelKey as string)}</span>
-                      <LockKeyhole className={cn("size-3.5", collapsed ? "lg:hidden" : "")} />
-                    </button>
-                  ) : (
                     <Link
-                      href={item.href}
+                      href={isSupportSession ? SUPPORT_HOME : item.href}
                       prefetch
                       onClick={() => setPendingHref(item.href)}
                       className={cn(
@@ -440,7 +417,6 @@ export function Sidebar({
                       <item.icon className="h-4 w-4" />
                       <span className={collapsed ? "lg:hidden" : ""}>{t(item.labelKey as string)}</span>
                     </Link>
-                  )}
                 </li>
               );
             })}
@@ -449,28 +425,6 @@ export function Sidebar({
 
         {/* User section */}
         <div className={cn("shrink-0 border-t border-white/10 p-3", collapsed ? "lg:p-2" : "")}>
-          {isSupportSession && supportSession && (
-            <div className="mb-2 space-y-2 rounded-lg border border-amber-300/30 bg-amber-300/10 p-2 text-xs">
-              <p className="flex items-center gap-1.5 font-medium text-amber-100">
-                <LockKeyhole className="size-3.5 shrink-0" />
-                Acesso restrito: {supportSession.accountName}
-              </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  const response = await fetch("/api/platform-admin/support-session", { method: "DELETE" });
-                  if (!response.ok) {
-                    toast.error("Não foi possível encerrar o acesso à conta");
-                    return;
-                  }
-                  window.location.assign("/central");
-                }}
-                className="w-full rounded-md bg-white/10 px-2 py-1.5 text-left text-white hover:bg-white/20"
-              >
-                Encerrar acesso
-              </button>
-            </div>
-          )}
           <AccountMenu
             collapsed={collapsed}
             roleLabel={accountRole ? t(ROLE_LABEL[accountRole]) : null}

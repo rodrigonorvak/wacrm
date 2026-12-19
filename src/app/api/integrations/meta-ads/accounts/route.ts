@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse } from '@/lib/auth/account'
+import { requireIntegrationAccess } from '@/lib/auth/integration-access'
 import { listAdAccounts, loadAdsConnection, MetaAdsError } from '@/lib/meta-ads'
 
 /** Ad accounts released in the Facebook login. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { accountId } = await requireRole('admin')
+    const { accountId } = await requireIntegrationAccess(request)
     const loaded = await loadAdsConnection(accountId)
     if (!loaded) return NextResponse.json({ accounts: [] })
     return NextResponse.json({ accounts: await listAdAccounts(loaded.client) })

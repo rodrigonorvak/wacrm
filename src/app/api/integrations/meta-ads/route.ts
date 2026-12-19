@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse } from '@/lib/auth/account'
+import { auditIntegrationChange, requireIntegrationAccess } from '@/lib/auth/integration-access'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeSignupCode, getActivePlatformApp } from '@/lib/whatsapp/platform-app'
 import { listAdAccounts, loadAdsConnection, metaAdsClient, type AdAccount } from '@/lib/meta-ads'
 
 /** Connect button settings (no secrets) and the current connection. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { accountId } = await requireRole('admin')
+    const { accountId } = await requireIntegrationAccess(request)
     const [app, { data, error }] = await Promise.all([
       getActivePlatformApp(),
       supabaseAdmin()
@@ -34,7 +35,8 @@ export async function GET() {
 /** Finishes the Facebook login: stores the token and lists the ad accounts. */
 export async function POST(request: Request) {
   try {
-    const { accountId, userId } = await requireRole('admin')
+    const access = await requireIntegrationAccess(request)
+    const { accountId, userId } = access
     const body = (await request.json().catch(() => ({}))) as { code?: unknown }
     if (typeof body.code !== 'string' || !body.code) {
       return NextResponse.json({ error: 'code é obrigatório.' }, { status: 400 })
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
       )
     }
 
+    await auditIntegrationChange(access, 'meta_ads_connected', 'meta_ads_connections')
     const admin = supabaseAdmin()
     const { data: previous } = await admin
       .from('meta_ads_connections')
@@ -91,7 +94,8 @@ export async function POST(request: Request) {
 /** Picks which ad account the CRM shows. */
 export async function PATCH(request: Request) {
   try {
-    const { accountId } = await requireRole('admin')
+    const access = await requireIntegrationAccess(request)
+    const { accountId } = access
     const body = (await request.json().catch(() => ({}))) as { ad_account_id?: unknown }
     const loaded = await loadAdsConnection(accountId)
     if (!loaded) return NextResponse.json({ error: 'Conecte o Meta Ads primeiro.' }, { status: 404 })
@@ -103,6 +107,7 @@ export async function PATCH(request: Request) {
     }
     const selected = accounts.find((account) => account.id === body.ad_account_id)
     if (!selected) return NextResponse.json({ error: 'Conta de anúncios não encontrada.' }, { status: 400 })
+    await auditIntegrationChange(access, 'meta_ads_account_chosen', 'meta_ads_connections')
     const { error } = await supabaseAdmin()
       .from('meta_ads_connections')
       .update({
@@ -119,9 +124,11 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   try {
-    const { accountId } = await requireRole('admin')
+    const access = await requireIntegrationAccess(request)
+    const { accountId } = access
+    await auditIntegrationChange(access, 'meta_ads_disconnected', 'meta_ads_connections')
     const { error } = await supabaseAdmin().from('meta_ads_connections').delete().eq('account_id', accountId)
     if (error) throw error
     return NextResponse.json({ success: true })

@@ -5,6 +5,7 @@ import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/use-auth';
+import { companyHeaders } from '@/lib/company-header';
 import { createClient } from '@/lib/supabase/client';
 import { loadFacebookSdk } from '@/lib/facebook-sdk';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -37,7 +38,7 @@ const META_PAYMENT_METHODS_URL = 'https://business.facebook.com/billing_hub/paym
 
 /** Connects a WhatsApp number through Meta's own window. No token is ever typed here. */
 export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onChanged: () => void }) {
-  const { accountId, canEditSettings } = useAuth();
+  const { accountId, canEditSettings, isSupportSession } = useAuth();
   const [config, setConfig] = useState<EmbeddedConfig | null>(null);
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,10 +54,10 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
 
   const refresh = useCallback(async () => {
     const [cfg, conn] = await Promise.all([
-      fetch('/api/whatsapp/embedded/config')
+      fetch('/api/whatsapp/embedded/config', { headers: companyHeaders(accountId) })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-      fetch('/api/whatsapp/config').then((r) => r.json()).catch(() => null),
+      fetch('/api/whatsapp/config', { headers: companyHeaders(accountId) }).then((r) => r.json()).catch(() => null),
     ]);
     setConfig(cfg ?? { available: false, failed: true });
     setStatus({
@@ -67,7 +68,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
       message: conn?.message ?? null,
     });
     onChanged();
-  }, [onChanged]);
+  }, [accountId, onChanged]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -98,7 +99,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
     try {
       const res = await fetch('/api/whatsapp/embedded/complete', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...companyHeaders(accountId) },
         body: JSON.stringify({
           code,
           waba_id: waba,
@@ -128,7 +129,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
     } finally {
       setBusy(false);
     }
-  }, [refresh]);
+  }, [accountId, refresh]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -206,7 +207,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
     if (!ok) return;
     setBusy(true);
     try {
-      const res = await fetch('/api/whatsapp/config', { method: 'DELETE' });
+      const res = await fetch('/api/whatsapp/config', { method: 'DELETE', headers: companyHeaders(accountId) });
       if (!res.ok) throw new Error('Falha ao desconectar.');
       toast.success('WhatsApp desconectado.');
       setProblems(null);
@@ -221,7 +222,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
   const verify = async () => {
     setChecking(true);
     try {
-      const res = await fetch('/api/whatsapp/config/verify-registration');
+      const res = await fetch('/api/whatsapp/config/verify-registration', { headers: companyHeaders(accountId) });
       const data = (await res.json()) as {
         live?: boolean;
         errors?: string[];
@@ -308,7 +309,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
             </p>
           ) : (
             <div className="divide-y divide-border">
-              <SettingsRow
+              {!isSupportSession && <SettingsRow
                 title="Guardar cópia dos anexos recebidos"
                 description="Fotos, áudios e documentos continuam abrindo mesmo depois que a Meta os apaga."
                 action={
@@ -319,7 +320,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
                     aria-label="Guardar cópia dos anexos recebidos"
                   />
                 }
-              />
+              />}
               <SettingsRow
                 title="Verificar a conexão"
                 description="Confere com a Meta se as mensagens estão chegando ao CRM."

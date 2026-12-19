@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Loader2, RefreshCw } from 'lucide-react';
+import { Building2, Eye, Loader2, RefreshCw } from 'lucide-react';
 
+import { AdsCompanies } from '@/components/admin/ads-companies';
 import { Problems } from '@/components/admin/ads-problems';
 import { AdsOverview } from '@/components/ads/overview/ads-overview';
 import type { LoadCreatives } from '@/components/ads/overview/creative';
@@ -12,7 +13,7 @@ import { Skeleton } from '@/components/dashboard/skeleton';
 import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
 import type { AccountOverview } from '@/lib/ads-overview';
-import type { PlatformAdAccount } from '@/lib/platform-ads';
+import type { CrmCompany, PlatformAdAccount } from '@/lib/platform-ads';
 
 const BLOCK = 5;
 const AT_ONCE = 3;
@@ -33,6 +34,9 @@ interface View {
 export function AdsOverviewPanel() {
   const [accounts, setAccounts] = useState<PlatformAdAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [crmCompanies, setCrmCompanies] = useState<CrmCompany[]>([]);
+  const [canManage, setCanManage] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [company, setCompany] = useState('');
   const [accountId, setAccountId] = useState('');
   const [wantedCurrency, setWantedCurrency] = useState('');
@@ -44,14 +48,18 @@ export function AdsOverviewPanel() {
   const cache = useRef(new Map<string, AccountOverview>());
   const turn = useRef(0);
 
-  useEffect(() => {
-    void (async () => {
-      const response = await fetch('/api/platform-admin/ads', { cache: 'no-store' }).catch(() => null);
-      const data = await response?.json().catch(() => null);
-      if (response?.ok && data) setAccounts(data.accounts as PlatformAdAccount[]);
-      else setError('Não foi possível carregar as contas de anúncios.');
-    })();
+  const loadAccounts = useCallback(async () => {
+    const response = await fetch('/api/platform-admin/ads', { cache: 'no-store' }).catch(() => null);
+    const data = await response?.json().catch(() => null);
+    if (!response?.ok || !data) return setError('Não foi possível carregar as contas de anúncios.');
+    setAccounts(data.accounts as PlatformAdAccount[]);
+    setCrmCompanies(data.crmCompanies ?? []);
+    setCanManage(data.canManage === true);
   }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first load
+    void loadAccounts();
+  }, [loadAccounts]);
 
   const companies = useMemo(
     () => [...new Set((accounts ?? []).map((account) => account.company))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
@@ -208,6 +216,11 @@ export function AdsOverviewPanel() {
       >
         {progress ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
       </Button>
+      {canManage && (
+        <Button variant="outline" className="h-11 text-foreground" onClick={() => setChoosing(true)}>
+          <Eye className="mr-1.5 size-4" /> Quem vê
+        </Button>
+      )}
     </>
   );
 
@@ -240,6 +253,22 @@ export function AdsOverviewPanel() {
         <p className="text-center text-sm text-muted-foreground tabular-nums" aria-live="polite">
           {progress.done} de {progress.total} contas
         </p>
+      )}
+      {canManage && (
+        <AdsCompanies
+          open={choosing}
+          onOpenChange={setChoosing}
+          accounts={accounts}
+          companies={crmCompanies}
+          onChanged={async () => {
+            // The names of the companies change with the choice, and so do their sales.
+            cache.current.clear();
+            setCompany('');
+            setAccountId('');
+            await loadAccounts();
+            await load(false);
+          }}
+        />
       )}
       <Problems items={error ? [...problems, { name: 'Números', message: error, reconnect: false }] : problems} />
     </div>

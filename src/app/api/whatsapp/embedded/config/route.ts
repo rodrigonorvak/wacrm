@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { toErrorResponse } from '@/lib/auth/account'
+import { requireIntegrationAccess } from '@/lib/auth/integration-access'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 
 /** Public Embedded Signup settings (no secrets) for the connect button. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireRole('admin')
+    await requireIntegrationAccess(request)
     const { data: app, error } = await supabaseAdmin()
       .from('platform_meta_apps')
       .select('app_id, config_id, api_version, app_secret_encrypted')

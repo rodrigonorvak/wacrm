@@ -11,8 +11,8 @@ import { Skeleton } from '@/components/dashboard/skeleton';
 import { Button } from '@/components/ui/button';
 import type { AccountOverview } from '@/lib/ads-overview';
 
-export const loadClientCreatives: LoadCreatives = async (_account, ads, video) => {
-  const query = new URLSearchParams({ ads: ads.join(','), ...(video ? { video: '1' } : {}) });
+export const loadClientCreatives: LoadCreatives = async (account, ads, video) => {
+  const query = new URLSearchParams({ account, ads: ads.join(','), ...(video ? { video: '1' } : {}) });
   const response = await fetch(`/api/integrations/meta-ads/creatives?${query}`, { cache: 'no-store' });
   return response.ok ? (await response.json()).creatives : [];
 };
@@ -36,7 +36,7 @@ export function ClientAdsOverview() {
 function Block() {
   const period = usePeriod('30');
   const { since, until } = period.range;
-  const [view, setView] = useState<{ reports: AccountOverview[]; currency: string } | null>(null);
+  const [view, setView] = useState<{ reports: AccountOverview[]; currency: string; missing: number; campaigns: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const turn = useRef(0);
@@ -53,7 +53,7 @@ function Block() {
       setLoading(false);
       if (response?.ok && data) {
         setError(null);
-        setView({ reports: [data.account], currency: data.currency });
+        setView({ reports: data.accounts, currency: data.currency, missing: data.missing, campaigns: data.campaigns });
       } else {
         setView(null);
         setError(
@@ -92,13 +92,20 @@ function Block() {
         <h2 id="home-ads" className="text-2xl font-semibold tracking-tight text-foreground">
           Anúncios
         </h2>
-        <Link
-          href="/broadcasts/ads"
-          className="flex min-h-11 items-center gap-1 text-sm font-semibold text-primary max-lg:text-[var(--m-pink-text)]"
-        >
-          Ver campanhas <ChevronRight className="size-4" />
-        </Link>
+        {view?.campaigns && (
+          <Link
+            href="/broadcasts/ads"
+            className="flex min-h-11 items-center gap-1 text-sm font-semibold text-primary max-lg:text-[var(--m-pink-text)]"
+          >
+            Ver campanhas <ChevronRight className="size-4" />
+          </Link>
+        )}
       </div>
+      {view && view.missing > 0 && (
+        <p className="mb-3 text-sm text-muted-foreground" role="status">
+          {view.missing === 1 ? 'Uma conta de anúncios não respondeu' : `${view.missing} contas de anúncios não responderam`} agora. Os números abaixo são das outras.
+        </p>
+      )}
       {view ? (
         <AdsOverview
           reports={view.reports}
