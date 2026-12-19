@@ -28,6 +28,7 @@ import type {
   ResponseTimeSummary,
 } from '@/lib/dashboard/types'
 
+import { ClientAdsOverview } from '@/components/ads/client-ads-overview'
 import { MobileHome } from '@/components/dashboard/mobile-home'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { MetricCard } from '@/components/dashboard/metric-card'
@@ -45,7 +46,7 @@ type RangeDays = 7 | 30 | 90
 export default function DashboardPage() {
   const t = useTranslations('Dashboard.page')
   const locale = useLocale()
-  const { defaultCurrency, profile } = useAuth()
+  const { defaultCurrency, profile, accountId, canManageMembers } = useAuth()
   const isPhone = useIsPhone()
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? ''
   const today = new Date().toLocaleDateString(locale, {
@@ -269,6 +270,9 @@ export default function DashboardPage() {
       </div>
 
       </div>
+
+      {/* Only for who can see the ads, and only with campaigns running. */}
+      {canManageMembers && <ClientAdsOverview key={accountId} />}
 
       {/* On the phone these two are blocks of MobileHome. */}
       {!isPhone && (

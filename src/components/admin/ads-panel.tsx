@@ -10,14 +10,16 @@ import {
   Settings2,
   ShoppingBag,
   SlidersHorizontal,
-  TriangleAlert,
   UserPlus,
   X,
 } from 'lucide-react';
 
-import { DateField } from '@/components/ui/date-field';
 import { AdsPortfolios, type AdsLogin } from '@/components/admin/ads-portfolios';
+import { loadPlatformCreatives } from '@/components/admin/ads-overview-panel';
+import { Problems } from '@/components/admin/ads-problems';
 import { AdsTable, countOf, money } from '@/components/admin/ads-table';
+import { MobileAds } from '@/components/ads/mobile-ads';
+import { PeriodFilter, usePeriod } from '@/components/ads/period-filter';
 import { MetricCard } from '@/components/dashboard/metric-card';
 import { Skeleton } from '@/components/dashboard/skeleton';
 import { AppSelect } from '@/components/ui/app-select';
@@ -37,7 +39,8 @@ import {
   type Selection,
   type StatusGroup,
 } from '@/lib/ads-table';
-import { ADS_PERIODS, rangeOf } from '@/lib/ads-period';
+import { levelOf, openStep, selectionOf, type TrailStep } from '@/lib/ads-trail';
+import { useIsPhone } from '@/hooks/use-is-phone';
 import type { AdLevel } from '@/lib/meta-ads';
 import type { AccountReport, AdsManager, AdsWarning, PlatformAdAccount, PlatformAdsConnection } from '@/lib/platform-ads';
 import { cn } from '@/lib/utils';
@@ -48,8 +51,6 @@ const LEVELS: { key: AdLevel; label: string }[] = [
   { key: 'adset', label: 'Conjuntos' },
   { key: 'ad', label: 'Anúncios' },
 ];
-
-const PERIODS = [...ADS_PERIODS, ['custom', 'Escolher datas']] as const;
 
 /** Accounts per request: the table fills as each block arrives. */
 const BLOCK = 10;
@@ -72,10 +73,14 @@ export function AdsPanel() {
   const [showPortfolios, setShowPortfolios] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
-  const [level, setLevel] = useState<AdLevel>('account');
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
-  const [period, setPeriod] = useState('today');
-  const [custom, setCustom] = useState(() => rangeOf('7'));
+  const isPhone = useIsPhone();
+  const [outside, setLevel] = useState<AdLevel>('account');
+  const [marks, setSelection] = useState<Selection>(NO_SELECTION);
+  // The phone opens one thing at a time instead of marking rows.
+  const [trail, setTrail] = useState<TrailStep[]>([]);
+  const level = isPhone ? levelOf(trail, outside) : outside;
+  const selection = useMemo(() => (isPhone ? selectionOf(trail) : marks), [isPhone, trail, marks]);
+  const period = usePeriod('today');
   const [name, setName] = useState('');
   const [status, setStatus] = useState<StatusGroup | ''>('');
   const [accountId, setAccountId] = useState('');
@@ -90,7 +95,7 @@ export function AdsPanel() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const { since, until } = period === 'custom' ? custom : rangeOf(period);
+  const { since, until } = period.range;
   const listsAll = all && level !== 'account';
   const keyOf = useCallback(
     (id: string) => [id, level, since, until, listsAll].join('|'),
@@ -223,6 +228,21 @@ export function AdsPanel() {
     setAll(false);
   };
 
+  const nothing = (
+    <div className="dash-panel px-5 py-10 text-center text-sm text-muted-foreground">
+      <p>
+        {activeFilters > 0
+          ? 'Nada encontrado com esses filtros.'
+          : 'Nada gastou neste período. Escolha outro período ou mostre também o que não teve gasto.'}
+      </p>
+      {activeFilters > 0 && (
+        <Button variant="outline" className="mt-3" onClick={clearFilters}>
+          Limpar filtros
+        </Button>
+      )}
+    </div>
+  );
+
   const filters = (
     <>
       <Field label="Nome">
@@ -316,7 +336,7 @@ export function AdsPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className={cn('flex flex-wrap items-center justify-between gap-3', isPhone && trail.length > 0 && 'hidden')}>
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">
             {hasAccounts
@@ -352,8 +372,8 @@ export function AdsPanel() {
 
       {hasAccounts && (
         <>
-          <div className="dash-panel space-y-4 p-3 text-foreground sm:p-4">
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1" role="group" aria-label="Nível">
+          <div className={cn('text-foreground', !isPhone && 'dash-panel space-y-4 p-4')}>
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1 max-lg:hidden" role="group" aria-label="Nível">
               {LEVELS.map((item) => {
                 const marks = item.key === 'ad' ? 0 : selection[item.key].length;
                 return (
@@ -381,33 +401,11 @@ export function AdsPanel() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1 sm:max-w-52">
-                <AppSelect aria-label="Período" value={period} onChange={setPeriod}>
-                  {PERIODS.map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </AppSelect>
-              </div>
-              {period === 'custom' && (
-                <div className="flex items-center gap-2 max-sm:order-last max-sm:w-full">
-                  <DateField
-                    aria-label="Data inicial"
-                    value={custom.since}
-                    onChange={(since) => setCustom({ since, until: since > custom.until ? since : custom.until })}
-                    className="sm:w-40"
-                  />
-                  <DateField
-                    aria-label="Data final"
-                    value={custom.until}
-                    min={custom.since}
-                    onChange={(until) => setCustom({ ...custom, until })}
-                    className="sm:w-40"
-                  />
-                </div>
-              )}
-              <Button variant="outline" className="h-9 lg:hidden" onClick={() => setShowFilters(true)}>
+              <PeriodFilter
+                value={period}
+                className="min-w-0 flex-1 sm:max-w-52 max-lg:[&_[data-slot=select-trigger]]:h-11 max-lg:[&_[data-slot=select-trigger]]:bg-card"
+              />
+              <Button variant="outline" className="h-11 border-0 bg-card lg:hidden" onClick={() => setShowFilters(true)}>
                 <SlidersHorizontal className="mr-1.5 size-4" />
                 Filtros{activeFilters > 0 && ` (${activeFilters})`}
               </Button>
@@ -415,19 +413,18 @@ export function AdsPanel() {
                 {updatedAt && (
                   <span className="text-xs text-muted-foreground max-sm:hidden">Atualizado às {hour(updatedAt)}</span>
                 )}
-                <Button className="h-9" onClick={() => void refresh()} disabled={loading} aria-label="Atualizar">
+                <Button className="h-9 max-lg:size-11 max-lg:p-0" onClick={() => void refresh()} disabled={loading} aria-label="Atualizar">
                   {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   <span className="ml-1.5 max-sm:hidden">Atualizar</span>
                 </Button>
               </div>
             </div>
-            {updatedAt && <p className="text-xs text-muted-foreground sm:hidden">Atualizado às {hour(updatedAt)}</p>}
 
             <div className="grid grid-cols-3 gap-3 max-lg:hidden">
               {filters}
             </div>
 
-            <Marks level={level} selection={selection} onClear={() => setSelection(NO_SELECTION)} />
+            {!isPhone && <Marks level={level} selection={selection} onClear={() => setSelection(NO_SELECTION)} />}
           </div>
 
           <Sheet open={showFilters} onOpenChange={setShowFilters}>
@@ -459,24 +456,40 @@ export function AdsPanel() {
             ]}
           />
 
-          {loading && rows.length === 0 ? (
+          {isPhone ? (
+            <MobileAds
+              level={level}
+              levels={LEVELS.map((item) => item.key)}
+              trail={trail}
+              rows={rows}
+              totals={totals}
+              loading={loading}
+              search={name}
+              onSearch={setName}
+              onLevel={setLevel}
+              onOpen={(row) => {
+                if (level === 'ad') return;
+                // The name looked for belongs to this level, not to the next one.
+                setName('');
+                setTrail(openStep(trail, level, row));
+                toTop();
+              }}
+              onBack={() => {
+                setName('');
+                setTrail(trail.slice(0, -1));
+                toTop();
+              }}
+              accountOf={accountOf}
+              loadCreatives={loadPlatformCreatives}
+              empty={nothing}
+            />
+          ) : loading && rows.length === 0 ? (
             <Skeleton className="h-72 w-full" />
           ) : (
             <div className={cn('space-y-5 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
               <Summary totals={totals} />
               {rows.length === 0 ? (
-                <div className="dash-panel px-5 py-10 text-center text-sm text-muted-foreground">
-                  <p>
-                    {activeFilters > 0
-                      ? 'Nada encontrado com esses filtros.'
-                      : 'Nada gastou neste período. Escolha outro período ou mostre também o que não teve gasto.'}
-                  </p>
-                  {activeFilters > 0 && (
-                    <Button variant="outline" className="mt-3" onClick={clearFilters}>
-                      Limpar filtros
-                    </Button>
-                  )}
-                </div>
+                nothing
               ) : (
                 <AdsTable
                   key={level}
@@ -496,6 +509,7 @@ export function AdsPanel() {
   );
 }
 
+const toTop = () => document.querySelector('.app-canvas')?.scrollTo({ top: 0 });
 const hour = (at: number) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -523,26 +537,6 @@ function Marks({ level, selection, onClear }: { level: AdLevel; selection: Selec
         <X className="mr-1 size-3.5" /> Limpar
       </Button>
     </div>
-  );
-}
-
-function Problems({ items }: { items: AdsWarning[] }) {
-  if (items.length === 0) return null;
-  return (
-    <details className="dash-panel p-4 text-sm" open={items.length <= 3}>
-      <summary className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
-        <TriangleAlert className="size-4 shrink-0 text-amber-600" />
-        {items.length === 1 ? '1 aviso' : `${items.length} avisos`}. O restante foi carregado.
-      </summary>
-      <ul className="mt-2 space-y-1 text-muted-foreground">
-        {items.map((item, index) => (
-          <li key={index} className="break-words">
-            <strong className="font-medium text-foreground">{item.name}:</strong>{' '}
-            {item.reconnect ? 'o acesso venceu ou foi retirado na Meta. Conecte de novo.' : item.message}
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 

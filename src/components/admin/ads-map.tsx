@@ -220,7 +220,7 @@ function OwnerMap() {
     return (
       <div className="dash-panel px-5 py-10 text-center text-sm text-muted-foreground">
         <p>Conecte um portfólio da Meta para ver as contas aqui.</p>
-        <Link href="/central/anuncios" className="mt-2 inline-block font-medium text-primary hover:underline">
+        <Link href="/central/anuncios/campanhas" className="mt-2 inline-block font-medium text-primary hover:underline">
           Ir para Campanhas
         </Link>
       </div>

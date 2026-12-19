@@ -15,6 +15,8 @@ import {
   type AdRow,
   type MetaAdsClient,
 } from '@/lib/meta-ads'
+import { emptyOverview, type AccountOverview } from '@/lib/ads-overview'
+import { loadAccountOverview, loadCreatives } from '@/lib/ads-overview-server'
 import { listCollaborators } from '@/lib/platform-collaborators'
 import { decrypt } from '@/lib/whatsapp/encryption'
 
@@ -324,14 +326,14 @@ export async function syncPlatformAds(): Promise<AdsWarning[]> {
 }
 
 const CACHE_MS = 5 * 60_000
-const cache = new Map<string, { at: number; rows: Promise<AdRow[]> }>()
+const cache = new Map<string, { at: number; rows: Promise<unknown> }>()
 
 /** Five minutes per account, level and period. Failures are not kept. */
-export function cachedRows(key: string, refresh: boolean, load: () => Promise<AdRow[]>) {
+export function cachedRows<T>(key: string, refresh: boolean, load: () => Promise<T>): { at: number; rows: Promise<T> } {
   const now = Date.now()
   for (const [old, entry] of cache) if (now - entry.at > CACHE_MS) cache.delete(old)
   const found = cache.get(key)
-  if (found && !refresh) return found
+  if (found && !refresh) return found as { at: number; rows: Promise<T> }
   const entry = { at: now, rows: load() }
   cache.set(key, entry)
   entry.rows.catch(() => {
@@ -348,28 +350,68 @@ export interface ReportRequest {
   refresh: boolean
 }
 
-/** Reads each account with its own token. An account that fails brings its error. */
-export async function loadPlatformReport(viewer: Viewer, request: ReportRequest): Promise<AccountReport[]> {
+/** The asked accounts with the token of each one. Refuses any outside the person's access. */
+async function openAccounts(viewer: Viewer, accountIds: string[]) {
   const { connections, clients, accounts } = await loadStored()
   const visible = new Map(
     accounts
       .filter(isVisible(viewer))
       .map((account) => [account.ad_account_id, account]),
   )
-  if (request.accountIds.some((id) => !visible.has(id))) {
+  if (accountIds.some((id) => !visible.has(id))) {
     throw new ForbiddenError('Conta de anúncios fora do seu acesso.')
   }
   const apps = await loadApps([...connections, ...clients].map((item) => item.platform_app_id))
+  return accountIds.map((id) => {
+    const account = visible.get(id)!
+    return {
+      account,
+      open(): MetaAdsClient {
+        const connection =
+          connections.find((item) => item.id === account.platform_connection_id) ??
+          clients.find((item) => item.account_id === account.account_id)
+        if (!connection) throw new MetaAdsError('A conexão desta conta foi retirada.', true)
+        return clientOf(apps, connection)
+      },
+    }
+  })
+}
+
+/** Funnel, states and CRM sales of each account, for the Visão geral. */
+export async function loadPlatformOverview(
+  viewer: Viewer,
+  accountIds: string[],
+  range: { since: string; until: string },
+  refresh: boolean,
+): Promise<AccountOverview[]> {
+  return mapPool(await openAccounts(viewer, accountIds), PARALLEL, async ({ account, open }) => {
+    const id = account.ad_account_id
+    try {
+      const client = open()
+      const entry = cachedRows(['overview', id, range.since, range.until].join('|'), refresh, () =>
+        loadAccountOverview(client, { id, crmAccountId: account.account_id, anyCrm: true }, range),
+      )
+      return { ...(await entry.rows), updatedAt: entry.at }
+    } catch (error) {
+      const warning = toWarning(account.name, error)
+      return { ...emptyOverview(id), error: warning.message, reconnect: warning.reconnect, updatedAt: Date.now() }
+    }
+  })
+}
+
+export async function loadPlatformCreatives(viewer: Viewer, accountId: string, adIds: string[], withVideo: boolean) {
+  const [{ open }] = await openAccounts(viewer, [accountId])
+  return loadCreatives(open(), accountId, adIds, withVideo)
+}
+
+/** Reads each account with its own token. An account that fails brings its error. */
+export async function loadPlatformReport(viewer: Viewer, request: ReportRequest): Promise<AccountReport[]> {
   const { range, level, all, refresh } = request
 
-  return mapPool(request.accountIds, PARALLEL, async (id) => {
-    const account = visible.get(id)!
+  return mapPool(await openAccounts(viewer, request.accountIds), PARALLEL, async ({ account, open }) => {
+    const id = account.ad_account_id
     try {
-      const connection =
-        connections.find((item) => item.id === account.platform_connection_id) ??
-        clients.find((item) => item.account_id === account.account_id)
-      if (!connection) throw new MetaAdsError('A conexão desta conta foi retirada.', true)
-      const client = clientOf(apps, connection)
+      const client = open()
       const key = (name: AdLevel, every: boolean) => [id, name, range.since, range.until, every].join('|')
       const read = (name: Exclude<AdLevel, 'account'>, every: boolean) =>
         cachedRows(key(name, every), refresh, () =>

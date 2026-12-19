@@ -13,11 +13,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 
+import { ClientMobileAds } from '@/components/ads/client-mobile-ads';
 import { MetaAdsConnection, useMetaAds } from '@/components/ads/meta-ads-connection';
 import { SpendChart } from '@/components/ads/spend-chart';
 import { MetricCard } from '@/components/dashboard/metric-card';
 import { Skeleton } from '@/components/dashboard/skeleton';
 import { Button } from '@/components/ui/button';
+import { useIsPhone } from '@/hooks/use-is-phone';
 import { localDayKey } from '@/lib/dashboard/date-utils';
 import type { AdCampaign, AdsReport } from '@/lib/meta-ads';
 import { cn } from '@/lib/utils';
@@ -72,6 +74,8 @@ const number = new Intl.NumberFormat('pt-BR');
 
 export default function AdsPage() {
   const { state, error: stateError, reload } = useMetaAds();
+  const isPhone = useIsPhone();
+  const [refreshedAt, setRefreshedAt] = useState(0);
   const [period, setPeriod] = useState<Period>('30');
   const [report, setReport] = useState<AdsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +131,12 @@ export default function AdsPage() {
   };
 
   const totals = report?.totals;
+  const daily = report && report.daily.length > 1 && (
+    <section className="dash-panel p-5">
+      <h2 className="mb-6 text-sm font-semibold text-foreground">Investimento por dia</h2>
+      <SpendChart data={report.daily} money={money} />
+    </section>
+  );
 
   return (
     <div className="space-y-5">
@@ -177,7 +187,13 @@ export default function AdsPage() {
                 </button>
               ))}
             </div>
-            <Button variant="ghost" size="icon" aria-label="Atualizar" onClick={() => void load()} disabled={loading}>
+            <Button variant="ghost" size="icon" aria-label="Atualizar" 
+              onClick={() => {
+                setRefreshedAt(Date.now());
+                void load();
+              }}
+              disabled={loading}
+            >
               {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
           </div>
@@ -190,7 +206,7 @@ export default function AdsPage() {
             <Skeleton className="h-72 w-full" />
           ) : (
             <div className={cn('space-y-5 transition-opacity', loading && 'opacity-50')} aria-busy={loading}>
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 max-lg:hidden xl:grid-cols-3">
                 <div className="max-xl:col-span-2">
                   <MetricCard title="Investido" value={money(totals.spend)} icon={Banknote} />
                 </div>
@@ -228,14 +244,21 @@ export default function AdsPage() {
                 </div>
               </div>
 
-              {report.daily.length > 1 && (
-                <section className="dash-panel p-5">
-                  <h2 className="mb-6 text-sm font-semibold text-foreground">Investimento por dia</h2>
-                  <SpendChart data={report.daily} money={money} />
-                </section>
+              {isPhone ? (
+                <ClientMobileAds
+                  key={adAccountId}
+                  {...rangeOf(period)}
+                  refreshedAt={refreshedAt}
+                  account={{ name: state?.connection?.ad_account_name ?? '', currency }}
+                >
+                  {daily}
+                </ClientMobileAds>
+              ) : (
+                <>
+                  {daily}
+                  <CampaignTable campaigns={report.campaigns} money={money} />
+                </>
               )}
-
-              <CampaignTable campaigns={report.campaigns} money={money} />
             </div>
           )}
         </>
@@ -268,55 +291,37 @@ function CampaignTable({ campaigns, money }: { campaigns: AdCampaign[]; money: (
       {campaigns.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-muted-foreground">Nenhuma campanha rodou neste período.</p>
       ) : (
-        <>
-          <div className="overflow-x-auto max-lg:hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th scope="col" className="px-5 py-3 text-left font-medium">
-                    Campanha
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-xs text-muted-foreground">
+                <th scope="col" className="px-5 py-3 text-left font-medium">
+                  Campanha
+                </th>
+                {columns.map((column) => (
+                  <th key={column.label} scope="col" className="px-4 py-3 text-right font-medium">
+                    {column.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {campaigns.map((campaign) => (
+                <tr key={campaign.id} className="border-b border-border align-top last:border-0 even:bg-muted/60">
+                  <th scope="row" className="px-5 py-3 text-left font-medium text-foreground">
+                    <span className="block break-words">{campaign.name}</span>
+                    <StatusBadge status={campaign.status} />
                   </th>
                   {columns.map((column) => (
-                    <th key={column.label} scope="col" className="px-4 py-3 text-right font-medium">
-                      {column.label}
-                    </th>
+                    <td key={column.label} className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-foreground">
+                      {column.cell(campaign)}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody>
-                {campaigns.map((campaign) => (
-                  <tr key={campaign.id} className="border-b border-border align-top last:border-0 even:bg-muted/60">
-                    <th scope="row" className="px-5 py-3 text-left font-medium text-foreground">
-                      <span className="block break-words">{campaign.name}</span>
-                      <StatusBadge status={campaign.status} />
-                    </th>
-                    {columns.map((column) => (
-                      <td key={column.label} className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-foreground">
-                        {column.cell(campaign)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <ul className="divide-y divide-border lg:hidden">
-            {campaigns.map((campaign) => (
-              <li key={campaign.id} className="p-4 even:bg-muted/60">
-                <p className="font-medium break-words text-foreground">{campaign.name}</p>
-                <StatusBadge status={campaign.status} />
-                <dl className="mt-3 grid grid-cols-3 gap-3">
-                  {columns.map((column) => (
-                    <div key={column.label} className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">{column.label}</dt>
-                      <dd className="text-sm font-medium tabular-nums text-foreground">{column.cell(campaign)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ul>
-        </>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

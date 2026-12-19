@@ -58,7 +58,12 @@ beforeEach(() => {
 describe('what each person reaches in the master panel', { timeout: 60_000 }, () => {
   it('a traffic manager only reads ads', async () => {
     expect(Object.keys(modules).length).toBeGreaterThan(15)
-    expect(await openRoutes()).toEqual(['GET platform-admin/ads', 'GET platform-admin/ads/report'])
+    expect(await openRoutes()).toEqual([
+      'GET platform-admin/ads',
+      'GET platform-admin/ads/creatives',
+      'GET platform-admin/ads/overview',
+      'GET platform-admin/ads/report',
+    ])
   })
 
   it('every area together still keeps the owner actions closed', async () => {

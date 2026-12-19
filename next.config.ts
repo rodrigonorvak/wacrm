@@ -50,8 +50,11 @@ const SECURITY_HEADERS = [
       // tiny inline assets.
       "img-src 'self' data: blob: https:",
       // Outbound media previews (blob: from MediaRecorder + file picker)
-      // and Supabase public-bucket audio/video the inbox renders.
-      "media-src 'self' blob: https://*.supabase.co",
+      // and Supabase public-bucket audio/video the inbox renders. Videos
+      // of the ads come straight from Meta's own files.
+      "media-src 'self' blob: https://*.supabase.co https://*.fbcdn.net",
+      // Meta's preview of an ad, when it does not release the video file.
+      "frame-src 'self' https://*.facebook.com",
       "font-src 'self' data:",
       // Supabase REST + realtime (WSS). All Meta API calls happen
       // server-side, so graph.facebook.com does not belong here.

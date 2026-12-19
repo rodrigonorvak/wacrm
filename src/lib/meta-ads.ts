@@ -17,6 +17,9 @@ export interface AdMetrics {
   reach: number
   impressions: number
   linkClicks: number
+  pageViews: number
+  carts: number
+  checkouts: number
   conversations: number
   leads: number
   purchases: number
@@ -98,7 +101,7 @@ export async function loadAdsConnection(
 
 const MAX_PAGES = 10
 
-async function graphList<T>(
+export async function graphList<T>(
   client: MetaAdsClient,
   path: string,
   params: Record<string, string>,
@@ -167,7 +170,7 @@ async function readGrant(client: MetaAdsClient): Promise<{ scopes: string[]; acc
   }
 }
 
-async function graphGet<T>(client: MetaAdsClient, path: string, params: Record<string, string>): Promise<T> {
+export async function graphGet<T>(client: MetaAdsClient, path: string, params: Record<string, string>): Promise<T> {
   const query = new URLSearchParams(params)
   if (client.proof) query.set('appsecret_proof', client.proof)
   const res = await fetch(`${client.base}/${path}?${query}`, {
@@ -249,6 +252,8 @@ export interface InsightRow {
   reach?: string
   impressions?: string
   inline_link_clicks?: string
+  objective?: string
+  region?: string
   actions?: Action[]
   action_values?: Action[]
 }
@@ -268,6 +273,13 @@ export function toMetrics(row: InsightRow | undefined): AdMetrics {
     reach: Number(row?.reach) || 0,
     impressions: Number(row?.impressions) || 0,
     linkClicks: Number(row?.inline_link_clicks) || 0,
+    pageViews: pick(row?.actions, ['omni_landing_page_view', 'landing_page_view']),
+    carts: pick(row?.actions, ['omni_add_to_cart', 'add_to_cart', 'offsite_conversion.fb_pixel_add_to_cart']),
+    checkouts: pick(row?.actions, [
+      'omni_initiated_checkout',
+      'initiate_checkout',
+      'offsite_conversion.fb_pixel_initiate_checkout',
+    ]),
     conversations: pick(row?.actions, ['onsite_conversion.messaging_conversation_started_7d']),
     leads: pick(row?.actions, ['lead', 'onsite_conversion.lead_grouped']),
     purchases: pick(row?.actions, ['omni_purchase', 'purchase']),
@@ -287,7 +299,7 @@ export function fillDays(since: string, until: string, rows: InsightRow[]) {
   return days
 }
 
-const METRICS = 'spend,reach,impressions,inline_link_clicks,actions,action_values'
+export const METRICS = 'spend,reach,impressions,inline_link_clicks,actions,action_values'
 
 export async function loadAdsReport(
   client: MetaAdsClient,

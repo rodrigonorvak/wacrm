@@ -1,12 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  costPerConversation,
   costPerLead,
   cpm,
   ctr,
@@ -150,7 +149,7 @@ export function AdsTable({
 
   return (
     <section className="dash-panel overflow-hidden">
-      <div className="overflow-x-auto max-lg:hidden">
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-xs text-muted-foreground">
@@ -262,55 +261,6 @@ export function AdsTable({
         </table>
       </div>
 
-      <ul className="divide-y divide-border lg:hidden">
-        {shown.map((row) => {
-          const account = accountOf(row.accountId);
-          const { currency } = account;
-          const each = (cost: number | null) => (cost === null ? null : `${money(cost, currency)} cada`);
-          return (
-            <li key={row.id} className="p-4 even:bg-muted/60">
-              <div className="flex items-start gap-3">
-                {onSelect && (
-                  <Checkbox
-                    className="relative mt-0.5 size-5 after:absolute after:-inset-3"
-                    aria-label={`Marcar ${row.name}`}
-                    checked={marked.has(row.id)}
-                    onCheckedChange={() => toggle(row.id)}
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium break-words text-foreground">{row.name}</p>
-                  <p className="mt-0.5 flex min-w-0 items-center gap-2">
-                    <Status row={row} level={level} />
-                    <span className="truncate text-xs text-muted-foreground">
-                      {level === 'account' ? account.company : account.name}
-                    </span>
-                  </p>
-                </div>
-              </div>
-              <dl className="mt-3 grid grid-cols-3 gap-3">
-                <Figure label="Gasto" value={money(row.spend, currency)} />
-                <Figure label="Conversas" value={count(row.conversations)} note={each(costPerConversation(row))} />
-                <Figure label="Leads" value={count(row.leads)} note={each(costPerLead(row))} />
-              </dl>
-              <details className="group mt-2">
-                <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden">
-                  Mais números
-                  <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-                </summary>
-                <dl className="mt-1 grid grid-cols-2 gap-3">
-                  {hasBudget && <Figure label="Orçamento" value={budgetText(row, level, currency)} />}
-                  <Figure label="Alcance" value={count(row.reach)} />
-                  {COLUMNS.filter((column) => !['conversations', 'leads', 'cpl'].includes(column.key)).map((column) => (
-                    <Figure key={column.key} label={column.label} value={show(column, row, currency)} />
-                  ))}
-                </dl>
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-
       {sorted.length > limit && (
         <div className="border-t border-border p-3 text-center">
           <Button variant="ghost" onClick={() => setLimit((value) => value + PAGE)}>
@@ -319,17 +269,5 @@ export function AdsTable({
         </div>
       )}
     </section>
-  );
-}
-
-function Figure({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums text-foreground">
-        {value}
-        {note && <span className="block text-xs font-normal text-muted-foreground">{note}</span>}
-      </dd>
-    </div>
   );
 }

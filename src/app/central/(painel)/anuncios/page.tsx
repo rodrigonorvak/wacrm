@@ -1,5 +1,5 @@
-import { AdsPanel } from '@/components/admin/ads-panel';
+import { AdsOverviewPanel } from '@/components/admin/ads-overview-panel';
 
 export default function AdminAdsPage() {
-  return <AdsPanel />;
+  return <AdsOverviewPanel />;
 }
