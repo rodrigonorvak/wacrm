@@ -18,7 +18,10 @@ export async function GET(request: Request) {
       creatives: await loadPlatformCreatives(viewer, account, adIds, query.get('video') === '1'),
     })
   } catch (err) {
-    if (err instanceof MetaAdsError) return NextResponse.json({ error: err.message }, { status: 502 })
+    if (err instanceof MetaAdsError) {
+      console.error('[platform-ads] creatives not read:', err.message)
+      return NextResponse.json({ error: err.message }, { status: 502 })
+    }
     return toErrorResponse(err)
   }
 }

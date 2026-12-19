@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildOverview,
   joinAds,
@@ -8,7 +8,7 @@ import {
   type CrmDeal,
   type OverviewAd,
 } from './ads-overview'
-import { parseAdIds, previewAddress, readCreative } from './ads-overview-server'
+import { loadCreatives, parseAdIds, previewAddress, readCreative } from './ads-overview-server'
 import { levelOf, mainResult, openStep, selectionOf } from './ads-trail'
 import { ufOfPhone, ufOfRegion, UFS } from './brazil-states'
 import type { AdRow } from './meta-ads'
@@ -158,19 +158,55 @@ describe('creatives', () => {
     expect(readCreative('1', { image_url: 'big', thumbnail_url: 'small' })).toMatchObject({ kind: 'image', image: 'big' })
     expect(
       readCreative('1', { thumbnail_url: 't', object_story_spec: { video_data: { video_id: '9', image_url: 'cover' } } }),
-    ).toMatchObject({ kind: 'video', image: 'cover', videoId: '9' })
+    ).toMatchObject({ kind: 'video', image: 'cover', videoIds: ['9'] })
     expect(
       readCreative('1', {
         thumbnail_url: 't',
         object_story_spec: { link_data: { child_attachments: [{ picture: 'p1' }, { picture: 'p2' }] } },
       }),
-    ).toMatchObject({ kind: 'carousel', cards: 2, image: 'p1', videoId: null })
+    ).toMatchObject({ kind: 'carousel', cards: 2, image: 'p1', videoIds: [] })
   })
   it('only opens previews of Facebook itself', () => {
     expect(previewAddress('<iframe src="https://www.facebook.com/ads/api/preview_iframe.php?a=1&amp;b=2">')).toBe(
       'https://www.facebook.com/ads/api/preview_iframe.php?a=1&b=2',
     )
     expect(previewAddress('<iframe src="https://evil.com/www.facebook.com/">')).toBeNull()
+  })
+  it('reads each ad at its own address and gives up only the refused fields', async () => {
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      const url = new URL(input)
+      const id = url.pathname.split('/').pop()!
+      const fields = url.searchParams.get('fields')!
+      asked.push(id)
+      expect(url.searchParams.has('ids')).toBe(false)
+      const answer =
+        id === '222' && fields.includes('object_story_spec')
+          ? { error: { message: 'Permissions error', code: 200 } }
+          : id === 'page-file'
+            ? { source: 'https://video', length: 8 }
+            : id === 'account-file'
+              ? { error: { message: 'no', code: 10 } }
+              : {
+                  account_id: id === '333' ? '9' : '1',
+                  creative: {
+                    thumbnail_url: `t${id}`,
+                    ...(id === '111' && {
+                      video_id: 'page-file',
+                      object_story_spec: { video_data: { video_id: 'account-file', image_url: 'cover' } },
+                    }),
+                  },
+                }
+      return new Response(JSON.stringify(answer), { status: 'error' in answer ? 400 : 200 })
+    })
+    const client = { base: 'https://graph.test/v25.0', token: 't', proof: null, appToken: null }
+    const creatives = await loadCreatives(client, 'act_1', ['111', '222', '333'], true)
+    vi.unstubAllGlobals()
+    expect(creatives).toEqual([
+      { adId: '111', kind: 'video', image: 'cover', cards: 0, video: 'https://video', preview: null, seconds: 8 },
+      { adId: '222', kind: 'image', image: 't222', cards: 0, video: null, preview: null, seconds: null },
+    ])
+    expect(asked.filter((id) => id === '222')).toHaveLength(2)
   })
   it('refuses ids that are not of ads', () => {
     expect(parseAdIds('12345,12345,67890')).toEqual(['12345', '67890'])

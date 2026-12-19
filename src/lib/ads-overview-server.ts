@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import type { AccountOverview, AdCreative, CrmDeal, OverviewAd, OverviewRegion } from '@/lib/ads-overview'
 import { ufOfPhone, ufOfRegion } from '@/lib/brazil-states'
-import { graphGet, graphList, MetaAdsError, METRICS, toMetrics, type InsightRow, type MetaAdsClient } from '@/lib/meta-ads'
+import { graphGet, graphGetEach, graphList, MetaAdsError, METRICS, toMetrics, type InsightRow, type MetaAdsClient } from '@/lib/meta-ads'
 import { isPaidStageName } from '@/lib/pipelines/paid-stage'
 
 type Range = { since: string; until: string }
@@ -186,15 +186,18 @@ export function readCreative(adId: string, creative: RawCreative | undefined) {
   const story = creative?.object_story_spec
   const cards = story?.link_data?.child_attachments ?? []
   const feedVideo = creative?.asset_feed_spec?.videos?.[0]
-  const videoId = creative?.video_id ?? story?.video_data?.video_id ?? feedVideo?.video_id ?? null
-  const kind: AdCreative['kind'] = cards.length > 1 ? 'carousel' : videoId ? 'video' : 'image'
+  // The file of the ad account comes first: the one of the Page asks for more permissions.
+  const videoIds = [
+    ...new Set([story?.video_data?.video_id, feedVideo?.video_id, creative?.video_id].filter((id) => id !== undefined)),
+  ]
+  const kind: AdCreative['kind'] = cards.length > 1 ? 'carousel' : videoIds.length > 0 ? 'video' : 'image'
   const image =
     (kind === 'carousel'
       ? cards[0].picture
       : kind === 'video'
-        ? story?.video_data?.image_url
+        ? (story?.video_data?.image_url ?? feedVideo?.thumbnail_url)
         : (creative?.image_url ?? story?.link_data?.picture)) ?? creative?.thumbnail_url
-  return { adId, kind, image: image ?? null, cards: cards.length, videoId: kind === 'video' ? videoId : null }
+  return { adId, kind, image: image ?? null, cards: cards.length, videoIds: kind === 'video' ? videoIds : [] }
 }
 
 /** The real picture of each ad and, when asked, what plays its video. */
@@ -204,21 +207,33 @@ export async function loadCreatives(
   adIds: string[],
   withVideo: boolean,
 ): Promise<AdCreative[]> {
-  const fields = 'thumbnail_url,image_url,video_id,object_story_spec,asset_feed_spec'
-  const found = await graphGet<Record<string, { account_id?: string; creative?: RawCreative }>>(client, '', {
-    ids: adIds.join(','),
-    fields: `account_id,creative.thumbnail_width(720).thumbnail_height(900){${fields}}`,
+  type VideoFile = { source?: string; length?: number }
+  type Ad = { account_id?: string; creative?: RawCreative }
+  const basic = 'thumbnail_url,image_url,video_id'
+  const read = (ids: string[], fields: string) =>
+    graphGetEach<Ad>(client, ids, `account_id,creative.thumbnail_width(720).thumbnail_height(900){${fields}}`)
+  const found = await read(adIds, `${basic},object_story_spec,asset_feed_spec`).catch((error: unknown) => {
+    if (error instanceof MetaAdsError && error.expired) throw error
+    return new Map<string, Ad>()
   })
+  // Meta refuses the whole ad when one of the fields is not allowed.
+  const refused = adIds.filter((id) => !found.has(id))
+  if (refused.length > 0) for (const [id, ad] of await read(refused, basic)) found.set(id, ad)
   return Promise.all(
     adIds
       // The token opens the whole portfolio, so each ad is checked.
-      .filter((id) => found[id] && `act_${found[id].account_id}` === adAccountId)
+      .filter((id) => `act_${found.get(id)?.account_id}` === adAccountId)
       .map(async (id): Promise<AdCreative> => {
-        const { videoId, ...creative } = readCreative(id, found[id].creative)
-        if (!withVideo || !videoId) return { ...creative, video: null, preview: null, seconds: null }
-        const file = await graphGet<{ source?: string; length?: number }>(client, videoId, {
-          fields: 'source,length',
-        }).catch(() => null)
+        const { videoIds, ...creative } = readCreative(id, found.get(id)?.creative)
+        if (!withVideo || videoIds.length === 0) return { ...creative, video: null, preview: null, seconds: null }
+        let file: VideoFile | null = null
+        for (const videoId of videoIds) {
+          const answer: VideoFile | null = await graphGet<VideoFile>(client, videoId, {
+            fields: 'source,length',
+          }).catch(() => null)
+          file = answer ?? file
+          if (file?.source) break
+        }
         const preview = file?.source
           ? null
           : await graphGet<{ data?: { body?: string }[] }>(client, `${id}/previews`, {

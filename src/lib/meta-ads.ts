@@ -1,3 +1,4 @@
+import { mapPool } from '@/lib/map-pool'
 import crypto from 'crypto'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
@@ -183,6 +184,25 @@ export async function graphGet<T>(client: MetaAdsClient, path: string, params: R
     throw new MetaAdsError(body.error?.message ?? `Erro da Meta: ${res.status}`, body.error?.code === 190)
   }
   return body
+}
+
+/**
+ * Reads many objects, each at its own address: Meta turned off `?ids=` in every
+ * version on 2026-10-27. What fails is left out; when all fail, the error goes up.
+ */
+export async function graphGetEach<T>(client: MetaAdsClient, ids: string[], fields: string): Promise<Map<string, T>> {
+  const found = new Map<string, T>()
+  let failure: unknown
+  await mapPool(ids, 10, async (id) => {
+    try {
+      found.set(id, await graphGet<T>(client, id, { fields }))
+    } catch (error) {
+      if (error instanceof MetaAdsError && error.expired) throw error
+      failure = error
+    }
+  })
+  if (failure && found.size === 0) throw failure
+  return found
 }
 
 export async function readAdAccount(client: MetaAdsClient, id: string): Promise<AdAccount> {
@@ -395,20 +415,16 @@ export function toBudget(entity: Pick<Entity, 'daily_budget' | 'lifetime_budget'
   return null
 }
 
-/** Status and budget of what ran, 50 at a time (Meta's limit for ids). */
+/** Status and budget of what ran. */
 async function readEntities(client: MetaAdsClient, ids: string[], fields: string): Promise<Entity[]> {
-  const chunks: string[][] = []
-  for (let at = 0; at < ids.length; at += 50) chunks.push(ids.slice(at, at + 50))
-  const found = await Promise.all(
-    chunks.map((chunk) =>
-      graphGet<Record<string, Entity>>(client, '', { ids: chunk.join(','), fields }).catch((error: unknown) => {
-        if (error instanceof MetaAdsError && error.expired) throw error
-        // The numbers still matter when the status cannot be read.
-        return {} as Record<string, Entity>
-      }),
-    ),
-  )
-  return found.flatMap((group) => Object.values(group))
+  try {
+    return [...(await graphGetEach<Entity>(client, ids, fields))].map(([id, entity]) => ({ ...entity, id }))
+  } catch (error) {
+    if (error instanceof MetaAdsError && error.expired) throw error
+    // The numbers still matter when the status cannot be read.
+    console.error('[meta-ads] status not read:', error)
+    return []
+  }
 }
 
 /** Rows of one ad account in one level. `all` includes what did not run. */

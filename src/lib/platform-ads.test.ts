@@ -19,7 +19,8 @@ vi.mock('@/lib/flows/admin-client', () => ({
 
 import { GET as overview } from '@/app/api/platform-admin/ads/route'
 import { GET } from '@/app/api/platform-admin/ads/report/route'
-import { cachedRows, mapPool } from './platform-ads'
+import { mapPool } from './map-pool'
+import { cachedRows } from './platform-ads'
 
 const ask = (accounts: string) =>
   GET(new Request(`http://crm.test/r?level=campaign&since=2026-01-01&until=2026-01-02&accounts=${accounts}`))
@@ -68,7 +69,7 @@ describe('platform ads report', () => {
         if (url.includes('/insights')) {
           return { ok: true, json: async () => ({ data: [{ campaign_id: 'c1', campaign_name: 'C', spend: '12' }] }) }
         }
-        return { ok: true, json: async () => ({ c1: { id: 'c1', effective_status: 'ACTIVE', daily_budget: '5000' } }) }
+        return { ok: true, json: async () => ({ id: 'c1', effective_status: 'ACTIVE', daily_budget: '5000' }) }
       }),
     )
     const body = await (await ask('act_1,act_2')).json()

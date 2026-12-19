@@ -15,6 +15,7 @@ import {
   type AdRow,
   type MetaAdsClient,
 } from '@/lib/meta-ads'
+import { mapPool } from '@/lib/map-pool'
 import { emptyOverview, type AccountOverview } from '@/lib/ads-overview'
 import { loadAccountOverview, loadCreatives } from '@/lib/ads-overview-server'
 import { listCollaborators } from '@/lib/platform-collaborators'
@@ -107,21 +108,6 @@ interface ClientConnection {
   ad_account_name: string | null
   currency: string | null
   account: { name: string; deleted_at: string | null } | null
-}
-
-/** Runs at most `limit` at a time and keeps the order. */
-export async function mapPool<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length)
-  let next = 0
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const at = next++
-        results[at] = await run(items[at])
-      }
-    }),
-  )
-  return results
 }
 
 const PARALLEL = 5
