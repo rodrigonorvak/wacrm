@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requirePlatformAdmin: vi.fn(),
   supabaseAdmin: vi.fn(),
+  coexistence: false,
   filters: [] as { table: string; column: string; value: unknown }[],
 }))
 
@@ -30,7 +31,7 @@ function makeQuery(table: string) {
     order: vi.fn(() => query),
     maybeSingle: vi.fn(async () => {
       if (table === 'accounts') return { data: { id: ACCOUNT_ID, name: 'Acme', owner_user_id: 'owner-1', created_at: '2026-01-01', updated_at: '2026-02-01' }, error: null }
-      if (table === 'whatsapp_config') return { data: { status: 'connected', connected_at: '2026-02-01', registered_at: null, last_registration_error: 'secret-looking raw error' }, error: null }
+      if (table === 'whatsapp_config') return { data: { status: 'connected', connected_at: '2026-02-01', registered_at: null, coexistence: mocks.coexistence, last_registration_error: 'secret-looking raw error' }, error: null }
       return { data: null, error: null }
     }),
     then: (resolve: (value: unknown) => unknown) => {
@@ -48,6 +49,7 @@ function makeQuery(table: string) {
 beforeEach(() => {
   mocks.requirePlatformAdmin.mockReset().mockResolvedValue({ role: 'super_admin' })
   mocks.filters.length = 0
+  mocks.coexistence = false
   mocks.supabaseAdmin.mockReset().mockReturnValue({ from: vi.fn((table: string) => makeQuery(table)) })
 })
 
@@ -66,6 +68,15 @@ describe('GET /api/platform-admin/accounts/[id]', () => {
     expect(JSON.stringify(body)).not.toContain('secret-looking raw error')
     expect(JSON.stringify(body)).not.toContain('private integration error')
     expect(mocks.filters.every((filter) => filter.value === ACCOUNT_ID)).toBe(true)
+  })
+
+  it('counts a coexistence number as registered without a registration date', async () => {
+    mocks.coexistence = true
+    const response = await GET(new Request('https://crm.example'), {
+      params: Promise.resolve({ id: ACCOUNT_ID }),
+    })
+    const body = await response.json()
+    expect(body.integrations.whatsapp.registered).toBe(true)
   })
 
   it('rejects invalid ids and non-super-admin roles before querying the database', async () => {

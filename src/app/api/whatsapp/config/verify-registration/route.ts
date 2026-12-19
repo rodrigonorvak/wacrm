@@ -26,7 +26,9 @@ import {
  *                    GET /{waba_id}/subscribed_apps
  *   3. registered_at — local timestamp set by POST /config when
  *                    /register last succeeded; NULL means the
- *                    number was saved but never actually subscribed
+ *                    number was saved but never actually subscribed.
+ *                    Not required in coexistence: the phone app
+ *                    registers the number, so it is always NULL there
  *
  * Returns 200 in every case so the UI can render diagnostic detail
  * rather than a generic error toast. The combined `live` flag is
@@ -107,7 +109,7 @@ export async function GET(request: Request) {
     token_decryptable: true,
     phone_metadata_ok: false,
     waba_subscribed_to_app: null,
-    locally_marked_registered: config.registered_at != null,
+    locally_marked_registered: config.coexistence === true || config.registered_at != null,
   }
   const errors: string[] = []
 

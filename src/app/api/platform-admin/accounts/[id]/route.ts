@@ -42,7 +42,7 @@ export async function GET(
         .order('created_at', { ascending: true }),
       admin
         .from('whatsapp_config')
-        .select('status, connected_at, registered_at, last_registration_error')
+        .select('status, connected_at, registered_at, coexistence, last_registration_error')
         .eq('account_id', id)
         .maybeSingle(),
       admin
@@ -97,7 +97,8 @@ export async function GET(
           ? {
               status: whatsappResult.data.status,
               connected_at: whatsappResult.data.connected_at,
-              registered: Boolean(whatsappResult.data.registered_at),
+              // In coexistence the phone app registers the number, so there is no date.
+              registered: whatsappResult.data.coexistence === true || Boolean(whatsappResult.data.registered_at),
               has_error: Boolean(whatsappResult.data.last_registration_error),
             }
           : null,
