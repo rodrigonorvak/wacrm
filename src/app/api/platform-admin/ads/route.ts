@@ -22,11 +22,12 @@ export async function GET() {
     const canManage = viewer.role === 'super_admin'
     const [app, ads] = await Promise.all([canManage ? getActivePlatformApp() : null, loadPlatformAds(viewer)])
     const [managers, crmCompanies] = canManage ? await Promise.all([loadManagers(ads.accounts), loadCrmCompanies()]) : [[], []]
-    const ready = !!app?.ads_config_id && !!app.app_secret_encrypted
+    // The owner's portfolios can manage campaigns; the companies' login only reads.
+    const configId = app?.ads_manage_config_id || app?.ads_config_id
     return NextResponse.json({
       login:
-        ready && app
-          ? { appId: app.app_id, configId: app.ads_config_id, apiVersion: app.api_version || 'v21.0' }
+        app?.app_secret_encrypted && configId
+          ? { appId: app.app_id, configId, apiVersion: app.api_version || 'v21.0' }
           : null,
       canManage,
       managers,

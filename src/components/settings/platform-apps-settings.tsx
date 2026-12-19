@@ -35,6 +35,7 @@ interface MetaApp {
   api_version: string;
   config_id: string | null;
   ads_config_id: string | null;
+  ads_manage_config_id: string | null;
   redirect_uri: string | null;
   instagram_app_id: string | null;
   webhook_verify_token: string | null;
@@ -50,6 +51,7 @@ interface FormState {
   api_version: string;
   config_id: string;
   ads_config_id: string;
+  ads_manage_config_id: string;
   redirect_uri: string;
   instagram_app_id: string;
   webhook_verify_token: string;
@@ -64,6 +66,7 @@ const emptyForm = (origin: string): FormState => ({
   api_version: META_API_VERSIONS[0],
   config_id: '',
   ads_config_id: '',
+  ads_manage_config_id: '',
   redirect_uri: origin,
   instagram_app_id: '',
   webhook_verify_token: '',
@@ -111,6 +114,7 @@ export function PlatformAppsSettings() {
       api_version: app.api_version,
       config_id: app.config_id ?? '',
       ads_config_id: app.ads_config_id ?? '',
+      ads_manage_config_id: app.ads_manage_config_id ?? '',
       redirect_uri: app.redirect_uri ?? '',
       instagram_app_id: app.instagram_app_id ?? '',
       webhook_verify_token: app.webhook_verify_token ?? '',
@@ -262,6 +266,9 @@ export function PlatformAppsSettings() {
             </Field>
             <Field label="Config ID de anúncios (Meta Ads)" className="sm:col-span-2">
               <Input value={form.ads_config_id} onChange={set('ads_config_id')} inputMode="numeric" />
+            </Field>
+            <Field label="Config ID de gestão de anúncios (só a Central)" className="sm:col-span-2">
+              <Input value={form.ads_manage_config_id} onChange={set('ads_manage_config_id')} inputMode="numeric" />
             </Field>
             <Field label="App Secret" className="sm:col-span-2">
               <Input

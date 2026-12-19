@@ -53,6 +53,8 @@ export class MetaAdsError extends Error {
   constructor(
     message: string,
     readonly expired = false,
+    /** Meta's error code, when it sent one. */
+    readonly code: number | null = null,
   ) {
     super(message)
   }
@@ -127,6 +129,7 @@ export async function graphList<T>(
       throw new MetaAdsError(
         body.error?.message ?? `Erro da Meta: ${res.status}`,
         body.error?.code === 190,
+        body.error?.code ?? null,
       )
     }
     rows.push(...(body.data ?? []))
@@ -181,7 +184,32 @@ export async function graphGet<T>(client: MetaAdsClient, path: string, params: R
   })
   const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
   if (!res.ok || body.error) {
-    throw new MetaAdsError(body.error?.message ?? `Erro da Meta: ${res.status}`, body.error?.code === 190)
+    throw new MetaAdsError(
+      body.error?.message ?? `Erro da Meta: ${res.status}`,
+      body.error?.code === 190,
+      body.error?.code ?? null,
+    )
+  }
+  return body
+}
+
+/** Writes one object. Never repeated here: a lost answer may have worked. */
+export async function graphPost<T>(client: MetaAdsClient, path: string, params: Record<string, string>): Promise<T> {
+  const form = new URLSearchParams(params)
+  if (client.proof) form.set('appsecret_proof', client.proof)
+  const res = await fetch(`${client.base}/${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${client.token}` },
+    body: form,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20_000),
+  })
+  const body = (await res.json().catch(() => ({}))) as T & {
+    error?: { message?: string; error_user_msg?: string; code?: number }
+  }
+  if (!res.ok || body.error) {
+    const text = [body.error?.message, body.error?.error_user_msg].filter(Boolean).join(' ')
+    throw new MetaAdsError(text || `Erro da Meta: ${res.status}`, body.error?.code === 190, body.error?.code ?? null)
   }
   return body
 }
@@ -237,7 +265,7 @@ export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]
     const grant = await readGrant(client)
     if (grant && !grant.scopes.some((scope) => scope === 'ads_read' || scope === 'ads_management')) {
       throw new MetaAdsError(
-        `o login não liberou a permissão ads_read. Ele liberou: ${grant.scopes.join(', ') || 'nenhuma'}. Inclua ads_read na configuração de login do app e conecte de novo.`,
+        `o login não liberou a permissão ads_read. Ele liberou: ${grant.scopes.join(', ') || 'nenhuma'}. A Meta só libera ads_read para perfis com função no app: entre com um perfil que tenha função, ou adicione este em Funções do app, e conecte de novo.`,
       )
     }
     if (grant?.accountIds.length) {

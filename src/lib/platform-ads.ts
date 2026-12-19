@@ -260,6 +260,43 @@ export async function loadLinkedAccounts(
   }))
 }
 
+export interface OwnAdAccount {
+  id: string
+  name: string
+  currency: string
+  status: number | null
+  connectionId: string
+  open: () => MetaAdsClient
+}
+
+/**
+ * Accounts of the portfolios the owner connected in the Central. Accounts a
+ * client connected stay out: their screen promises the CRM only reads.
+ */
+export async function loadOwnAccounts(): Promise<OwnAdAccount[]> {
+  const { data, error } = await supabaseAdmin()
+    .from('platform_ad_accounts')
+    .select(
+      'ad_account_id, name, currency, status, connection:platform_ads_connections(id, platform_app_id, access_token_enc)',
+    )
+    .not('platform_connection_id', 'is', null)
+    .order('name')
+  if (error) throw error
+  type Row = Pick<StoredAccount, 'ad_account_id' | 'name' | 'currency' | 'status'> & {
+    connection: Omit<StoredConnection, 'business_name'>
+  }
+  const rows = (data ?? []) as unknown as Row[]
+  const apps = await loadApps(rows.map((row) => row.connection.platform_app_id))
+  return rows.map((row) => ({
+    id: row.ad_account_id,
+    name: row.name,
+    currency: row.currency,
+    status: row.status,
+    connectionId: row.connection.id,
+    open: () => clientOf(apps, row.connection),
+  }))
+}
+
 /** Who can receive accounts, plus who still holds some without access. */
 export async function loadManagers(accounts: PlatformAdAccount[]): Promise<AdsManager[]> {
   const holders = new Set(accounts.map((account) => account.managerId))

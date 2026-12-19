@@ -10,6 +10,8 @@ export interface MetaAppRow {
   config_id: string | null
   /** Facebook login configuration with ads_read (campaign metrics). */
   ads_config_id: string | null
+  /** Login with ads_management, only for the owner's portfolios in the Central. */
+  ads_manage_config_id: string | null
   app_secret_encrypted: string | null
   system_token_encrypted: string | null
   redirect_uri: string | null
@@ -30,6 +32,7 @@ export function toPublicMetaApp(row: MetaAppRow) {
     api_version: row.api_version,
     config_id: row.config_id,
     ads_config_id: row.ads_config_id,
+    ads_manage_config_id: row.ads_manage_config_id,
     redirect_uri: row.redirect_uri,
     instagram_app_id: row.instagram_app_id,
     webhook_verify_token: row.webhook_verify_token,
@@ -68,6 +71,7 @@ export function buildMetaAppPatch(body: Record<string, unknown>, partial: boolea
   )
   set('config_id', text(body.config_id, 64), !partial || has('config_id'))
   set('ads_config_id', text(body.ads_config_id, 64), !partial || has('ads_config_id'))
+  set('ads_manage_config_id', text(body.ads_manage_config_id, 64), !partial || has('ads_manage_config_id'))
   set('redirect_uri', text(body.redirect_uri, 500), !partial || has('redirect_uri'))
   set('instagram_app_id', text(body.instagram_app_id, 64), !partial || has('instagram_app_id'))
   set('webhook_verify_token', text(body.webhook_verify_token, 200), !partial || has('webhook_verify_token'))
