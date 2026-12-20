@@ -101,6 +101,7 @@ const LABELS: Record<string, string> = {
   malybo_contrato_lembrete: 'Lembrete de assinatura',
   malybo_contrato_contratado: 'Contrato para a Malybo assinar',
   malybo_boas_vindas: 'Boas-vindas',
+  malybo_acesso_cliente: 'Acesso do cliente',
   malybo_nota_fiscal: 'Nota fiscal',
   malybo_aniversario: 'Aniversário',
   malybo_natal: 'Natal',

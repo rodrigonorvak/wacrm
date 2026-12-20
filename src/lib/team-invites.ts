@@ -5,12 +5,14 @@ import { siteUrl } from '@/lib/contracts/plugin'
 
 /** The CRM serves the agency's own leads; the panel manages everything else. */
 export type TeamSystem = 'crm' | 'panel'
+/** Clients get the same kind of link, for a company of their own. */
+export type InviteSystem = TeamSystem | 'client'
 
 const TTL_DAYS = 7
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/
 
 /** Approved at Meta with these same words; {{1}} is the first name. */
-export const INVITE_TEMPLATES: Record<TeamSystem, { name: string; body: string; button: string }> = {
+export const INVITE_TEMPLATES: Record<InviteSystem, { name: string; body: string; button: string }> = {
   crm: {
     name: 'malybo_convite_atendimento',
     body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe. Seu acesso ao sistema de atendimento da agência está liberado. Para começar, faça seu primeiro acesso no botão abaixo. O link é pessoal e vale por 7 dias.',
@@ -21,11 +23,17 @@ export const INVITE_TEMPLATES: Record<TeamSystem, { name: string; body: string; 
     body: 'Olá, {{1}}. A Malybo dá as boas-vindas a você na equipe. Seu acesso ao sistema de gestão da agência está liberado. Para começar, faça seu primeiro acesso no botão abaixo. O link é pessoal e vale por 7 dias.',
     button: 'Primeiro acesso',
   },
+  client: {
+    name: 'malybo_acesso_cliente',
+    body: 'Olá, {{1}}. Seu acesso ao sistema de gestão de marketing da Malybo está liberado, para você acompanhar atendimentos, anúncios e vendas. Para entrar, crie sua senha no botão abaixo. O link é pessoal e vale por 7 dias.',
+    button: 'Criar senha',
+  },
 }
 
-const INTRO: Record<TeamSystem, string> = {
+const INTRO: Record<InviteSystem, string> = {
   crm: 'Seu acesso ao CRM da Malybo, para atender os contatos interessados na agência.',
   panel: 'Seu acesso ao sistema de gestão da Malybo.',
+  client: 'Seu acesso ao sistema de gestão de marketing da Malybo, para acompanhar atendimentos, anúncios e vendas.',
 }
 
 export const inviteUrl = (token: string) => `${siteUrl()}/convite/${token}`
@@ -48,7 +56,7 @@ export interface InviteResult {
 export async function sendInvite(
   db: SupabaseClient,
   accountId: string,
-  person: { userId: string; system: TeamSystem; phone: string; name: string },
+  person: { userId: string; system: InviteSystem; phone: string; name: string },
 ): Promise<InviteResult> {
   const token = newFormToken()
   const { error } = await db.from('team_invites').upsert({
@@ -105,7 +113,7 @@ export async function inviteInfo(
   if (!data) return { valid: false, reason: INVALID }
   if (data.used_at) return { valid: false, reason: USED }
   if (new Date(data.expires_at).getTime() < Date.now()) return { valid: false, reason: EXPIRED }
-  return { valid: true, intro: INTRO[data.system as TeamSystem] }
+  return { valid: true, intro: INTRO[data.system as InviteSystem] }
 }
 
 /** Sets the password. The link is claimed first, so two tabs cannot both use it. */

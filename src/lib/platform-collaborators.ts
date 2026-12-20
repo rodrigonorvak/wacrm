@@ -4,7 +4,7 @@ import { emailPhotoUrl } from '@/lib/admin/email-photo'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { isPlatformArea, type PlatformArea } from '@/lib/platform-areas'
 import { decryptText } from '@/lib/contracts/crypto'
-import { inviteUrl, type TeamSystem } from '@/lib/team-invites'
+import { inviteUrl, type InviteSystem, type TeamSystem } from '@/lib/team-invites'
 
 export interface Collaborator {
   id: string
@@ -47,9 +47,9 @@ export async function agencyAccountId(ownerId: string): Promise<string> {
   return data.account_id as string
 }
 
-interface InviteRow {
+export interface InviteRow {
   user_id: string
-  system: TeamSystem
+  system: InviteSystem
   phone: string
   token_enc: string
   expires_at: string
@@ -58,7 +58,7 @@ interface InviteRow {
   send_error: string | null
 }
 
-function inviteOf(row: InviteRow | undefined): Collaborator['invite'] {
+export function inviteOf(row: InviteRow | undefined): Collaborator['invite'] {
   if (!row) return null
   const open = !row.used_at && new Date(row.expires_at).getTime() > Date.now()
   let link: string | null = null
@@ -82,6 +82,7 @@ export async function listCollaborators(): Promise<Collaborator[]> {
     admin
       .from('team_invites')
       .select('user_id, system, phone, token_enc, expires_at, used_at, sent_at, send_error')
+      .neq('system', 'client')
       .order('created_at'),
   ])
   if (panel.error) throw panel.error

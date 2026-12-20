@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/admin-access";
+import { InvitedClients } from "@/components/admin/invited-clients";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { STATUS_LABELS, describeLength, formatBrl, type ContractEvent, type ContractStatus } from "@/lib/contracts/types";
@@ -152,6 +153,8 @@ export default function MasterFlowsPage() {
           )}
         </p>
       </div>
+
+      {isOwner && <InvitedClients />}
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <section className="dash-panel p-5">

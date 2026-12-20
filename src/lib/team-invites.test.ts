@@ -58,6 +58,11 @@ describe('team invites', () => {
     expect(row?.sent_at).toBeTruthy()
   })
 
+  it('sends clients their own template', async () => {
+    await sendInvite(fakeDb(), 'malybo', { ...ANA, system: 'client' })
+    expect(mocks.send.mock.calls[0][4]).toMatchObject({ template: 'malybo_acesso_cliente', body: ['Ana'] })
+  })
+
   it('keeps the link when Meta has not approved the template', async () => {
     mocks.send.mockResolvedValue(null)
     const result = await sendInvite(fakeDb(), 'malybo', ANA)

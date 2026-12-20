@@ -31,12 +31,13 @@ interface View {
   grouped: boolean;
 }
 
-export function AdsOverviewPanel() {
+/** `assign` opens the choice of who sees each account, coming from a new client. */
+export function AdsOverviewPanel({ assign = false }: { assign?: boolean }) {
   const [accounts, setAccounts] = useState<PlatformAdAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [crmCompanies, setCrmCompanies] = useState<CrmCompany[]>([]);
   const [canManage, setCanManage] = useState(false);
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(assign);
   const [company, setCompany] = useState('');
   const [accountId, setAccountId] = useState('');
   const [wantedCurrency, setWantedCurrency] = useState('');
