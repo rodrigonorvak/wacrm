@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar } from "@/components/layout/page-bar";
 import { Segmented } from '@/components/ui/segmented';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -1137,6 +1138,15 @@ export default function PipelinesPage() {
     setStageFilter('all');
   }
 
+  const newPipeline = (type: 'standard' | 'integrated') => {
+    if (!canEditSettings) {
+      toast.error(t('pipelineOwnerOnly'));
+      return;
+    }
+    setNewPipelineType(type);
+    setNewPipelineOpen(true);
+  };
+
   if (loading) {
     return <PipelineBoardSkeleton withToolbar />;
   }
@@ -1146,11 +1156,11 @@ export default function PipelinesPage() {
   return (
     <div data-pipeline-board className="space-y-3 lg:space-y-6">
       {/* Header */}
-      <div className={`flex flex-col gap-3 max-lg:-mt-1 ${stages.some((stage) => stage.id === stageFilter) ? 'max-lg:hidden' : ''} lg:rounded-3xl lg:bg-card lg:p-3 xl:flex-row xl:items-center xl:justify-between`}>
-        <div className="flex min-w-0 items-center gap-2 lg:flex-wrap">
-          {/* Pipeline selector dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11 max-lg:min-w-0 max-lg:flex-1 max-lg:shrink max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-4">
+      <PageBar
+        className={`flex-nowrap gap-2 max-lg:-mt-1 ${stages.some((stage) => stage.id === stageFilter) ? 'max-lg:hidden' : ''}`}
+        start={
+<DropdownMenu>
+            <DropdownMenuTrigger className="border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 min-w-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors lg:max-w-60 max-lg:h-11 max-lg:min-w-0 max-lg:flex-1 max-lg:shrink max-lg:rounded-full max-lg:border-0 max-lg:bg-[var(--m-tile)] max-lg:px-4">
               <GitBranch className="text-primary h-4 w-4 shrink-0" />
               <span className="min-w-0 truncate font-semibold max-lg:flex-1 max-lg:text-left">
                 {selectedPipeline?.name ?? t('selectPipeline')}
@@ -1196,8 +1206,18 @@ export default function PipelinesPage() {
                   {t('managePipelines')}
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem onClick={() => newPipeline('standard')} className="text-popover-foreground max-lg:hidden">
+                <Plus className="mr-2 h-3.5 w-3.5" />
+                {t('addPipeline')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => newPipeline('integrated')} className="text-popover-foreground max-lg:hidden">
+                <Plus className="mr-2 h-3.5 w-3.5" />
+                Funil integrado
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        }
+      >
           {selectedPipeline && (
             <>
               <PipelineDateFilter
@@ -1216,7 +1236,7 @@ export default function PipelinesPage() {
                   className={`border-border bg-card text-foreground hover:bg-muted data-[popup-open]:bg-muted inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:hidden`}
                 >
                   <Filter className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden truncate lg:inline">
+                  <span className="hidden truncate xl:inline">
                     {stageFilter === 'all'
                       ? 'Todas as etapas'
                       : stages.find((stage) => stage.id === stageFilter)?.name}
@@ -1261,7 +1281,7 @@ export default function PipelinesPage() {
                   className="max-lg:hidden"
                 >
                   <X className="size-4" />
-                  Limpar filtros
+                  <span className="max-xl:sr-only">Limpar filtros</span>
                 </Button>
               )}
             </>
@@ -1294,49 +1314,17 @@ export default function PipelinesPage() {
               <List className="size-4" />
             </Button>
           </div>
-        </div>
-
-        <div className="hidden flex-wrap items-center gap-2 lg:flex xl:justify-end">
-          <GatedButton
-            variant="outline"
-            canAct={canEditSettings}
-            gateReason="criar funis"
-            gateMessage={t('pipelineOwnerOnly')}
-            onClick={() => {
-              setNewPipelineType('standard');
-              setNewPipelineOpen(true);
-            }}
-            className="border-border bg-card text-foreground hover:bg-muted hidden sm:inline-flex"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('addPipeline')}
-          </GatedButton>
-          <GatedButton
-            variant="outline"
-            canAct={canEditSettings}
-            gateReason="criar funis integrados"
-            gateMessage={t('pipelineOwnerOnly')}
-            onClick={() => {
-              setNewPipelineType('integrated');
-              setNewPipelineOpen(true);
-            }}
-            className="border-primary/40 bg-card text-primary hover:bg-primary/10 hidden sm:inline-flex"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            Funil integrado
-          </GatedButton>
           <GatedButton
             canAct={canCreateDeals}
             gateReason="criar negócios"
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 hidden sm:inline-flex"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 max-lg:hidden"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t('addDeal')}
           </GatedButton>
-        </div>
-      </div>
+      </PageBar>
 
       {/* Board */}
       {pipelines.length === 0 ? (
@@ -1926,7 +1914,7 @@ function PipelineDateFilter({
               ? `${dateLabel(draftStart)}${draftEnd ? ` - ${dateLabel(draftEnd)}` : ''}`
               : DATE_FILTER_LABELS[draftFilter]
           }`}
-          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 items-center justify-center rounded-lg border text-sm shadow-sm max-lg:h-11 max-lg:max-w-[46vw] max-lg:gap-1.5 max-lg:rounded-full max-lg:border-0 max-lg:px-4 max-lg:bg-[var(--m-tile)] max-lg:shadow-none lg:w-auto lg:min-w-44 lg:justify-between lg:gap-2 lg:px-3"
+          className="border-border bg-background text-foreground hover:bg-muted inline-flex h-9 items-center justify-center rounded-lg border text-sm shadow-sm max-lg:h-11 max-lg:max-w-[46vw] max-lg:gap-1.5 max-lg:rounded-full max-lg:border-0 max-lg:px-4 max-lg:bg-[var(--m-tile)] max-lg:shadow-none lg:w-auto xl:min-w-44 lg:justify-between lg:gap-2 lg:px-3"
         >
           <span className="flex min-w-0 items-center gap-2">
             <CalendarDays className="text-muted-foreground size-4 shrink-0" />
@@ -1936,7 +1924,7 @@ function PipelineDateFilter({
                 : DATE_FILTER_LABELS[value]}
             </span>
             <span className="hidden lg:inline">
-              <span className="text-muted-foreground">Período:</span>{' '}
+              <span className="text-muted-foreground max-xl:hidden">Período:</span>{' '}
               {draftFilter === 'custom' && draftStart
                 ? `${dateLabel(draftStart)}${draftEnd ? ` - ${dateLabel(draftEnd)}` : ''}`
                 : DATE_FILTER_LABELS[draftFilter]}

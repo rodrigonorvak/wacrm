@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar, PageBarNote } from "@/components/layout/page-bar";
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
@@ -446,9 +447,20 @@ export default function ContactsPage() {
 
   return (
     <div className="space-y-5 max-md:space-y-3">
-      <div className="flex items-center justify-between gap-4">
+      <PageBar
+        className="flex-nowrap gap-4"
+        start={
+          totalCount > 0 && (
+            <span className="max-lg:hidden">
+              <PageBarNote>
+                {totalCount} {totalCount === 1 ? 'contato' : 'contatos'}
+              </PageBarNote>
+            </span>
+          )
+        }
+      >
         <div className="flex min-w-0 flex-1 gap-2">
-          <div className="relative w-full max-w-sm max-md:max-w-none">
+          <div className="relative w-full max-w-sm max-md:max-w-none lg:w-56 xl:w-72">
             <Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-md:size-[18px]" />
             <input
               id="contacts-search"
@@ -460,7 +472,7 @@ export default function ContactsPage() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="h-11 w-full truncate rounded-full bg-card pr-4 pl-11 text-sm text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-primary/15 max-md:h-12 max-md:bg-[var(--m-tile)] max-md:text-[16px]"
+              className="h-11 w-full truncate rounded-full bg-card lg:h-9 lg:bg-muted pr-4 pl-11 text-sm text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-primary/15 max-md:h-12 max-md:bg-[var(--m-tile)] max-md:text-[16px]"
             />
           </div>
 
@@ -470,12 +482,12 @@ export default function ContactsPage() {
                 <Button
                   variant="outline"
                   aria-label={t('filterByTags')}
-                  className="relative h-11 shrink-0 rounded-full border-0 bg-card px-4 text-foreground hover:bg-muted max-md:size-12 max-md:bg-[var(--m-tile)] max-md:p-0"
+                  className="relative h-11 shrink-0 rounded-full border-0 bg-card lg:h-9 lg:bg-muted px-4 text-foreground hover:bg-muted max-md:size-12 max-md:bg-[var(--m-tile)] max-md:p-0"
                 />
               }
             >
               <Filter className="size-4 max-md:size-[19px]" />
-              <span className="max-md:hidden">{t('filterByTags')}</span>
+              <span className="max-md:hidden lg:max-xl:hidden">{t('filterByTags')}</span>
               {selectedTagIds.length > 0 && (
                 <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground max-md:absolute max-md:top-0 max-md:right-0 max-md:ml-0">
                   {selectedTagIds.length}
@@ -526,15 +538,10 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
-          {totalCount > 0 && (
-            <p className="self-center pl-2 text-sm whitespace-nowrap text-muted-foreground tabular-nums max-lg:hidden">
-              {totalCount} {totalCount === 1 ? 'contato' : 'contatos'}
-            </p>
-          )}
         </div>
         <div className="flex shrink-0 items-center gap-2 max-md:hidden">
           <DropdownMenu>
-            <DropdownMenuTrigger aria-label="Mais opções" className="flex size-11 items-center justify-center rounded-full bg-card text-foreground transition-colors hover:bg-muted data-popup-open:bg-muted">
+            <DropdownMenuTrigger aria-label="Mais opções" className="flex size-11 items-center justify-center rounded-full bg-card lg:size-9 text-foreground transition-colors hover:bg-muted data-popup-open:bg-muted">
               <MoreHorizontal className="size-[18px]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
@@ -552,13 +559,13 @@ export default function ContactsPage() {
             canAct={canEdit}
             gateReason="adicionar ou importar contatos"
             onClick={openAddForm}
-            className="h-11 rounded-full px-5"
+            className="h-11 rounded-full px-5 lg:h-9 lg:px-4"
           >
             <Plus className="size-4" />
             {t('addContactBtn')}
           </GatedButton>
         </div>
-      </div>
+      </PageBar>
 
         {/* Active tag-filter chips */}
         {selectedTagIds.length > 0 && (

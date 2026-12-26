@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar, PageBarNote, PageBarTabs } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Banknote,
@@ -140,23 +141,41 @@ export default function AdsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Anúncios</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {state?.connection?.ad_account_name ?? 'Números das campanhas do Meta Ads'}
-          </p>
-        </div>
+      <PageBar
+        title="Anúncios"
+        start={
+          state?.connection?.ad_account_name && (
+            <PageBarNote>{state.connection.ad_account_name}</PageBarNote>
+          )
+        }
+      >
         {adAccountId && (
-          <Button
-            variant="outline"
-            onClick={() => setShowConnection((value) => !value)}
-            aria-expanded={showConnection}
-          >
-            <Settings2 className="mr-1.5 size-4" /> Conexão
-          </Button>
+          <>
+            <PageBarTabs
+              label="Período"
+              items={PERIODS.map((item) => ({ id: item.key, label: item.label }))}
+              value={period}
+              onChange={setPeriod}
+            />
+            <Button variant="ghost" size="icon" aria-label="Atualizar" 
+              onClick={() => {
+                setRefreshedAt(Date.now());
+                void load();
+              }}
+              disabled={loading}
+            >
+              {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setShowConnection((value) => !value)}
+              aria-expanded={showConnection}
+            >
+              <Settings2 className="size-4" /> Conexão
+            </Button>
+          </>
         )}
-      </header>
+      </PageBar>
 
       {stateError ? (
         <p className="dash-panel p-5 text-sm text-muted-foreground">{stateError}</p>
@@ -168,36 +187,6 @@ export default function AdsPage() {
 
       {adAccountId && (
         <>
-          <div className="flex items-center gap-2">
-            <div className="flex min-w-0 gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1 [scrollbar-width:none]">
-              {PERIODS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={period === item.key}
-                  onClick={() => setPeriod(item.key)}
-                  className={cn(
-                    'min-h-9 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap',
-                    period === item.key
-                      ? 'bg-card text-primary shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <Button variant="ghost" size="icon" aria-label="Atualizar" 
-              onClick={() => {
-                setRefreshedAt(Date.now());
-                void load();
-              }}
-              disabled={loading}
-            >
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            </Button>
-          </div>
-
           {error ? (
             <p className="dash-panel p-5 text-sm text-red-600" role="alert">
               {error}

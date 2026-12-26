@@ -165,7 +165,10 @@ describe('messages sent from the phone app', () => {
   it('counts as the team stepping in, without reacting as if the lead wrote', async () => {
     await deliver(TEXT)
     expect(h.onAgentReplied).toHaveBeenCalledWith(expect.anything(), 'acc', 'c1')
-    expect(h.db.flow_runs[0].status).toBe('paused_by_agent')
+    expect(h.rpc).toHaveBeenCalledWith('pause_conversation_automation', {
+      p_account_id: 'acc',
+      p_conversation_id: 'v1',
+    })
     expect(h.rpc).toHaveBeenCalledWith('automation_move_deal_on_crm_reply', {
       p_account_id: 'acc',
       p_conversation_id: 'v1',

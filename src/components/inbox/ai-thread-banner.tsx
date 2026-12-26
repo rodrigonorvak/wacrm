@@ -23,7 +23,7 @@ interface AiAccountStatus {
 }
 const statusCache = new Map<string, AiAccountStatus>();
 
-async function fetchAiAccountStatus(accountId: string): Promise<AiAccountStatus> {
+export async function fetchAiAccountStatus(accountId: string): Promise<AiAccountStatus> {
   const cached = statusCache.get(accountId);
   if (cached) return cached;
   try {
@@ -51,6 +51,8 @@ interface AiThreadBannerProps {
   /** Current assignee; when a human owns the thread the bot won't run,
    *  so the "AI active" banner is suppressed. */
   assignedAgentId?: string | null;
+  /** The team is answering right now, so the AI is quiet too. */
+  automationBlocked?: boolean;
   /** The acting agent — "Take over" assigns the thread to them. */
   currentUserId?: string | null;
   /** Called after a successful toggle so the parent can patch its local
@@ -75,6 +77,7 @@ export function AiThreadBanner({
   disabled,
   handoffSummary,
   assignedAgentId,
+  automationBlocked,
   currentUserId,
   onChange,
 }: AiThreadBannerProps) {
@@ -157,7 +160,7 @@ export function AiThreadBanner({
   }
 
   // Active, but a human already owns it → the bot won't fire; no banner.
-  if (assignedAgentId) return null;
+  if (assignedAgentId || automationBlocked) return null;
 
   // Active on this thread.
   return (
@@ -175,7 +178,7 @@ export function AiThreadBanner({
   );
 }
 
-function Banner({
+export function Banner({
   tone,
   children,
 }: {
@@ -196,7 +199,7 @@ function Banner({
   );
 }
 
-function BannerButton({
+export function BannerButton({
   onClick,
   busy,
   icon: Icon,

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageBar, PageBarNote } from "@/components/layout/page-bar";
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -177,28 +178,31 @@ export default function AutomationsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[15px] text-muted-foreground">
-            {automations.length > 0 && `${automations.filter((a) => a.is_active).length} de ${automations.length} no ar`}
-          </p>
-          {isSupportSession && (
-            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-              Acesso restrito: automações criadas aqui ficam como rascunho até aprovação do proprietário.
-            </p>
-          )}
-        </div>
+      <PageBar
+        start={
+          automations.length > 0 && (
+            <PageBarNote>
+              {automations.filter((a) => a.is_active).length} de {automations.length} no ar
+            </PageBarNote>
+          )
+        }
+      >
         <GatedButton
           canAct={canCreate}
           gateReason="criar automações"
           data-warm-href="/automations/new"
           onClick={() => router.push("/automations/new")}
-          className="h-11 rounded-full px-5"
+          className="max-lg:h-11 max-lg:px-5"
         >
           <Plus className="h-4 w-4" />
           {t("create")}
         </GatedButton>
-      </div>
+      </PageBar>
+      {isSupportSession && (
+        <p className="text-xs text-[var(--flow-warn)]">
+          Acesso restrito: automações criadas aqui ficam como rascunho até aprovação do proprietário.
+        </p>
+      )}
 
       {showTemplates && (
         <section>

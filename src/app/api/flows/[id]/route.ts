@@ -5,10 +5,8 @@ import { supabaseAdmin } from '@/lib/flows/admin-client'
 /**
  * GET   /api/flows/[id]  — fetch one flow with its nodes.
  * PUT   /api/flows/[id]  — replace name/trigger/entry/fallback + the
- *                          full node graph (delete-then-insert under
- *                          the hood; not atomic, but the runner is
- *                          resilient to mid-edit reads — node_not_found
- *                          gracefully ends the run).
+ *                          full node graph of the DRAFT. What runs for
+ *                          customers only changes on publish (/activate).
  * DELETE /api/flows/[id] — hard delete (RLS+CASCADE clean up nodes,
  *                          runs, events).
  *
@@ -133,6 +131,8 @@ export async function PUT(
   // the graph). Skip node replacement in that case.
   const flowPatch: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
+    // Saving only touches the draft. Customers keep the published version.
+    has_unpublished_changes: true,
   }
   if (body.name !== undefined) flowPatch.name = body.name.trim()
   if (body.description !== undefined)
@@ -155,30 +155,13 @@ export async function PUT(
   }
 
   if (body.nodes !== undefined) {
-    // Delete-then-insert. Not transactional but the runner handles
-    // mid-edit reads safely (a node_not_found ends the run cleanly).
-    const { error: delErr } = await admin
-      .from('flow_nodes')
-      .delete()
-      .eq('flow_id', id)
-    if (delErr) {
-      return NextResponse.json({ error: delErr.message }, { status: 500 })
-    }
-    if (body.nodes.length > 0) {
-      const { error: insErr } = await admin.from('flow_nodes').insert(
-        body.nodes.map((n) => ({
-          flow_id: id,
-          node_key: n.node_key,
-          node_type: n.node_type,
-          config: n.config,
-          position_x: n.position_x ?? 0,
-          position_y: n.position_y ?? 0,
-        })),
-      )
-      if (insErr) {
-        return NextResponse.json({ error: insErr.message }, { status: 500 })
-      }
-    }
+    // One transaction: if it fails, the previous draft stays intact.
+    const { error: nodesErr } = await admin.rpc('replace_flow_nodes', {
+      p_account_id: guard.accountId,
+      p_flow_id: id,
+      p_nodes: body.nodes,
+    })
+    if (nodesErr) return serverError(nodesErr)
   }
 
   // Re-fetch and return the new state — the editor uses the response

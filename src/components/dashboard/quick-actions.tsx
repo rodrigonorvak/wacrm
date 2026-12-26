@@ -27,7 +27,7 @@ export function QuickActions() {
   const t = useTranslations('Dashboard.quickActions')
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-1">
       {ACTIONS.map((a) => {
         const Icon = a.icon
         return (
@@ -35,7 +35,7 @@ export function QuickActions() {
             key={a.href}
             href={a.href}
             prefetch
-            className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex items-center gap-2 h-9 rounded-full px-3 text-[13px] whitespace-nowrap font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Icon className="size-4 text-muted-foreground" />
             {t(a.labelKey as string)}

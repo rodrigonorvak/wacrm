@@ -190,7 +190,9 @@ vi.mock('@/lib/flows/admin-client', () => ({
   // Used for pausing active flows and advancing a lead after a CRM reply.
   supabaseAdmin: () => ({
     rpc: (name: string, args: Record<string, unknown>) => {
-      h.crmStageMoveCalls.push({ name, args });
+      if (name === 'automation_move_deal_on_crm_reply') {
+        h.crmStageMoveCalls.push({ name, args });
+      }
       return Promise.resolve({ data: 1, error: null });
     },
     from: () => ({

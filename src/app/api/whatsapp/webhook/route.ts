@@ -5,6 +5,7 @@ import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
+import { pauseAutomationForAgent } from '@/lib/conversations/automation'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
 import {
@@ -1121,19 +1122,7 @@ async function processPhoneEcho(
     console.error('[webhook] phone reply pipeline move failed:', moveError.message)
   }
 
-  const { error: pauseError } = await supabaseAdmin()
-    .from('flow_runs')
-    .update({
-      status: 'paused_by_agent',
-      ended_at: new Date().toISOString(),
-      end_reason: 'agent_replied',
-    })
-    .eq('account_id', accountId)
-    .eq('contact_id', contactId)
-    .eq('status', 'active')
-  if (pauseError) {
-    console.error('[webhook] phone reply flow pause failed:', pauseError.message)
-  }
+  await pauseAutomationForAgent(supabaseAdmin(), accountId, conversationId)
 
   // The notice can arrive late. If the customer already wrote after this
   // message, the thread is still waiting for an answer: leave it unread.

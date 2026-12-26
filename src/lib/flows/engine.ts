@@ -42,14 +42,16 @@ import {
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
+import { automationStatus } from "@/lib/conversations/automation";
 import {
   type CollectInputNodeConfig,
   type ConditionNodeConfig,
   type DispatchInboundInput,
   type DispatchInboundResult,
-  type FlowNodeRow,
+  type FlowGraphNode,
   type FlowRow,
   type FlowRunRow,
+  type FlowVersionRow,
   type ParsedInbound,
   type SendButtonsNodeConfig,
   type SendListNodeConfig,
@@ -58,6 +60,8 @@ import {
   type SetTagNodeConfig,
   type StartNodeConfig,
   type KeywordTriggerConfig,
+  type WaitNodeConfig,
+  waitDurationMs,
 } from "./types";
 
 // ============================================================
@@ -151,6 +155,11 @@ export function isSuspending(node_type: string): boolean {
     node_type === "send_list" ||
     node_type === "collect_input"
   );
+}
+
+/** Nodes that park the run until a set time, with no answer expected. */
+export function isTimed(node_type: string): boolean {
+  return node_type === "wait";
 }
 
 /** Nodes that end the run. */
@@ -252,7 +261,7 @@ async function loadFlow(
 async function loadAllNodes(
   db: AdminClient,
   flowId: string,
-): Promise<Map<string, FlowNodeRow>> {
+): Promise<Map<string, FlowGraphNode>> {
   const { data, error } = await db
     .from("flow_nodes")
     .select("*")
@@ -261,11 +270,56 @@ async function loadAllNodes(
     console.error("[flows] loadAllNodes error:", error.message);
     return new Map();
   }
-  const map = new Map<string, FlowNodeRow>();
-  for (const row of (data ?? []) as FlowNodeRow[]) {
+  const map = new Map<string, FlowGraphNode>();
+  for (const row of (data ?? []) as FlowGraphNode[]) {
     map.set(row.node_key, row);
   }
   return map;
+}
+
+/**
+ * The graph this run follows. A published version never changes, so editing
+ * the flow cannot move or break people already in it. Throws when the version
+ * cannot be read: a passing database error must not end the run.
+ */
+async function loadRunNodes(
+  db: AdminClient,
+  run: FlowRunRow,
+): Promise<Map<string, FlowGraphNode>> {
+  if (!run.version_id) return loadAllNodes(db, run.flow_id);
+  const { data, error } = await db
+    .from("flow_versions")
+    .select("nodes")
+    .eq("id", run.version_id)
+    .maybeSingle();
+  if (error || !data) {
+    throw new Error(`flow version unavailable: ${error?.message ?? run.version_id}`);
+  }
+  return nodeMap((data as Pick<FlowVersionRow, "nodes">).nodes);
+}
+
+function nodeMap(nodes: FlowGraphNode[]): Map<string, FlowGraphNode> {
+  return new Map(nodes.map((node) => [node.node_key, node]));
+}
+
+/**
+ * Whether the bot may still speak in this run. Checked right before every
+ * message: a person can step in while a long chain is still sending.
+ */
+async function canStillSend(
+  db: AdminClient,
+  run: FlowRunRow,
+): Promise<boolean> {
+  const { data, error } = await db
+    .from("flow_runs")
+    .select("status")
+    .eq("id", run.id)
+    .maybeSingle();
+  if (error) {
+    console.error("[flows] canStillSend error:", error.message);
+    return false;
+  }
+  return (data as { status: string } | null)?.status === "active";
 }
 
 async function logEvent(
@@ -280,7 +334,9 @@ async function logEvent(
     | "handoff"
     | "timeout"
     | "error"
-    | "completed",
+    | "completed"
+    | "waiting"
+    | "resumed",
   node_key: string | null,
   payload: Record<string, unknown> = {},
 ): Promise<void> {
@@ -337,7 +393,7 @@ async function findEntryFlow(
   accountId: string,
   message: ParsedInbound,
   isFirstInbound: boolean,
-): Promise<FlowRow | null> {
+): Promise<{ flow: FlowRow; version: FlowVersionRow | null } | null> {
   // A tap used to be rejected outright here, on the reasoning that
   // interactive replies are responses to existing prompts. That holds
   // only while a prompt is outstanding — and this function runs solely
@@ -360,11 +416,38 @@ async function findEntryFlow(
   if (error || !flows) return null;
 
   const typed = flows as FlowRow[];
-  for (const flow of typed) {
+  const versionIds = typed
+    .map((flow) => flow.published_version_id)
+    .filter((id): id is string => Boolean(id));
+  const versions = new Map<string, FlowVersionRow>();
+  if (versionIds.length > 0) {
+    const { data, error: versionError } = await db
+      .from("flow_versions")
+      .select("id, trigger_type, trigger_config, entry_node_id, fallback_policy, nodes")
+      .in("id", versionIds);
+    if (versionError) throw new Error(versionError.message);
+    for (const row of (data ?? []) as FlowVersionRow[]) versions.set(row.id, row);
+  }
+
+  for (const draft of typed) {
+    // Match on what was published, never on edits still in the draft.
+    const version = draft.published_version_id
+      ? versions.get(draft.published_version_id)
+      : null;
+    if (version === undefined) continue;
+    const flow: FlowRow = version
+      ? {
+          ...draft,
+          trigger_type: version.trigger_type,
+          trigger_config: version.trigger_config,
+          entry_node_id: version.entry_node_id,
+          fallback_policy: version.fallback_policy,
+        }
+      : draft;
     if (flow.trigger_type === "keyword") {
       const cfg = flow.trigger_config as KeywordTriggerConfig;
       if (candidates.some((text) => matchesKeywordTrigger(text, cfg))) {
-        return flow;
+        return { flow, version };
       }
     } else if (flow.trigger_type === "first_inbound_message" && isFirstInbound) {
       // Also reachable by a tap now: a broadcast template with a
@@ -373,7 +456,7 @@ async function findEntryFlow(
       // treated a tap that way (the webhook pushes
       // `first_inbound_message` regardless of envelope) — flows were
       // the inconsistent half.
-      return flow;
+      return { flow, version };
     }
     // 'manual' triggers do not auto-start from inbound messages.
   }
@@ -389,7 +472,7 @@ async function findEntryFlow(
 async function sendButtonsAndSuspend(
   db: AdminClient,
   run: FlowRunRow,
-  node: FlowNodeRow,
+  node: FlowGraphNode,
 ): Promise<{ outcome: "advanced"; node_key: string }> {
   const cfg = node.config as unknown as SendButtonsNodeConfig;
   const { whatsapp_message_id } = await engineSendInteractiveButtons({
@@ -425,7 +508,7 @@ async function sendButtonsAndSuspend(
 async function sendListAndSuspend(
   db: AdminClient,
   run: FlowRunRow,
-  node: FlowNodeRow,
+  node: FlowGraphNode,
 ): Promise<{ outcome: "advanced"; node_key: string }> {
   const cfg = node.config as unknown as SendListNodeConfig;
   const { whatsapp_message_id } = await engineSendInteractiveList({
@@ -467,14 +550,19 @@ async function sendListAndSuspend(
 async function executeHandoff(
   db: AdminClient,
   run: FlowRunRow,
-  node: FlowNodeRow,
+  node: FlowGraphNode,
 ): Promise<void> {
   const cfg = node.config as { assign_to?: string; note?: string };
   const convUpdate: Record<string, unknown> = {
     status: "pending",
     updated_at: new Date().toISOString(),
   };
-  if (cfg.assign_to) convUpdate.assigned_agent_id = cfg.assign_to;
+  if (cfg.assign_to) {
+    convUpdate.assigned_agent_id = cfg.assign_to;
+    // That person owns the conversation now: no flow starts until they
+    // resolve it or hand it back.
+    convUpdate.automation_held = true;
+  }
   if (run.conversation_id) {
     await db
       .from("conversations")
@@ -568,7 +656,9 @@ async function endRun(
       ended_at: new Date().toISOString(),
       end_reason: reason,
     })
-    .eq("id", runId);
+    .eq("id", runId)
+    // Someone may have stepped in meanwhile; keep that on record.
+    .eq("status", "active");
 }
 
 // ============================================================
@@ -578,11 +668,63 @@ async function endRun(
 // new current_node_key before returning.
 // ============================================================
 
+const SENDS_TO_CUSTOMER = new Set([
+  "send_message",
+  "send_media",
+  "send_buttons",
+  "send_list",
+  "collect_input",
+]);
+
+/** A flow that loops through a wait would otherwise message someone forever. */
+const MAX_WAITS_PER_RUN = 50;
+
+async function parkInWait(
+  db: AdminClient,
+  run: FlowRunRow,
+  node: FlowGraphNode,
+): Promise<{ outcome: "advanced" | "completed" }> {
+  const ms = waitDurationMs(node.config as Partial<WaitNodeConfig>);
+  const reason =
+    ms === null
+      ? "invalid_wait"
+      : (run.wait_count ?? 0) >= MAX_WAITS_PER_RUN
+        ? "too_many_waits"
+        : null;
+  if (ms === null || reason) {
+    await logEvent(db, run.id, "error", node.node_key, { reason });
+    await endRun(db, run.id, "failed", reason ?? "invalid_wait");
+    return { outcome: "completed" };
+  }
+  const resumeAt = new Date(Date.now() + ms).toISOString();
+  const { data: parked, error } = await db.rpc("schedule_flow_wait", {
+    p_run_id: run.id,
+    p_expected_key: run.current_node_key,
+    p_node_key: node.node_key,
+    p_run_at: resumeAt,
+  });
+  if (error) {
+    await logEvent(db, run.id, "error", node.node_key, {
+      reason: "wait_not_scheduled",
+      detail: error.message,
+    });
+    await endRun(db, run.id, "failed", "wait_not_scheduled");
+    return { outcome: "completed" };
+  }
+  // FALSE: a person stepped in, or a parallel delivery already moved the run.
+  if (parked === true) {
+    await logEvent(db, run.id, "waiting", node.node_key, { resume_at: resumeAt });
+  }
+  return { outcome: "advanced" };
+}
+
 async function advanceFromNodeKey(
   db: AdminClient,
   run: FlowRunRow,
   startNodeKey: string,
-  nodes: Map<string, FlowNodeRow>,
+  nodes: Map<string, FlowGraphNode>,
+  // A reply always opens the window; only a resumed wait can find it closed.
+  windowOpen = true,
 ): Promise<{ outcome: "advanced" | "completed" | "handed_off" }> {
   let currentKey: string | null = startNodeKey;
   // Defensive cap — if a flow has a cycle (which the validator
@@ -595,7 +737,7 @@ async function advanceFromNodeKey(
       await endRun(db, run.id, "failed", "missing_next_node");
       return { outcome: "completed" };
     }
-    const node: FlowNodeRow | null = nodes.get(currentKey) ?? null;
+    const node: FlowGraphNode | null = nodes.get(currentKey) ?? null;
     if (!node) {
       await logEvent(db, run.id, "error", currentKey, {
         reason: "node_not_found",
@@ -606,6 +748,17 @@ async function advanceFromNodeKey(
     await logEvent(db, run.id, "node_entered", node.node_key, {
       node_type: node.node_type,
     });
+
+    if (SENDS_TO_CUSTOMER.has(node.node_type) && !(await canStillSend(db, run))) {
+      return { outcome: "advanced" };
+    }
+    if (SENDS_TO_CUSTOMER.has(node.node_type) && !windowOpen) {
+      await logEvent(db, run.id, "error", node.node_key, {
+        reason: "reply_window_closed",
+      });
+      await endRun(db, run.id, "failed", "reply_window_closed");
+      return { outcome: "completed" };
+    }
 
     if (node.node_type === "start") {
       currentKey = (node.config as unknown as StartNodeConfig).next_node_key;
@@ -770,6 +923,9 @@ async function advanceFromNodeKey(
       currentKey = cfg.next_node_key;
       continue;
     }
+    if (node.node_type === "wait") {
+      return parkInWait(db, run, node);
+    }
     if (node.node_type === "send_buttons") {
       await sendButtonsAndSuspend(db, run, node);
       // Persist the new current_node_key via optimistic UPDATE.
@@ -869,6 +1025,20 @@ export async function dispatchInboundToFlows(
 ): Promise<DispatchInboundResult> {
   const db = supabaseAdmin();
   try {
+    // A person is answering: the bot stays out, both for new flows and for
+    // the one in progress.
+    const { data: conversation, error: conversationError } = await db
+      .from("conversations")
+      .select("automation_held, automation_paused_until")
+      .eq("id", input.conversationId)
+      .eq("account_id", input.accountId)
+      .maybeSingle();
+    if (conversationError) {
+      console.error("[flows] automation state error:", conversationError.message);
+    } else if (automationStatus(conversation) !== "active") {
+      return { consumed: false, outcome: "human_in_charge" };
+    }
+
     const activeRun = await loadActiveRunForContact(
       db,
       input.accountId,
@@ -894,22 +1064,34 @@ export async function dispatchInboundToFlows(
       }
       // One SELECT for the whole flow's nodes — advance loop is now
       // in-memory. See loadAllNodes.
-      const nodes = await loadAllNodes(db, activeRun.flow_id);
+      const nodes = await loadRunNodes(db, activeRun);
+      // Not a question, so there is nothing to answer. Automations and the AI
+      // may still react to the message.
+      if (
+        activeRun.resume_at ||
+        (activeRun.current_node_key &&
+          isTimed(nodes.get(activeRun.current_node_key)?.node_type ?? ""))
+      ) {
+        return { consumed: false, flow_run_id: activeRun.id, outcome: "waiting" };
+      }
       return handleReplyForActiveRun(db, activeRun, input.message, nodes);
     }
 
     // No active run → look for a flow whose entry trigger matches.
-    const flow = await findEntryFlow(
+    const entry = await findEntryFlow(
       db,
       input.accountId,
       input.message,
       input.isFirstInboundMessage,
     );
-    if (!flow || !flow.entry_node_id) {
+    if (!entry || !entry.flow.entry_node_id) {
       return { consumed: false, outcome: "no_match" };
     }
-    const nodes = await loadAllNodes(db, flow.id);
-    return startNewRun(db, flow, input, nodes);
+    const { flow, version } = entry;
+    const nodes = version
+      ? nodeMap(version.nodes)
+      : await loadAllNodes(db, flow.id);
+    return startNewRun(db, flow, version, input, nodes);
   } catch (err) {
     console.error(
       "[flows] dispatchInboundToFlows threw:",
@@ -923,7 +1105,7 @@ async function handleReplyForActiveRun(
   db: AdminClient,
   run: FlowRunRow,
   message: ParsedInbound,
-  nodes: Map<string, FlowNodeRow>,
+  nodes: Map<string, FlowGraphNode>,
 ): Promise<DispatchInboundResult> {
   // Note: we intentionally do NOT persist the raw customer text. A
   // `collect_input` prompt that asks "what's your card number?" would
@@ -1089,8 +1271,9 @@ async function handleReplyForActiveRun(
 async function startNewRun(
   db: AdminClient,
   flow: FlowRow,
+  version: FlowVersionRow | null,
   input: DispatchInboundInput,
-  nodes: Map<string, FlowNodeRow>,
+  nodes: Map<string, FlowGraphNode>,
 ): Promise<DispatchInboundResult> {
   // INSERT — partial unique index `idx_one_active_run_per_contact`
   // catches concurrent inserts with 23505. We catch and return as
@@ -1099,6 +1282,7 @@ async function startNewRun(
     .from("flow_runs")
     .insert({
       flow_id: flow.id,
+      version_id: version?.id ?? null,
       // Tenancy: NOT NULL post-017. The partial unique index
       // `idx_one_active_run_per_contact` is over (account_id,
       // contact_id) WHERE status='active', so two accounts sharing
@@ -1152,4 +1336,100 @@ async function startNewRun(
     flow_run_id: run.id,
     outcome: outcome.outcome === "advanced" ? "started" : outcome.outcome,
   };
+}
+
+// ============================================================
+// Timed waits — called by the job worker (./jobs.ts).
+// ============================================================
+
+/** WhatsApp only accepts free-form messages this long after the customer wrote. */
+const REPLY_WINDOW_MS = 24 * 3_600_000;
+/** A wait held back this long by a person would sound out of place. */
+const MAX_LATE_MS = 24 * 3_600_000;
+
+/**
+ * Continues a run whose wait is over.
+ *
+ * Throws only BEFORE the run is claimed, so the caller can safely retry.
+ * After the claim nothing is retried: a message may already have gone out,
+ * and sending it twice is worse than stopping.
+ */
+export async function resumeWaitingRun(
+  db: AdminClient,
+  job: { flow_run_id: string; node_key: string; run_at: string },
+): Promise<"resumed" | "skipped"> {
+  const { data, error } = await db
+    .from("flow_runs")
+    .select("*")
+    .eq("id", job.flow_run_id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const run = data as FlowRunRow | null;
+  if (!run || run.status !== "active" || run.current_node_key !== job.node_key) {
+    return "skipped";
+  }
+  if (!run.resume_at) {
+    // An earlier worker claimed it and died on the way.
+    await logEvent(db, run.id, "error", job.node_key, { reason: "interrupted" });
+    await endRun(db, run.id, "failed", "interrupted");
+    return "skipped";
+  }
+  const nodes = await loadRunNodes(db, run);
+  const lastInbound = await lastCustomerMessageAt(db, run.conversation_id);
+
+  const { data: claimed, error: claimError } = await db
+    .from("flow_runs")
+    .update({ resume_at: null, last_advanced_at: new Date().toISOString() })
+    .eq("id", run.id)
+    .eq("status", "active")
+    .eq("current_node_key", job.node_key)
+    .not("resume_at", "is", null)
+    .select("id");
+  if (claimError) throw new Error(claimError.message);
+  if (!claimed?.length) return "skipped";
+  run.resume_at = null;
+
+  try {
+    const now = Date.now();
+    if (now - new Date(job.run_at).getTime() > MAX_LATE_MS) {
+      await logEvent(db, run.id, "timeout", job.node_key, { reason: "resumed_too_late" });
+      await endRun(db, run.id, "timed_out", "resumed_too_late");
+      return "skipped";
+    }
+    const next = (nodes.get(job.node_key)?.config as Partial<WaitNodeConfig> | undefined)
+      ?.next_node_key;
+    if (!run.contact_id || !run.conversation_id || !next) {
+      await logEvent(db, run.id, "error", job.node_key, { reason: "missing_next_node" });
+      await endRun(db, run.id, "failed", "missing_next_node");
+      return "skipped";
+    }
+    await logEvent(db, run.id, "resumed", job.node_key);
+    const windowOpen =
+      lastInbound !== null && now - lastInbound < REPLY_WINDOW_MS;
+    await advanceFromNodeKey(db, run, next, nodes, windowOpen);
+  } catch (err) {
+    await logEvent(db, run.id, "error", job.node_key, {
+      reason: "resume_failed",
+      detail: err instanceof Error ? err.message : String(err),
+    });
+    await endRun(db, run.id, "failed", "resume_failed");
+  }
+  return "resumed";
+}
+
+async function lastCustomerMessageAt(
+  db: AdminClient,
+  conversationId: string | null,
+): Promise<number | null> {
+  if (!conversationId) return null;
+  const { data, error } = await db
+    .from("messages")
+    .select("created_at")
+    .eq("conversation_id", conversationId)
+    .eq("sender_type", "customer")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = (data as { created_at: string }[] | null)?.[0];
+  return row ? new Date(row.created_at).getTime() : null;
 }

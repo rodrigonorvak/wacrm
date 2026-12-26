@@ -1323,7 +1323,7 @@ export function EmailCampaignEditor({
     return (
       <form
         onSubmit={saveDraft}
-        className="relative -mx-4 -mt-4 -mb-20 flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col overflow-hidden bg-slate-100 sm:-mx-6 sm:-mt-6 sm:-mb-24 lg:-mb-6"
+        className="relative -mx-4 -mt-4 -mb-20 flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col overflow-hidden bg-slate-100 sm:-mx-6 sm:-mt-6 sm:-mb-24 lg:!m-0 lg:!h-full"
       >
         <header className="border-border bg-background flex min-h-14 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-5">
           <div className="flex items-center gap-2">
@@ -1840,7 +1840,7 @@ export function EmailCampaignEditor({
   return (
     <form
       onSubmit={saveDraft}
-      className="-mx-4 -mt-4 -mb-6 flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col overflow-hidden bg-slate-50 sm:-mx-6"
+      className="-mx-4 -mt-4 -mb-6 flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col overflow-hidden bg-slate-50 sm:-mx-6 lg:!m-0 lg:!h-full"
     >
       <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -1855,8 +1855,8 @@ export function EmailCampaignEditor({
           >
             <ArrowLeft />
           </Button>
-          <div className="min-w-0">
-            <h1 className="text-foreground truncate text-base font-bold">
+          <div className="min-w-0 lg:flex lg:items-center lg:gap-3">
+            <h1 className="text-foreground truncate text-sm font-semibold">
               {t('section')}
             </h1>
             <AppSelect
@@ -1868,7 +1868,7 @@ export function EmailCampaignEditor({
               }}
              
               aria-label={t('sender')}
-              className="mt-0.5 max-w-[min(50vw,360px)] truncate border-0 bg-transparent p-0 text-xs text-slate-500 outline-none"
+              className="mt-0.5 max-w-[min(50vw,360px)] truncate lg:mt-0 border-0 bg-transparent p-0 text-xs text-slate-500 outline-none"
             >
               <option value="">{t('selectSender')}</option>
               {senders.map((sender) => (

@@ -173,6 +173,33 @@ export interface SetTagNodeConfig {
   next_node_key: string;
 }
 
+export type WaitUnit = "minutes" | "hours" | "days";
+
+/** Parks the run and continues by itself after the given time. */
+export interface WaitNodeConfig {
+  amount: number;
+  unit: WaitUnit;
+  next_node_key: string;
+}
+
+export const WAIT_MAX_DAYS = 30;
+
+const WAIT_UNIT_MS: Record<WaitUnit, number> = {
+  minutes: 60_000,
+  hours: 3_600_000,
+  days: 86_400_000,
+};
+
+/** Length of a wait in ms, or null when the config is not usable. */
+export function waitDurationMs(cfg: Partial<WaitNodeConfig>): number | null {
+  const unit = cfg.unit ? WAIT_UNIT_MS[cfg.unit] : undefined;
+  if (!unit || !Number.isInteger(cfg.amount) || (cfg.amount as number) < 1) {
+    return null;
+  }
+  const ms = (cfg.amount as number) * unit;
+  return ms <= WAIT_MAX_DAYS * WAIT_UNIT_MS.days ? ms : null;
+}
+
 // Terminal nodes carry no config — they just stop the run.
 export type EndNodeConfig = Record<string, never>;
 
@@ -193,6 +220,7 @@ export type FlowNodeConfig =
   | { node_type: "collect_input"; config: CollectInputNodeConfig }
   | { node_type: "condition"; config: ConditionNodeConfig }
   | { node_type: "set_tag"; config: SetTagNodeConfig }
+  | { node_type: "wait"; config: WaitNodeConfig }
   | { node_type: "handoff"; config: HandoffNodeConfig }
   | { node_type: "end"; config: EndNodeConfig };
 
@@ -239,10 +267,30 @@ export interface FlowRow {
   entry_node_id: string | null;
   fallback_policy: FlowFallbackPolicy;
   execution_count: number;
+  /** What runs for customers. NULL until the first publish. */
+  published_version_id?: string | null;
+  /** The draft was saved after the last publish. */
+  has_unpublished_changes?: boolean;
   last_executed_at: string | null;
   created_at: string;
   updated_at: string;
 }
+
+/** Immutable snapshot taken when a flow is published (migration 115). */
+export interface FlowVersionRow {
+  id: string;
+  trigger_type: FlowRow["trigger_type"];
+  trigger_config: FlowRow["trigger_config"];
+  entry_node_id: string | null;
+  fallback_policy: FlowFallbackPolicy;
+  nodes: FlowGraphNode[];
+}
+
+/** What the engine needs from a node, whether draft or published. */
+export type FlowGraphNode = Pick<
+  FlowNodeRow,
+  "node_key" | "node_type" | "config"
+>;
 
 export interface FlowNodeRow {
   id: string;
@@ -272,6 +320,11 @@ export interface FlowRunRow {
     | "paused_by_agent"
     | "failed";
   current_node_key: string | null;
+  /** Published version this run follows until it ends. */
+  version_id?: string | null;
+  /** Set while the run is parked in a timed wait. */
+  resume_at?: string | null;
+  wait_count?: number;
   last_prompt_message_id: string | null;
   vars: Record<string, unknown>;
   reprompt_count: number;
@@ -358,6 +411,10 @@ export interface DispatchInboundResult {
     | "handed_off"
     | "fallback_fired"
     | "duplicate_inbound_ignored"
+    /** A person is in charge of the conversation; the bot stays quiet. */
+    | "human_in_charge"
+    /** The run is in a timed wait and is not expecting an answer. */
+    | "waiting"
     | "no_match";
 }
 

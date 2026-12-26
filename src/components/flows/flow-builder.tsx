@@ -27,16 +27,8 @@ import {
   ChevronUp,
   CornerDownRight,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +42,6 @@ import { cn } from '@/lib/utils';
 import { type ValidationIssue } from '@/lib/flows/validate';
 import {
   NODE_META,
-  NodeIconChip,
   groupNodeTypesByCategory,
   nodeColors,
   slugify,
@@ -61,6 +52,7 @@ import {
 import { NodeConfigForm } from './forms/node-config-form';
 import { NodeKeySelect } from './forms/fields';
 import { IssueLine } from './validation-panel';
+import { TriggerPanel } from './trigger-panel';
 import { useFlowEditor, type BuilderState } from './flow-editor-state';
 
 // ============================================================
@@ -220,126 +212,6 @@ export function FlowBuilder() {
  * component unmounts/remounts when the trigger type changes, so the
  * seed stays in sync. Mirrors the automations builder's KeywordMatchConfig.
  */
-function KeywordsInput({
-  keywords,
-  onChange,
-  t,
-}: {
-  keywords: string[];
-  onChange: (keywords: string[]) => void;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  const [draft, setDraft] = useState(keywords.join(', '));
-
-  function commit() {
-    const parsed = draft
-      .split(',')
-      .map((k) => k.trim())
-      .filter(Boolean);
-    setDraft(parsed.join(', '));
-    onChange(parsed);
-  }
-
-  return (
-    <Input
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commit();
-        }
-      }}
-      placeholder={t('keywordsPlaceholder')}
-      className="bg-muted"
-    />
-  );
-}
-
-// ============================================================
-// Trigger panel
-// ============================================================
-
-function TriggerPanel({
-  state,
-  setState,
-  triggerIssues,
-  t,
-}: {
-  state: BuilderState;
-  setState: React.Dispatch<React.SetStateAction<BuilderState>>;
-  triggerIssues: ValidationIssue[];
-  t: ReturnType<typeof useTranslations>;
-}) {
-  return (
-    <section className="border-border bg-card rounded-lg border p-4">
-      <h2 className="text-foreground mb-3 text-sm font-semibold">{t('triggerTitle')}</h2>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div>
-          <label className="text-muted-foreground mb-1 block text-xs">
-            {t('whenLabel')}
-          </label>
-          <Select
-            value={state.trigger_type}
-            onValueChange={(v) =>
-              setState((s) => ({
-                ...s,
-                trigger_type: v as BuilderState['trigger_type'],
-                trigger_config:
-                  v === 'keyword' ? { keywords: [] } : v === 'manual' ? {} : {},
-              }))
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="keyword">
-                {t('triggerKeywordTitle')}
-              </SelectItem>
-              <SelectItem value="first_inbound_message">
-                {t('triggerFirstInboundTitle')}
-              </SelectItem>
-              <SelectItem value="manual">
-                {t('triggerManualTitle')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {state.trigger_type === 'keyword' && (
-          <div>
-            <label className="text-muted-foreground mb-1 block text-xs">
-              {t('keywordsLabel')}
-            </label>
-            <KeywordsInput
-              keywords={
-                Array.isArray(state.trigger_config.keywords)
-                  ? (state.trigger_config.keywords as string[])
-                  : []
-              }
-              onChange={(keywords) =>
-                setState((s) => ({
-                  ...s,
-                  trigger_config: { ...s.trigger_config, keywords },
-                }))
-              }
-              t={t}
-            />
-          </div>
-        )}
-      </div>
-      {triggerIssues.length > 0 && (
-        <div className="mt-3 flex flex-col gap-1">
-          {triggerIssues.map((i, ix) => (
-            <IssueLine key={ix} issue={i} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
 // ============================================================
 // Entry-node picker
 // ============================================================
@@ -355,7 +227,7 @@ function EntryPicker({
 }) {
   if (state.nodes.length === 0) return null;
   return (
-    <section className="border-border bg-card flex items-center gap-3 rounded-lg border p-3">
+    <section className="bg-card flex items-center gap-3 rounded-3xl px-5 py-4">
       <CornerDownRight className="text-primary h-4 w-4 shrink-0" />
       <span className="text-muted-foreground text-xs">{t('entryNodeTitle')}</span>
       <NodeKeySelect
@@ -403,6 +275,7 @@ function NodeCard({
   t: ReturnType<typeof useTranslations>;
 }) {
   const c = nodeColors(node.node_type);
+  const Icon = NODE_META[node.node_type].icon;
   const hasError = issues.some((i) => i.severity === 'error');
   const tSummary = useTranslations('Flows.summary');
   const preview = summarizeNode(node, tSummary);
@@ -410,54 +283,34 @@ function NodeCard({
     <div
       ref={cardRef}
       className={cn(
-        'bg-card relative overflow-hidden rounded-xl border transition-shadow duration-500',
-        hasError
-          ? 'border-red-500/40'
-          : isEntry
-            ? 'border-primary/50'
-            : 'border-border',
+        'bg-card relative overflow-hidden rounded-2xl transition-shadow duration-500',
+        hasError && 'ring-destructive/40 ring-1',
         isFlashed && 'ring-primary ring-offset-background ring-2 ring-offset-2'
       )}
     >
-      {/* type-colored left rail, ties the list row to the canvas hue */}
-      <span
-        className="absolute inset-y-0 left-0 w-[3px]"
-        style={{ background: c.solid }}
-      />
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-3 px-4 py-3 pl-5 text-left"
+        className="flex w-full items-center gap-3 px-5 py-4 text-left"
       >
-        <NodeIconChip type={node.node_type} size={32} iconSize={16} />
+        <Icon className="size-5 shrink-0" style={{ color: c.solid }} aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span
-              className="truncate text-[11px] font-semibold"
-              style={{ color: c.text }}
-            >
+            <span className="truncate text-sm font-semibold">
               {t(`nodes.${node.node_type}.label`)}
             </span>
-            <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px]">
-              {node.node_key}
-            </code>
             {isEntry && (
-              <Badge
-                variant="outline"
-                className="border-primary/40 bg-primary/10 text-primary text-[10px]"
-              >
-                {t('badgeEntry')}
-              </Badge>
+              <span className="text-muted-foreground text-[13px]">{t('badgeEntry')}</span>
             )}
           </div>
           {!expanded && preview && (
-            <p className="text-muted-foreground mt-0.5 truncate text-xs">
+            <p className="text-muted-foreground mt-0.5 truncate text-[13px]">
               {preview}
             </p>
           )}
         </div>
         {hasError && (
-          <CircleAlert className="h-3.5 w-3.5 shrink-0 text-red-400" />
+          <CircleAlert className="h-3.5 w-3.5 shrink-0 text-[var(--flow-no)]" />
         )}
         {expanded ? (
           <ChevronUp className="text-muted-foreground h-4 w-4" />
@@ -466,7 +319,7 @@ function NodeCard({
         )}
       </button>
       {expanded && (
-        <div className="border-border border-t px-4 py-4">
+        <div className="@container px-5 pb-5">
           <NodeConfigWithAdvanced
             node={node}
             allNodes={allNodes}
@@ -486,7 +339,7 @@ function NodeCard({
               variant="ghost"
               size="sm"
               onClick={onRemove}
-              className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+              className="text-[var(--flow-no)] hover:bg-destructive/10 hover:text-[var(--flow-no)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t('removeNode')}
@@ -588,6 +441,7 @@ function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: Retur
     'collect_input',
     'condition',
     'set_tag',
+    'wait',
     'handoff',
     'end',
   ];

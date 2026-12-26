@@ -24,6 +24,7 @@
  */
 
 import { INTERACTIVE_LIMITS } from "@/lib/whatsapp/meta-api";
+import { WAIT_MAX_DAYS, waitDurationMs, type WaitNodeConfig } from "./types";
 
 export interface ValidationIssue {
   severity: "error" | "warning";
@@ -126,7 +127,7 @@ export function validateFlowForActivation(
           severity: "warning",
           scope: "node",
           node_key: n.node_key,
-          message: `A etapa "${n.node_key}" não é alcançada a partir da etapa inicial.`,
+          message: "Nada leva até esta etapa: ela não é alcançada a partir do início.",
         });
       }
     }
@@ -642,7 +643,7 @@ function validateNode(
             scope: "node",
             node_key: node.node_key,
             field: branch,
-            message: `Escolha a etapa do caminho "${branch === "true_next" ? "verdadeiro" : "falso"}" da condição.`,
+            message: `Escolha a próxima etapa do caminho "${branch === "true_next" ? "Sim" : "Não"}".`,
           });
         } else if (!knownKeys.has(key)) {
           issues.push({
@@ -650,7 +651,7 @@ function validateNode(
             scope: "node",
             node_key: node.node_key,
             field: branch,
-            message: `O caminho "${branch === "true_next" ? "verdadeiro" : "falso"}" da condição aponta para uma etapa que não existe: "${key}".`,
+            message: `O caminho "${branch === "true_next" ? "Sim" : "Não"}" da condição aponta para uma etapa que não existe: "${key}".`,
           });
         }
       }
@@ -696,6 +697,47 @@ function validateNode(
           node_key: node.node_key,
           field: "next_node_key",
           message: `A etapa de etiqueta aponta para uma etapa que não existe: "${cfg.next_node_key}".`,
+        });
+      }
+      break;
+    }
+
+    case "wait": {
+      const cfg = node.config as Partial<WaitNodeConfig>;
+      const ms = waitDurationMs(cfg);
+      if (ms === null) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "amount",
+          message: `Informe um tempo de espera entre 1 minuto e ${WAIT_MAX_DAYS} dias.`,
+        });
+      } else if (ms >= 24 * 3_600_000) {
+        issues.push({
+          severity: "warning",
+          scope: "node",
+          node_key: node.node_key,
+          field: "amount",
+          message:
+            "O WhatsApp só aceita mensagens do fluxo até 24 horas depois da última mensagem do cliente. Com esta espera, elas só saem se ele escrever de novo.",
+        });
+      }
+      if (!cfg.next_node_key) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "next_node_key",
+          message: "Escolha a próxima etapa depois da espera.",
+        });
+      } else if (!knownKeys.has(cfg.next_node_key)) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "next_node_key",
+          message: `A espera aponta para uma etapa que não existe: "${cfg.next_node_key}".`,
         });
       }
       break;
@@ -751,7 +793,8 @@ function outgoingEdges(node: NodeInput): string[] {
     case "send_message":
     case "send_media":
     case "collect_input":
-    case "set_tag": {
+    case "set_tag":
+    case "wait": {
       const cfg = node.config as { next_node_key?: string };
       return cfg.next_node_key ? [cfg.next_node_key] : [];
     }

@@ -24,17 +24,6 @@ export function PipelineBoardSkeleton({ withToolbar = false }: { withToolbar?: b
       </div>
     </div>
     <div data-pipeline-board className="space-y-6 max-lg:hidden" aria-busy="true" aria-label="Carregando funil">
-      {withToolbar && (
-        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3">
-          <div className="crm-skeleton h-9 w-36 rounded-lg" />
-          <div className="crm-skeleton h-9 w-32 rounded-lg" />
-          <div className="crm-skeleton h-9 w-40 rounded-lg" />
-          <div className="ml-auto hidden gap-2 sm:flex">
-            <div className="crm-skeleton h-9 w-28 rounded-lg" />
-            <div className="crm-skeleton h-9 w-36 rounded-lg" />
-          </div>
-        </div>
-      )}
       <div className="flex gap-3 overflow-hidden">
         {COLUMNS.map((cards, column) => (
           <div

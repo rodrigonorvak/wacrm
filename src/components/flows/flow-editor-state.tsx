@@ -50,7 +50,7 @@ import {
   type ValidationIssue,
 } from "@/lib/flows/validate";
 import { useTranslations } from "next-intl";
-import { unlinkNodeReferences } from "@/lib/flows/edges";
+import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
 import { NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
@@ -87,6 +87,8 @@ export interface FlowEditorContextValue {
       | ((prev: BuilderState) => BuilderState),
   ) => void;
   dirty: boolean;
+  /** The flow is live and the draft differs from what customers get. */
+  needsPublish: boolean;
   saving: boolean;
   activating: boolean;
   issues: ValidationIssue[];
@@ -103,9 +105,20 @@ export interface FlowEditorContextValue {
     positions: Record<string, { x: number; y: number }>,
   ) => void;
   removeNode: (key: string) => void;
+  /** Copies a step beside the original, with its exits left unconnected. */
+  duplicateNode: (key: string) => void;
 
   // Actions
-  save: () => Promise<void>;
+  /** Resolves to false when nothing was saved. */
+  save: () => Promise<boolean>;
+  /** The last automatic save was refused and nothing changed since. */
+  saveFailed: boolean;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Changes on undo/redo; fields with their own draft text reset on it. */
+  historyKey: number;
   setStatus: (status: BuilderState["status"]) => Promise<void>;
   deleteFlow: () => Promise<void>;
 
@@ -184,6 +197,8 @@ export function defaultConfigFor(type: NodeType): Record<string, unknown> {
       };
     case "set_tag":
       return { mode: "add", tag_id: "", next_node_key: "" };
+    case "wait":
+      return { amount: 1, unit: "hours", next_node_key: "" };
     case "handoff":
       return { note: "" };
     case "end":
@@ -210,6 +225,10 @@ export function applyNodePositions(
 // ============================================================
 // Context
 // ============================================================
+
+const AUTOSAVE_MS = 1200;
+const HISTORY_LIMIT = 50;
+const HISTORY_GROUP_MS = 700;
 
 const FlowEditorCtx = createContext<FlowEditorContextValue | null>(null);
 
@@ -263,10 +282,99 @@ export function FlowEditorProvider({
   // API succeeds) use setStateRaw so they don't falsely re-flag the
   // form as dirty.
   const [dirty, setDirty] = useState(false);
-  const setState = useCallback<typeof setStateRaw>((updaterOrValue) => {
-    setDirty(true);
-    setStateRaw(updaterOrValue);
+  const [draftAhead, setDraftAhead] = useState(
+    initialFlow.has_unpublished_changes ?? false,
+  );
+
+  // The latest state, readable outside a render: saves and undo work on it.
+  const stateRef = useRef(state);
+  /** Changes without marking the flow as edited (status, first layout). */
+  const applyState = useCallback((update: React.SetStateAction<BuilderState>) => {
+    const next =
+      typeof update === "function" ? update(stateRef.current) : update;
+    stateRef.current = next;
+    setStateRaw(next);
   }, []);
+
+  // ---- Undo / redo ----
+  const history = useRef<{ past: BuilderState[]; future: BuilderState[]; at: number }>({
+    past: [],
+    future: [],
+    at: 0,
+  });
+  const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
+  const [historyKey, setHistoryKey] = useState(0);
+  const syncHistory = useCallback(() => {
+    setHistorySize({
+      past: history.current.past.length,
+      future: history.current.future.length,
+    });
+  }, []);
+
+  // Counts edits, so a save knows whether something changed meanwhile.
+  const revision = useRef(0);
+  const markEdited = useCallback(() => {
+    revision.current += 1;
+    setDirty(true);
+  }, []);
+
+  const setState = useCallback<React.Dispatch<React.SetStateAction<BuilderState>>>(
+    (update) => {
+      const before = stateRef.current;
+      applyState(update);
+      if (stateRef.current === before) return;
+      const h = history.current;
+      const now = Date.now();
+      // Quick successive edits (typing) undo as one step.
+      if (now - h.at > HISTORY_GROUP_MS) {
+        h.past = [...h.past.slice(1 - HISTORY_LIMIT), before];
+      }
+      h.at = now;
+      h.future = [];
+      syncHistory();
+      markEdited();
+    },
+    [applyState, markEdited, syncHistory],
+  );
+
+  const travel = useCallback(
+    (from: "past" | "future", to: "past" | "future") => {
+      const h = history.current;
+      const target = h[from].at(-1);
+      if (!target) return;
+      h[from] = h[from].slice(0, -1);
+      h[to] = [...h[to], stateRef.current];
+      h.at = 0;
+      // Being live or paused is not an edit, so it is never undone.
+      applyState((current) => ({ ...target, status: current.status }));
+      setHistoryKey((k) => k + 1);
+      syncHistory();
+      markEdited();
+    },
+    [applyState, markEdited, syncHistory],
+  );
+  const undo = useCallback(() => travel("past", "future"), [travel]);
+  const redo = useCallback(() => travel("future", "past"), [travel]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      // Text fields keep their own undo.
+      if (el?.closest("input, textarea, [contenteditable=true]")) return;
+      const key = e.key.toLowerCase();
+      if (key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (key === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   // Cross-view "look here" signal (see FlowEditorContextValue docs).
   // Tracked via a ref alongside state so a rapid second click on a
@@ -330,34 +438,70 @@ export function FlowEditorProvider({
   );
 
   // ---- Save (PUT) ----
-  const save = useCallback(async () => {
+  // One at a time and in order, so an older draft never lands last.
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const deleted = useRef(false);
+  const [failedRevision, setFailedRevision] = useState<number | null>(null);
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    if (deleted.current) return false;
+    const sent = revision.current;
+    const draft = stateRef.current;
     setSaving(true);
     try {
       const res = await fetch(`/api/flows/${initialFlow.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: state.name,
-          description: state.description || null,
-          trigger_type: state.trigger_type,
-          trigger_config: state.trigger_config,
-          entry_node_id: state.entry_node_id,
-          nodes: state.nodes,
+          name: draft.name,
+          description: draft.description || null,
+          trigger_type: draft.trigger_type,
+          trigger_config: draft.trigger_config,
+          entry_node_id: draft.entry_node_id,
+          nodes: draft.nodes,
         }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         throw new Error(json.error ?? `Não foi possível salvar: ${res.status}`);
       }
-      setDirty(false);
-      toast.success(t("saved"));
+      setDraftAhead(true);
+      setFailedRevision(null);
+      if (revision.current === sent) setDirty(false);
+      return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Não foi possível salvar";
-      toast.error(msg);
+      setFailedRevision(sent);
+      toast.error(err instanceof Error ? err.message : "Não foi possível salvar");
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [initialFlow.id, state]);
+  }, [initialFlow.id]);
+  const save = useCallback((): Promise<boolean> => {
+    const result = saveQueue.current.then(saveNow);
+    saveQueue.current = result;
+    return result;
+  }, [saveNow]);
+
+  // Saves on its own shortly after the last edit. A draft the server
+  // refused waits for the next edit or a click on "Tentar de novo".
+  useEffect(() => {
+    if (!dirty || saving || activating || !state.name.trim()) return;
+    if (failedRevision === revision.current) return;
+    const timer = window.setTimeout(() => void save(), AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [state, dirty, saving, activating, failedRevision, save]);
+
+  // Leaving through the menu right after an edit must not lose it.
+  const pending = useRef(false);
+  useEffect(() => {
+    pending.current = dirty;
+  }, [dirty]);
+  useEffect(
+    () => () => {
+      if (pending.current && stateRef.current.name.trim()) void save();
+    },
+    [save],
+  );
 
   // ---- Activate / Pause / Archive ----
   const setStatus = useCallback(
@@ -371,9 +515,8 @@ export function FlowEditorProvider({
         // Always save first so the activation validator sees the
         // latest state — the user shouldn't have to remember "save
         // then activate".
-        if (next === "active") {
-          await save();
-        }
+        // A failed save must not publish the previous draft.
+        if (next === "active" && !(await save())) return;
         const res = await fetch(`/api/flows/${initialFlow.id}/activate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -383,10 +526,12 @@ export function FlowEditorProvider({
           const json = await res.json().catch(() => ({}));
           throw new Error(json.error ?? `Não foi possível mudar o status: ${res.status}`);
         }
-        setStateRaw((s) => ({ ...s, status: next }));
+        const wasActive = state.status === "active";
+        applyState((s) => ({ ...s, status: next }));
+        if (next === "active") setDraftAhead(false);
         toast.success(
           next === "active"
-            ? t("statusActivated")
+            ? t(wasActive ? "changesPublished" : "statusActivated")
             : next === "archived"
               ? t("statusArchived")
               : t("statusDraft")
@@ -398,7 +543,7 @@ export function FlowEditorProvider({
         setActivating(false);
       }
     },
-    [canActivate, save, initialFlow.id],
+    [applyState, canActivate, save, initialFlow.id, state.status, t],
   );
 
   // ---- Delete ----
@@ -412,6 +557,7 @@ export function FlowEditorProvider({
         method: "DELETE",
       });
       if (!res.ok) throw new Error(`Não foi possível excluir: ${res.status}`);
+      deleted.current = true;
       router.push("/flows");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Não foi possível excluir";
@@ -465,12 +611,12 @@ export function FlowEditorProvider({
       // Initial Dagre layout hydration should not dirty the editor:
       // opening a legacy all-zero flow must not enable Save or arm
       // beforeunload before the user actually edits anything.
-      setStateRaw((s) => ({
+      applyState((s) => ({
         ...s,
         nodes: applyNodePositions(s.nodes, positions),
       }));
     },
-    [],
+    [applyState],
   );
 
   const addNode = useCallback(
@@ -519,12 +665,37 @@ export function FlowEditorProvider({
     [setState],
   );
 
+  const duplicateNode = useCallback(
+    (key: string) => {
+      setState((s) => {
+        const source = s.nodes.find((n) => n.node_key === key);
+        if (!source || source.node_type === "start") return s;
+        let copy: BuilderNode = {
+          ...source,
+          node_key: uniqueNodeKey(key.replace(/_\d+$/, ""), s.nodes),
+          config: structuredClone(source.config),
+          position_x: (source.position_x ?? 0) + 40,
+          position_y: (source.position_y ?? 0) + 60,
+        };
+        for (const slot of outgoingSlots(copy)) {
+          const patch = applyEdgeConnection(copy, slot.id, "");
+          if (patch) copy = { ...copy, config: { ...copy.config, ...patch } };
+        }
+        return { ...s, nodes: [...s.nodes, copy] };
+      });
+    },
+    [setState],
+  );
+
+  const needsPublish = state.status === "active" && (dirty || draftAhead);
+
   const value = useMemo<FlowEditorContextValue>(
     () => ({
       flow: initialFlow,
       state,
       setState,
       dirty,
+      needsPublish,
       saving,
       activating,
       issues,
@@ -535,7 +706,14 @@ export function FlowEditorProvider({
       updateNodePosition,
       updateNodePositions,
       removeNode,
+      duplicateNode,
       save,
+      saveFailed: dirty && !saving && failedRevision !== null,
+      undo,
+      redo,
+      canUndo: historySize.past > 0,
+      canRedo: historySize.future > 0,
+      historyKey,
       setStatus,
       deleteFlow,
       flashKey,
@@ -546,6 +724,7 @@ export function FlowEditorProvider({
       state,
       setState,
       dirty,
+      needsPublish,
       saving,
       activating,
       issues,
@@ -556,7 +735,13 @@ export function FlowEditorProvider({
       updateNodePosition,
       updateNodePositions,
       removeNode,
+      duplicateNode,
       save,
+      failedRevision,
+      undo,
+      redo,
+      historySize,
+      historyKey,
       setStatus,
       deleteFlow,
       flashKey,

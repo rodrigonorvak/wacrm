@@ -18,6 +18,7 @@
  * (introduced in this PR) mount the exact same form components.
  */
 
+import { useNodeTitle } from "../node-text";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -44,7 +45,7 @@ export function TextRow({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-xs text-muted-foreground">{label}</label>
+      <label className="mb-1 block text-[13px] text-muted-foreground">{label}</label>
       {rows > 1 ? (
         <Textarea
           value={value}
@@ -78,7 +79,7 @@ export function NextNodeRow({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-xs text-muted-foreground">{label}</label>
+      <label className="mb-1 block text-[13px] text-muted-foreground">{label}</label>
       <NodeKeySelect
         value={value || null}
         nodes={allNodes}
@@ -106,14 +107,24 @@ export function NodeKeySelect({
   className?: string;
 }) {
   const t = useTranslations("Flows.builder.form");
+  const title = useNodeTitle();
   const options = nodes.filter((n) => n.node_key !== excludeKey);
   return (
     <Select
       value={value ?? "__none__"}
       onValueChange={(v) => onChange(v === "__none__" ? null : v)}
     >
-      <SelectTrigger className={cn("bg-muted", className)}>
-        <SelectValue placeholder={placeholder ?? "—"} />
+      <SelectTrigger className={cn("w-full min-w-0 bg-muted", className)}>
+        <SelectValue>
+          {(key: string) => {
+            const target = nodes.find((n) => n.node_key === key);
+            return (
+              <span className="truncate">
+                {target ? title(target) : (placeholder ?? t("none"))}
+              </span>
+            );
+          }}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="__none__">{t("none")}</SelectItem>
@@ -121,11 +132,9 @@ export function NodeKeySelect({
           const Icon = NODE_META[n.node_type].icon;
           return (
             <SelectItem key={n.node_key} value={n.node_key}>
-              <span className="inline-flex items-center gap-1.5">
-                <Icon
-                  className={cn("h-3 w-3", NODE_META[n.node_type].color)}
-                />
-                {n.node_key}
+              <span className="inline-flex items-center gap-2">
+                <Icon className="size-4 text-muted-foreground" />
+                {title(n)}
               </span>
             </SelectItem>
           );

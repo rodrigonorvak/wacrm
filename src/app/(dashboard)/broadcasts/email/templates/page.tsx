@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar, PageBarTabs } from "@/components/layout/page-bar";
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Eye, Laptop, Loader2, Smartphone, X } from 'lucide-react';
@@ -208,44 +209,19 @@ export default function EmailTemplatesPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[960px] space-y-6 pt-2 pb-16">
-      <header>
-        <button
-          type="button"
-          data-warm-href="/broadcasts/email"
-          onClick={() => router.push('/broadcasts/email')}
-          className="text-muted-foreground hover:text-foreground mb-2 inline-flex items-center gap-1 text-sm"
-        >
-          <ArrowLeft className="size-4" />
-          {t('backToCampaigns')}
-        </button>
-        <h1 className="text-foreground text-xl font-semibold">
-          {t('templatesTitle')}
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t('templatesDescription')}
-        </p>
-      </header>
-
-      <div role="tablist" className="border-border flex gap-6 border-b">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={cn(
-              '-mb-px border-b-2 px-1 pb-2 text-sm font-medium',
-              tab === item.id
-                ? 'border-primary text-primary'
-                : 'text-muted-foreground hover:text-foreground border-transparent'
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+    <div className="mx-auto w-full max-w-[960px] space-y-6 pb-16">
+      <PageBar
+        title={t('templatesTitle')}
+        parents={[{ href: '/broadcasts/email', label: 'E-mail' }]}
+        start={
+          <PageBarTabs
+            label={t('templatesTitle')}
+            items={tabs}
+            value={tab}
+            onChange={setTab}
+          />
+        }
+      />
 
       {tab === 'created' ? (
         createdLoadError ? (

@@ -17,6 +17,7 @@
  */
 
 import {
+  Clock,
   Flag,
   GitFork,
   Inbox,
@@ -30,7 +31,6 @@ import {
   Workflow,
 } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
 
 // ============================================================
 // Node-type union — single source of truth for every place the UI
@@ -49,6 +49,7 @@ export type NodeType =
   | 'collect_input'
   | 'condition'
   | 'set_tag'
+  | 'wait'
   | 'handoff'
   | 'end';
 
@@ -99,63 +100,70 @@ export const NODE_META: Record<
   start: {
     label: 'Início',
     icon: PlayCircle,
-    color: 'text-emerald-400',
+    color: 'text-foreground',
     blurb: 'Ponto inicial do fluxo',
     category: 'flow',
   },
   send_message: {
     label: 'Enviar mensagem',
     icon: MessageCircle,
-    color: 'text-sky-400',
+    color: 'text-foreground',
     blurb: 'Envia uma mensagem de texto pelo WhatsApp',
     category: 'messaging',
   },
   send_buttons: {
     label: 'Enviar botões',
     icon: ListChecks,
-    color: 'text-primary',
+    color: 'text-foreground',
     blurb: 'Envia botões de resposta rápida',
     category: 'messaging',
   },
   send_list: {
     label: 'Enviar lista',
     icon: ListPlus,
-    color: 'text-indigo-400',
+    color: 'text-foreground',
     blurb: 'Envia uma lista de opções selecionáveis',
     category: 'messaging',
   },
   send_media: {
     label: 'Enviar mídia',
     icon: Paperclip,
-    color: 'text-cyan-400',
+    color: 'text-foreground',
     blurb: 'Envia uma imagem, vídeo ou documento',
     category: 'messaging',
   },
   collect_input: {
     label: 'Coletar resposta',
     icon: Inbox,
-    color: 'text-teal-400',
+    color: 'text-foreground',
     blurb: 'Faz uma pergunta e salva a resposta',
     category: 'logic',
   },
   condition: {
     label: 'Se / senão',
     icon: GitFork,
-    color: 'text-fuchsia-400',
+    color: 'text-foreground',
     blurb: 'Cria caminhos com base em uma regra',
     category: 'logic',
   },
   set_tag: {
     label: 'Etiquetar contato',
     icon: Tag,
-    color: 'text-pink-400',
+    color: 'text-foreground',
     blurb: 'Adiciona ou remove uma etiqueta do contato',
+    category: 'logic',
+  },
+  wait: {
+    label: 'Esperar',
+    icon: Clock,
+    color: 'text-foreground',
+    blurb: 'Aguarda um tempo e continua sozinho',
     category: 'logic',
   },
   handoff: {
     label: 'Encaminhar para atendente',
     icon: UserPlus,
-    color: 'text-amber-400',
+    color: 'text-foreground',
     blurb: 'Encaminha a conversa para uma pessoa',
     category: 'flow',
   },
@@ -196,17 +204,23 @@ export function groupNodeTypesByCategory(
 // complement it. `nodeColors()` derives the soft/ring/text variants.
 // ============================================================
 
+const MAGENTA = { l: 0.6, c: 0.24, h: 3 };
+const MESSAGE = { l: 0.64, c: 0.15, h: 155 };
+
+// One colour per KIND of step, not per step: messages, actions, choices,
+// time and endings.
 const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
-  start: { l: 0.62, c: 0.13, h: 162 }, // emerald — the start, echoes WhatsApp green
-  send_message: { l: 0.6, c: 0.18, h: 293 }, // violet — the workhorse
-  send_buttons: { l: 0.62, c: 0.16, h: 254 }, // cobalt
-  send_list: { l: 0.62, c: 0.15, h: 277 }, // indigo
-  send_media: { l: 0.65, c: 0.12, h: 210 }, // sky
-  collect_input: { l: 0.65, c: 0.1, h: 185 }, // teal — capture
-  condition: { l: 0.72, c: 0.15, h: 65 }, // amber — a fork in the road
-  set_tag: { l: 0.65, c: 0.15, h: 350 }, // pink
-  handoff: { l: 0.65, c: 0.17, h: 16 }, // rose — hands off
-  end: { l: 0.55, c: 0.01, h: 260 }, // neutral grey — terminal
+  start: MAGENTA,
+  send_message: MESSAGE,
+  send_buttons: MESSAGE,
+  send_list: MESSAGE,
+  send_media: MESSAGE,
+  collect_input: MESSAGE,
+  condition: { l: 0.62, c: 0.14, h: 254 },
+  set_tag: MAGENTA,
+  handoff: MAGENTA,
+  wait: { l: 0.74, c: 0.15, h: 70 },
+  end: { l: 0.55, c: 0.01, h: 260 },
 };
 
 export interface NodeColors {
@@ -234,43 +248,6 @@ export function nodeColors(type: NodeType): NodeColors {
     // white card). The old fixed-light value only worked on dark.
     text: `color-mix(in oklch, ${solid}, var(--foreground) 38%)`,
   };
-}
-
-// ============================================================
-// Shared node icon chip — the per-type colored glyph badge used in
-// the canvas node card, list-view card, inspector header, and the
-// add-step menu. One component so a styling change (radius, contrast,
-// hover) lands in every place at once and the `nodeColors()` lookup
-// lives in exactly one spot.
-// ============================================================
-
-export function NodeIconChip({
-  type,
-  size = 24,
-  iconSize = 14,
-  className,
-}: {
-  type: NodeType;
-  /** Chip side length in px. */
-  size?: number;
-  /** Glyph side length in px. */
-  iconSize?: number;
-  className?: string;
-}) {
-  const meta = NODE_META[type];
-  const c = nodeColors(type);
-  const Icon = meta.icon;
-  return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center justify-center rounded-lg',
-        className
-      )}
-      style={{ width: size, height: size, background: c.soft, color: c.solid }}
-    >
-      <Icon size={iconSize} />
-    </span>
-  );
 }
 
 // ============================================================
@@ -371,13 +348,7 @@ export function summarizeNode(
     }
     case 'collect_input': {
       const prompt = typeof cfg.prompt_text === 'string' ? cfg.prompt_text : '';
-      const varKey = typeof cfg.var_key === 'string' ? cfg.var_key : '';
-      if (prompt.length > 0) {
-        return varKey
-          ? `${truncate(prompt, 50)} → vars.${varKey}`
-          : truncate(prompt);
-      }
-      return varKey ? `→ vars.${varKey}` : null;
+      return prompt.length > 0 ? truncate(prompt) : null;
     }
     case 'condition': {
       const subjectKey =
@@ -392,10 +363,12 @@ export function summarizeNode(
       const subjectStr =
         subject === 'tag'
           ? t ? t('hasTag', { tag: truncate(subjectKey, 24) }) : `has tag ${truncate(subjectKey, 24)}`
-          : `${subject}.${subjectKey}`;
+          : t
+            ? t(subject === 'field' ? 'subjectField' : 'subjectVar', { key: subjectKey })
+            : `${subject}.${subjectKey}`;
       const op =
         cfg.operator === 'equals'
-          ? '=='
+          ? t ? t('opEquals') : '=='
           : cfg.operator === 'contains'
             ? t ? t('opContains') : 'contains'
             : cfg.operator === 'present'
@@ -419,6 +392,12 @@ export function summarizeNode(
       return tagId
         ? t ? t('tagPicked', { mode, tag: tagId.slice(0, 8) }) : `${mode} tag ${tagId.slice(0, 8)}…`
         : t ? t('tagNone', { mode }) : `${mode} tag (none picked)`;
+    }
+    case 'wait': {
+      const amount = typeof cfg.amount === 'number' ? cfg.amount : 0;
+      const unit = typeof cfg.unit === 'string' ? cfg.unit : 'minutes';
+      if (amount < 1) return null;
+      return t ? t(`wait_${unit}`, { count: amount }) : `${amount} ${unit}`;
     }
     case 'handoff': {
       const note = typeof cfg.note === 'string' ? cfg.note : '';

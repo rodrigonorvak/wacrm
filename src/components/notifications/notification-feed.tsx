@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBar, PageBarTabs } from "@/components/layout/page-bar";
 import { useState } from "react";
 import { AlarmClock, ArrowRight, Bell, CalendarClock, Check, Megaphone, MessageCircle, UserPlus } from "lucide-react";
 import type { Notification } from "@/types";
@@ -106,25 +107,27 @@ export function NotificationFeed({ notifications, markingAll, onOpen, onMarkRead
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-6 flex items-center justify-between gap-3 max-lg:mb-4 max-lg:flex-wrap">
-        <div role="radiogroup" aria-label="Filtrar notificações" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={filter === item.id}
-              onClick={() => setFilter(item.id)}
-              className={cn(
-                "shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors max-lg:min-h-11",
-                filter === item.id ? "chip-on" : "text-muted-foreground hover:bg-card hover:text-foreground",
-              )}
-            >
-              {item.label}
-              {item.id === "unread" && unread > 0 && <span className="ml-1.5 tabular-nums">{unread}</span>}
-            </button>
-          ))}
-        </div>
+      <PageBar
+        className="mb-4"
+        start={
+          <PageBarTabs
+            label="Filtrar notificações"
+            items={FILTERS.map((item) => ({
+              id: item.id,
+              label:
+                item.id === "unread" && unread > 0 ? (
+                  <>
+                    {item.label} <span className="ml-0.5 tabular-nums">{unread}</span>
+                  </>
+                ) : (
+                  item.label
+                ),
+            }))}
+            value={filter}
+            onChange={setFilter}
+          />
+        }
+      >
         {unread > 0 && (
           <button
             type="button"
@@ -135,7 +138,7 @@ export function NotificationFeed({ notifications, markingAll, onOpen, onMarkRead
             <Check className="size-4" /> Marcar tudo como lido
           </button>
         )}
-      </div>
+      </PageBar>
 
       {shown.length === 0 && <p className="py-16 text-center text-[15px] text-muted-foreground">Nada por aqui.</p>}
 

@@ -184,6 +184,11 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  channel?: 'whatsapp' | 'instagram' | 'messenger';
+  /** A person is in charge until they resolve it or hand it back (migration 115). */
+  automation_held?: boolean;
+  /** The bot stays quiet until this time because someone just answered. */
+  automation_paused_until?: string | null;
 }
 
 // ============================================================

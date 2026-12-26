@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, Eye, Loader2, Rocket, Share2 } from "lucide-react";
@@ -122,9 +123,9 @@ export function FormEditor({ initial }: { initial: FormRow }) {
   const fontLink = fontHref(form.theme?.font ?? "Inter");
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col overflow-hidden sm:-m-6 max-lg:h-[calc(100dvh-4rem-4rem)]">
+    <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col overflow-hidden sm:-m-6 lg:!m-0 lg:!h-full max-lg:h-[calc(100dvh-4rem-4rem)]">
       {fontLink && <link rel="stylesheet" href={fontLink} />}
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-3 backdrop-blur sm:px-4">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-5">
         <Link
           href="/forms"
           aria-label="Voltar para os formulários"
@@ -177,14 +178,15 @@ export function FormEditor({ initial }: { initial: FormRow }) {
               <Share2 />
             </Button>
           )}
-          <Button variant="outline" size="lg" onClick={() => setPreviewOpen(true)}>
+          <Button variant="outline" onClick={() => setPreviewOpen(true)}>
             <Eye />
             Ver
           </Button>
-          <Button size="lg" className="px-4" onClick={onPublishClick}>
+          <Button onClick={onPublishClick}>
             <Rocket />
             {form.status === "published" ? (hasUnpublished ? "Publicar alterações" : "Publicar") : "Publicar"}
           </Button>
+          <ThemeToggle className="size-9 border-0 bg-transparent shadow-none hover:bg-muted max-lg:hidden" />
         </div>
       </div>
       <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-card/60 px-3 py-1.5 md:hidden">

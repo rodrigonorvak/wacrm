@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -20,7 +21,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-  ArrowLeft,
   Loader2,
   Users,
   Send,
@@ -335,41 +335,16 @@ export default function BroadcastDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="outline"
-            size="icon"
-            data-warm-href="/broadcasts"
-            onClick={() => router.push('/broadcasts')}
-            className="border-border"
+      <PageBar
+        title={broadcast.name}
+        start={
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium ${status.classes}`}
           >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-foreground">{broadcast.name}</h1>
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${status.classes}`}
-              >
-                {tStatus(status.label)}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
-              <span>{t('template', { name: broadcast.template_name })}</span>
-              <span>-</span>
-              <span>
-                {t('createdAt', { date: new Date(broadcast.created_at).toLocaleDateString('pt-BR') })}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Delete — inline-confirm pattern matches the pipeline-settings
-            "Delete Pipeline" flow. Mid-send broadcasts can't be deleted
-            because orphaning in-flight Meta messages would leave the
-            funnel inconsistent. */}
+            {tStatus(status.label)}
+          </span>
+        }
+      >
         {confirmDelete ? (
           <div className="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-sm">
             <span className="text-red-300">{t('deletePrompt')}</span>
@@ -408,7 +383,11 @@ export default function BroadcastDetailPage() {
             {t('delete')}
           </Button>
         )}
-      </div>
+      </PageBar>
+      <p className="text-sm text-muted-foreground">
+        {t('template', { name: broadcast.template_name })} ·{' '}
+        {t('createdAt', { date: new Date(broadcast.created_at).toLocaleDateString('pt-BR') })}
+      </p>
 
       {/* Resume / retry (issue #472). Only rendered when there is
           actually something outstanding. */}

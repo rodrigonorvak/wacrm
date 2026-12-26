@@ -13,6 +13,10 @@ import { validateFlowForActivation } from '@/lib/flows/validate'
  * need to be able to save broken-work-in-progress and pause flows
  * without first fixing them.
  *
+ * 'active' publishes: it saves an immutable version with exactly what was
+ * validated. Calling it on an active flow publishes the new edits. Runs in
+ * progress stay on the version they started with.
+ *
  * Returns the updated flow on success; on validation failure returns
  * the full issue list so the builder can highlight each problem.
  */
@@ -63,13 +67,13 @@ export async function POST(
     const [{ data: flow }, { data: nodes }] = await Promise.all([
       admin
         .from('flows')
-        .select('name, trigger_type, trigger_config, entry_node_id')
+        .select('name, trigger_type, trigger_config, entry_node_id, fallback_policy')
         .eq('id', id)
         .eq('account_id', ctx.accountId)
         .maybeSingle(),
       admin
         .from('flow_nodes')
-        .select('node_key, node_type, config')
+        .select('node_key, node_type, config, position_x, position_y')
         .eq('flow_id', id),
     ])
     if (!flow) {
@@ -98,6 +102,26 @@ export async function POST(
         { status: 422 },
       )
     }
+    const { error: publishError } = await admin.rpc('publish_flow_version', {
+      p_account_id: ctx.accountId,
+      p_flow_id: id,
+      p_user_id: ctx.userId,
+      p_name: flow.name,
+      p_trigger_type: flow.trigger_type,
+      p_trigger_config: flow.trigger_config,
+      p_entry_node_id: flow.entry_node_id,
+      p_fallback_policy: flow.fallback_policy,
+      p_nodes: nodes ?? [],
+    })
+    if (publishError) return serverError(publishError)
+    const { data: published, error: readError } = await admin
+      .from('flows')
+      .select()
+      .eq('id', id)
+      .eq('account_id', ctx.accountId)
+      .maybeSingle()
+    if (readError) return serverError(readError)
+    return NextResponse.json({ flow: published })
   }
 
   const { data: updated, error } = await admin

@@ -1,9 +1,9 @@
 "use client"
 
+import { PageBar } from "@/components/layout/page-bar";
 import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  ArrowLeft,
   Check,
   Loader2,
   X,
@@ -87,21 +87,10 @@ export default function AutomationLogsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          data-warm-href="/automations"
-          onClick={() => router.push("/automations")}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label={t("backAria")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{automation.name}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t("title")}</p>
-        </div>
-      </div>
+      <PageBar
+        title={t("title")}
+        parents={[{ href: `/automations/${automation.id}/edit`, label: automation.name }]}
+      />
 
       {logs.length === 0 ? (
         <div className="flex h-48 flex-col items-center justify-center rounded-xl bg-card">

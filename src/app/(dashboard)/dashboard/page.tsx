@@ -1,5 +1,6 @@
 "use client"
 
+import { PageBar, PageBarNote } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
@@ -149,16 +150,17 @@ export default function DashboardPage() {
       />
 
       <div className="space-y-6 max-lg:hidden">
-      {/* Greeting + date */}
-      <div className="flex items-end justify-between gap-6">
-        <div className="min-w-0">
-          <h2 className="truncate text-3xl font-semibold tracking-tight text-foreground">
+      <PageBar
+        desktopOnly
+        start={
+          <PageBarNote>
             {firstName ? t('greeting', { name: firstName }) : t('greetingNoName')}
-          </h2>
-          <p className="mt-1 text-[15px] text-muted-foreground first-letter:uppercase">{today}</p>
-        </div>
+            <span className="max-xl:hidden"> · {today}</span>
+          </PageBarNote>
+        }
+      >
         <QuickActions />
-      </div>
+      </PageBar>
 
       <div className="crm-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {metricsLoading || !metrics ? (

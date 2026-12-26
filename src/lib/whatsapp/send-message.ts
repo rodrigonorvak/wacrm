@@ -19,6 +19,7 @@
 // without duplicating ~250 lines of Meta plumbing.
 // ============================================================
 
+import { pauseAutomationForAgent } from '@/lib/conversations/automation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
@@ -547,27 +548,24 @@ export async function sendMessageToConversation(
     }
   }
 
-  // Pause any active Flow run for this contact — the agent stepping in
-  // is the strongest "yield, human is here" signal. Best-effort.
-  if (!automated) try {
-    const { error: pauseErr } = await supabaseAdmin()
-      .from('flow_runs')
-      .update({
-        status: 'paused_by_agent',
-        ended_at: new Date().toISOString(),
-        end_reason: 'agent_replied',
-      })
-      .eq('account_id', accountId)
-      .eq('contact_id', contact.id)
-      .eq('status', 'active');
-    if (pauseErr) {
-      console.error('[flows] pause-on-agent-send failed:', pauseErr.message);
+  // A person answering is the strongest "human is here" signal. Sends from
+  // other systems through the public API only end the pending question.
+  if (!automated) {
+    if (crmAgentUserId) {
+      await pauseAutomationForAgent(supabaseAdmin(), accountId, conversationId);
+    } else {
+      try {
+        const { error: endError } = await supabaseAdmin().rpc(
+          'end_prompting_flow_runs',
+          { p_account_id: accountId, p_contact_id: contact.id }
+        );
+        if (endError) {
+          console.error('[flows] end-on-api-send failed:', endError.message);
+        }
+      } catch (err) {
+        console.error('[flows] end-on-api-send threw:', err);
+      }
     }
-  } catch (err) {
-    console.error(
-      '[flows] pause-on-agent-send threw:',
-      err instanceof Error ? err.message : err
-    );
   }
 
   let stageMoveWarning: string | undefined

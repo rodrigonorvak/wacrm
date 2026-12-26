@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar } from "@/components/layout/page-bar";
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -184,13 +185,7 @@ export default function BroadcastsPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[15px] text-muted-foreground">
-            {t('subtitle')}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageBar className="justify-end">
           {!featuresLoading && features.broadcasts && canManageEmailSenders && (
             <Button
               variant="outline"
@@ -211,8 +206,7 @@ export default function BroadcastsPage() {
             <Plus className="h-4 w-4" />
             {t('newBroadcast')}
           </GatedButton>
-        </div>
-      </div>
+      </PageBar>
 
       {broadcasts.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-border bg-card">

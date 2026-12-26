@@ -1567,6 +1567,10 @@ html[data-visual="glass"] a.cal-event:hover { background-color: var(--event); co
 .wa-in { background-color: #ffffff; color: #17211b; }
 .wa-out { background-color: #d9fdd3; color: #17211b; }
 .wa-link { color: #008069; }
+
+/* Fluxos: linhas e saídas do quadro. */
+:root { --flow-line: #93a0b3; --flow-yes: #0b9b76; --flow-no: #d63a2f; --flow-warn: #a35a00; --flow-card: #ffffff; }
+html[data-visual="glass"], .dark { --flow-line: #8a94ab; --flow-yes: #2cc79c; --flow-no: #ff7a70; --flow-warn: #ffc15e; --flow-card: #251f38; }
 .wa-field { background-color: rgb(225 0 115 / 10%); color: #b3005b; }
 html[data-visual="glass"] .wa-in { background-color: #202c33; color: #e9edef; }
 html[data-visual="glass"] .wa-out { background-color: #005c4b; color: #e9edef; }
@@ -1655,4 +1659,77 @@ html[data-visual="glass"] .account-card {
 /* Brand pink is too dark to read as text over the dark theme. */
 html[data-visual="glass"] .text-primary {
   color: #ff6bae;
+}
+
+/* ---- Flows: channel blocks with an illustrated conversation ---- */
+.channel-chat > span:not(.grid),
+.channel-chat .chat-reply,
+.channel-chat .chat-typing {
+  border-radius: 1.1rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.channel-chat .chat-typing {
+  height: 2.15rem;
+  opacity: 0;
+}
+.channel-chat .chat-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.45;
+}
+.channel-chat:not([data-channel="whatsapp"]) {
+  background: color-mix(in oklab, var(--muted) 45%, var(--card));
+}
+.channel-chat:not([data-channel="whatsapp"]) :is(.chat-reply, .chat-typing) {
+  background: color-mix(in oklab, var(--foreground) 10%, var(--card));
+  color: var(--foreground);
+}
+.channel-chat[data-channel="instagram"] .chat-in {
+  background: linear-gradient(135deg, #7a3cf0, #c42bb0);
+  color: #ffffff;
+}
+.channel-chat[data-channel="messenger"] .chat-in {
+  background: #0a6cf0;
+  color: #ffffff;
+}
+@keyframes chat-in {
+  0%, 3% { opacity: 0; transform: translateY(10px) scale(0.9); }
+  9%, 94% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes chat-typing {
+  0%, 18% { opacity: 0; transform: translateY(8px); }
+  23%, 43% { opacity: 1; transform: none; }
+  45%, 100% { opacity: 0; transform: none; }
+}
+@keyframes chat-reply {
+  0%, 44% { opacity: 0; transform: translateY(6px) scale(0.94); }
+  50%, 94% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes chat-dot {
+  0%, 60%, 100% { transform: none; }
+  30% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .channel-card:is(:hover, :focus-visible) .chat-in {
+    transform-origin: 100% 100%;
+    animation: chat-in 5s ease-out infinite;
+  }
+  .channel-card:is(:hover, :focus-visible) .chat-typing {
+    animation: chat-typing 5s ease-out infinite;
+  }
+  .channel-card:is(:hover, :focus-visible) .chat-reply {
+    transform-origin: 0 100%;
+    animation: chat-reply 5s ease-out infinite;
+  }
+  .channel-card:is(:hover, :focus-visible) .chat-typing i {
+    animation: chat-dot 0.9s ease-in-out infinite;
+  }
+  .channel-card .chat-typing i:nth-child(2) { animation-delay: 0.15s !important; }
+  .channel-card .chat-typing i:nth-child(3) { animation-delay: 0.3s !important; }
 }

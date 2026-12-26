@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBar } from "@/components/layout/page-bar";
 import { todayIso } from "@/lib/contracts/money";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField, TimeField } from "@/components/ui/date-field";
@@ -43,7 +44,6 @@ import { isPaidStageName } from "@/lib/pipelines/paid-stage";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import {
-  ArrowLeft,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -152,6 +152,10 @@ function toDateTimeInputValue(date: Date): string {
 const OPEN_ANIMATION_MS = 460;
 
 export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
+  const back = {
+    href: returnTo,
+    label: returnTo.startsWith("/calendar") ? "Calendário" : "Funis",
+  };
   const tScheduleDialog = useTranslations("Pipelines.scheduleDialog");
   const tList = useTranslations("Pipelines.list");
   const router = useRouter();
@@ -759,51 +763,16 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
     return (
       <div data-lead-page>
         <div className="mx-auto w-full max-w-6xl space-y-5 pb-16" aria-busy="true">
-          <header className="lead-reveal-soft flex flex-col gap-4 max-lg:hidden sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
-                <ArrowLeft className="size-4" /> Voltar
-              </Link>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                {cached ? (
-                  <h1 className="truncate text-2xl font-bold text-foreground sm:text-3xl">
-                    {cached.contact?.name || cached.title}
-                  </h1>
-                ) : (
-                  <div className="crm-skeleton h-8 w-56 rounded-lg sm:h-9" />
-                )}
-                <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                  ID: {dealId.slice(0, 8).toUpperCase()}
-                </span>
-              </div>
-              {(cached?.labels?.length ?? 0) > 0 && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {(cached?.labels ?? []).map((label) => (
-                    <span
-                      key={label.id}
-                      className="inline-flex h-5 items-center rounded-full px-2.5 text-xs font-semibold text-white"
-                      style={{ backgroundColor: label.color }}
-                    >
-                      {label.name || "   "}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                <CalendarDays className="size-4" />
-                {cached?.created_at ? `Criado em ${formatDate(cached.created_at)}` : <span className="crm-skeleton inline-block h-3.5 w-36 rounded" />}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" disabled>
-                <Pencil className="size-4" />
-                Editar lead
-              </Button>
-              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm">
-                {cached?.stage?.name || "        "}
-              </span>
-            </div>
-          </header>
+          <PageBar
+            desktopOnly
+            section={back}
+            title={cached?.contact?.name || cached?.title || "Lead"}
+          >
+            <Button type="button" variant="outline" disabled>
+              <Pencil className="size-4" />
+              Editar lead
+            </Button>
+          </PageBar>
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.8fr)]">
             <ViewTransition name={`deal-${dealId}`} share="deal-morph" default="none">
@@ -908,19 +877,27 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
         onEdit={() => setDealFormOpen(true)}
         onMarkAsPaid={() => void markAsPaid()}
       />
-      <header className="lead-reveal-soft flex flex-col gap-4 max-lg:hidden sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <Link href={returnTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden">
-            <ArrowLeft className="size-4" /> Voltar
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-3 max-lg:mt-0">
-            <h1 className="truncate text-2xl font-bold text-foreground sm:text-3xl">{displayName}</h1>
-            <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-              ID: {deal.id.slice(0, 8).toUpperCase()}
-            </span>
-          </div>
+      <PageBar
+        desktopOnly
+        section={back}
+        title={displayName}
+        start={
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            ID: {deal.id.slice(0, 8).toUpperCase()}
+          </span>
+        }
+      >
+        <span className="inline-flex h-9 max-w-48 items-center truncate rounded-full bg-primary/10 px-3.5 text-[13px] font-semibold text-primary">
+          {deal.stage?.name || "Sem etapa"}
+        </span>
+        <Button type="button" variant="outline" onClick={() => setDealFormOpen(true)}>
+          <Pencil className="size-4" />
+          Editar lead
+        </Button>
+      </PageBar>
+      <div className="lead-reveal-soft flex flex-wrap items-center gap-x-4 gap-y-2 max-lg:hidden">
           {((deal.labels?.length ?? 0) > 0 || contact?.has_ad_referral) && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+            <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
               {contact?.has_ad_referral && <AdSourceBadge />}
               {(deal.labels ?? []).map((label) => (
                 <span
@@ -933,39 +910,29 @@ export function PipelineLeadPage({ dealId, returnTo }: PipelineLeadPageProps) {
               ))}
             </div>
           )}
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="size-4" /> Criado em {formatDate(deal.created_at)}
           </p>
           {deal.first_responder?.full_name && (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {tList("firstRespondedBy", { name: deal.first_responder.full_name })}
             </p>
           )}
           {deal.scheduled_date && (
-            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-white">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-white">
               <CalendarClock className="size-4" /> Agendado para{" "}
               {formatScheduledDate(deal.scheduled_date, "pt-BR", deal.scheduled_time)}
             </p>
           )}
           {deal.payment_due_date && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <PaymentDueBadge dueDate={deal.payment_due_date} className="px-3 py-1 text-sm" />
               <Button type="button" size="sm" variant="outline" onClick={() => void markAsPaid()}>
                 Marcar como pago
               </Button>
             </div>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => setDealFormOpen(true)}>
-            <Pencil className="size-4" />
-            Editar lead
-          </Button>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm">
-            {deal.stage?.name || "Sem etapa"}
-          </span>
-        </div>
-      </header>
+      </div>
 
       {isMaster && <LeadContractPanel dealId={deal.id} refreshKey={contractRefresh} />}
 

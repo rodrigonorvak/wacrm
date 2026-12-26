@@ -59,6 +59,7 @@ import {
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
 import { ScheduledMessageDialog } from "./scheduled-message-dialog";
+import { AutomationBanner } from "./automation-banner";
 import { AiThreadBanner } from "./ai-thread-banner";
 import { buildReplyPreview } from "./reply-quote";
 import { renderTemplateBody } from "@/lib/whatsapp/template-body";
@@ -678,6 +679,8 @@ export function MessageThread({
     },
     [conversation, onNewMessage, onUpdateMessage, t],
   );
+
+  const [automationBlocked, setAutomationBlocked] = useState(false);
 
   const handleStatusChange = useCallback(
     async (status: ConversationStatus) => {
@@ -1318,7 +1321,13 @@ export function MessageThread({
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
           auto-reply configured. */}
+      <AutomationBanner
+        conversationId={conversation.id}
+        state={conversation}
+        onStatusChange={setAutomationBlocked}
+      />
       <AiThreadBanner
+        automationBlocked={automationBlocked}
         conversationId={conversation.id}
         disabled={conversation.ai_autoreply_disabled ?? false}
         handoffSummary={conversation.ai_handoff_summary}

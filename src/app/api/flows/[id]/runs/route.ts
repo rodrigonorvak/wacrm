@@ -47,7 +47,7 @@ export async function GET(
   const { data: runs, error: runsErr } = await supabase
     .from('flow_runs')
     .select(
-      'id, status, current_node_key, started_at, last_advanced_at, ended_at, end_reason, vars, reprompt_count, contact:contacts(id, name, phone)',
+      'id, status, current_node_key, resume_at, started_at, last_advanced_at, ended_at, end_reason, vars, reprompt_count, contact:contacts(id, name, phone)',
     )
     .eq('flow_id', id)
     .order('started_at', { ascending: false })
@@ -78,8 +78,16 @@ export async function GET(
     }
   }
 
+  // Names for the steps; a run on an older version may mention one that
+  // no longer exists.
+  const { data: nodes } = await supabase
+    .from('flow_nodes')
+    .select('node_key, node_type, config')
+    .eq('flow_id', id)
+
   return NextResponse.json({
     flow,
+    nodes: nodes ?? [],
     runs: runs ?? [],
     events,
   })

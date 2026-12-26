@@ -17,50 +17,48 @@
  * concept). User can switch to List to address them.
  */
 
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { useState } from "react";
+import { ChevronUp, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { ValidationIssue } from "@/lib/flows/validate";
 import { useFlowEditor } from "./flow-editor-state";
+import { useNodeTitle } from "./node-text";
 
 export function ValidationPanel() {
   const { issues, requestFlash } = useFlowEditor();
   const t = useTranslations("Flows.validation");
+  const [open, setOpen] = useState(false);
 
-  if (issues.length === 0) {
-    // Slate-950 base + emerald accents so the panel stays readable when
-    // sticky-positioned over scrolled-behind node cards (a translucent
-    // bg-emerald-500/10 would bleed through ugly).
-    return (
-      <div className="flex items-center gap-2 rounded-lg border border-emerald-600/50 bg-background p-3 text-sm font-medium text-emerald-300">
-        <CircleCheck className="h-4 w-4 shrink-0" />
-        {t("noIssues")}
-      </div>
-    );
-  }
+  // Nothing wrong, nothing to say.
+  if (issues.length === 0) return null;
   const errors = issues.filter((i) => i.severity === "error");
   const warnings = issues.filter((i) => i.severity === "warning");
   return (
-    <div
-      className={cn(
-        "rounded-lg border bg-background p-3",
-        errors.length > 0 ? "border-red-500/40" : "border-amber-500/40",
+    <section className="absolute bottom-4 left-1/2 z-20 w-max max-w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl bg-[var(--flow-card)] shadow-[0_6px_24px_rgb(15_23_42_/_16%)]">
+      {open && (
+        <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto px-2 pt-2">
+          {issues.map((i, ix) => (
+            <IssueLine key={ix} issue={i} onJump={requestFlash} t={t} />
+          ))}
+        </div>
       )}
-    >
-      <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-        {errors.length > 0 ? (
-          <CircleAlert className="h-4 w-4 text-red-400" />
-        ) : (
-          <CircleAlert className="h-4 w-4 text-amber-400" />
-        )}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-center gap-2 px-4 py-2.5 text-[13px] font-medium"
+      >
+        <CircleAlert
+          className={cn(
+            "size-4",
+            errors.length > 0 ? "text-[var(--flow-no)]" : "text-[var(--flow-warn)]",
+          )}
+        />
         {t("summary", { errorCount: errors.length, warningCount: warnings.length })}
-      </div>
-      <div className="flex flex-col gap-1">
-        {issues.map((i, ix) => (
-          <IssueLine key={ix} issue={i} onJump={requestFlash} t={t} />
-        ))}
-      </div>
-    </div>
+        <ChevronUp className={cn("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+    </section>
   );
 }
 
@@ -80,17 +78,15 @@ export function IssueLine({
   t?: ReturnType<typeof useTranslations>;
 }) {
   const tone =
-    issue.severity === "error" ? "text-red-300" : "text-amber-300";
+    issue.severity === "error" ? "text-[var(--flow-no)]" : "text-[var(--flow-warn)]";
   const iconTone =
-    issue.severity === "error" ? "text-red-400" : "text-amber-400";
+    issue.severity === "error" ? "text-[var(--flow-no)]" : "text-[var(--flow-warn)]";
   const body = (
     <>
-      <CircleAlert className={cn("mt-0.5 h-3 w-3 shrink-0", iconTone)} />
+      <CircleAlert className={cn("mt-0.5 size-3.5 shrink-0", iconTone)} />
       <span className="min-w-0 flex-1">
         {issue.node_key && (
-          <code className="mr-1 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
-            {issue.node_key}
-          </code>
+          <IssueNode nodeKey={issue.node_key} />
         )}
         {issue.message}
       </span>
@@ -106,10 +102,10 @@ export function IssueLine({
         type="button"
         onClick={() => onJump(issue.node_key!)}
         className={cn(
-          "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-muted/60",
+          "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-[13px] transition-colors hover:bg-muted/60",
           tone,
         )}
-        aria-label={t ? t("jumpToNode", { key: issue.node_key! }) : `Ir para a etapa ${issue.node_key}`}
+        aria-label={t ? t("jumpToNode") : "Ir para a etapa"}
       >
         {body}
       </button>
@@ -118,11 +114,18 @@ export function IssueLine({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-md px-2 py-1 text-xs",
+        "flex items-start gap-2 rounded-md px-2 py-1 text-[13px]",
         tone,
       )}
     >
       {body}
     </div>
   );
+}
+
+function IssueNode({ nodeKey }: { nodeKey: string }) {
+  const { state } = useFlowEditor();
+  const title = useNodeTitle();
+  const node = state.nodes.find((n) => n.node_key === nodeKey);
+  return node ? <strong className="mr-1 font-semibold">{title(node)}.</strong> : null;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar } from "@/components/layout/page-bar";
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -131,13 +132,7 @@ export default function NewBroadcastPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('subtitle')}
-        </p>
-      </div>
+      <PageBar title={t('title')} />
 
       {/* Step Indicator */}
       <div className="flex items-center justify-between">

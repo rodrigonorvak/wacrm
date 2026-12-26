@@ -537,6 +537,14 @@
       "noDeals": "딜 없음",
       "addNotePlaceholder": "메모 추가..."
     },
+    "automation": {
+      "active": "봇이 이 대화를 처리하고 있습니다",
+      "paused": "팀이 응답하여 {time}까지 봇이 일시 중지됨",
+      "held": "팀이 응대 중입니다. 봇은 응답하지 않습니다.",
+      "hold": "봇 일시 중지",
+      "resume": "봇에게 넘기기",
+      "error": "이 대화의 봇 상태를 변경하지 못했습니다."
+    },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
       "activeText": "AI 어시스턴트가 자동으로 응답 중입니다",
@@ -1774,6 +1782,12 @@
   },
   "Flows": {
     "list": {
+      "pauseLabel": "팀이 응답한 후 봇이 돌아오는 시간",
+      "pauseMinutes": "{count}분",
+      "pauseHours": "{count}시간",
+      "pauseNone": "일시 중지 안 함",
+      "pauseSaved": "일시 중지 시간이 저장되었습니다.",
+      "pauseError": "일시 중지 시간을 저장하지 못했습니다.",
       "title": "플로우",
       "beta": "베타",
       "description": "분기하는 버튼 기반 WhatsApp 대화를 만드세요. 메뉴, FAQ, 사람이 개입하기 전 1차 응대에 유용합니다.",
@@ -1801,10 +1815,29 @@
       "runCount": "실행 {count}회",
       "edit": "수정",
       "delete": "삭제",
-      "triggerKeywordNone": "키워드로 트리거 (설정 안 됨)",
-      "triggerKeyword": "트리거 조건: {keywords}",
-      "triggerFirstInbound": "연락처의 첫 수신 메시지에서 트리거됨",
-      "triggerManual": "수동 트리거"
+      "triggerKeywordNone": "키워드 없음",
+      "triggerKeyword": "고객이 입력: {keywords}",
+      "triggerFirstInbound": "고객의 첫 메시지",
+      "triggerManual": "수동 트리거",
+      "channel": "채널",
+      "settings": "플로우 설정",
+      "channelOffTitle": "{channel}이(가) 아직 연결되지 않았습니다",
+      "channelOffText": "연결되면 이 채널의 플로우가 여기에 표시됩니다.",
+      "colName": "이름",
+      "colTrigger": "시작 조건",
+      "colStatus": "상태",
+      "colRuns": "실행",
+      "colLastRun": "마지막 실행",
+      "neverRan": "아직 실행되지 않음",
+      "rowMenu": "{name} 옵션",
+      "seeRuns": "실행 보기",
+      "pauseFlow": "일시 중지",
+      "paused": "플로우가 일시 중지되었습니다.",
+      "pauseFlowError": "플로우를 일시 중지할 수 없습니다.",
+      "demoCustomer": "안녕하세요",
+      "demoReply": "안녕하세요, 무엇을 도와드릴까요?",
+      "onAir": "{total}개 중 {active}개 활성",
+      "channelOff": "아직 연결되지 않음"
     },
     "edit": {
       "notFound": "플로우를 찾을 수 없습니다.",
@@ -1812,12 +1845,12 @@
       "loadError": "플로우를 불러올 수 없습니다."
     },
     "logs": {
+      "resumesAt": "대기 중, {time}에 계속",
       "title": "실행 기록",
       "description": "이 플로우가 실행된 가장 최근 50건입니다. 행을 펼치면 엔진의 단계별 로그를 볼 수 있습니다.",
       "emptyState": "아직 실행 기록이 없습니다. 개인 WhatsApp 번호로 플로우를 실행시켜 여기서 확인해보세요.",
       "loadError": "실행 기록을 불러올 수 없습니다.",
       "unknownContact": "알 수 없는 연락처",
-      "atNode": "{node}에서",
       "started": "{time} 시작",
       "reprompts": "재요청 {count}회",
       "ranFor": "{duration} 동안 실행됨",
@@ -1828,7 +1861,22 @@
       "statusHandedOff": "인계됨",
       "statusTimedOut": "시간 초과",
       "statusPaused": "상담원이 일시 중지함",
-      "statusFailed": "실패"
+      "statusFailed": "실패",
+      "events": {
+        "started": "시작됨",
+        "node_entered": "단계 진입",
+        "message_sent": "메시지 전송",
+        "reply_received": "고객 답변",
+        "fallback_fired": "인식되지 않은 답변",
+        "handoff": "팀에 전달",
+        "timeout": "시간 초과",
+        "error": "오류",
+        "completed": "완료",
+        "waiting": "대기 시작",
+        "resumed": "대기 후 계속",
+        "other": "기타 기록"
+      },
+      "removedNode": "삭제된 단계"
     },
     "builder": {
       "triggerTitle": "트리거",
@@ -1860,7 +1908,7 @@
         "advancesTo": "다음 진행",
         "textToCustomer": "고객에게 전송되는 텍스트",
         "promptToCustomer": "고객에게 전송되는 질문",
-        "varKeyLabel": "변수 키 (flow_runs.vars에 저장됨; 영숫자 + 밑줄만 사용)",
+        "varKeyLabel": "답변 저장 이름",
         "varKeyPlaceholder": "예: name, email, company",
         "varKeyHelp": "다음과 같이 이후 프롬프트와 인계 메모에서 참조할 수 있습니다",
         "advanceAfterCapture": "수집 후 다음 진행",
@@ -1882,7 +1930,7 @@
         "capturedVariable": "수집된 변수",
         "contactHasTag": "연락처에 태그가 있음",
         "contactField": "연락처 필드",
-        "varName": "변수 이름",
+        "varName": "어떤 답변",
         "tagLabel": "태그",
         "fieldLabel": "필드",
         "pickTag": "태그 선택…",
@@ -1893,12 +1941,12 @@
         "equals": "일치함",
         "contains": "포함함",
         "valueLabel": "값",
-        "ifTrueAdvance": "참일 경우 → 다음 진행",
-        "ifFalseAdvance": "거짓일 경우 → 다음 진행",
+        "ifTrueAdvance": "예인 경우 이동",
+        "ifFalseAdvance": "아니요인 경우 이동",
         "actionLabel": "액션",
         "addTag": "태그 추가",
         "removeTag": "태그 제거",
-        "tagUuidPlaceholder": "태그 UUID",
+        "tagUuidPlaceholder": "아직 태그가 없습니다",
         "thenAdvanceTo": "이후 다음 진행",
         "mediaTypeLabel": "미디어 유형",
         "imageLabel": "이미지 (PNG, JPEG, WebP)",
@@ -1913,7 +1961,17 @@
         "filenamePlaceholder": "invoice.pdf",
         "advanceAfterSending": "전송 후 다음 진행",
         "pickNextNode": "다음 노드를 선택하세요…",
-        "none": "— 없음 —"
+        "waitLabel": "대기 시간",
+        "waitUnitLabel": "시간 단위",
+        "waitUnit_minutes": "분",
+        "waitUnit_hours": "시간",
+        "waitUnit_days": "일",
+        "waitHelp": "이 시간이 지나면 플로우가 자동으로 계속됩니다. 팀원이 응대 중이면 대화가 봇으로 돌아올 때까지 기다립니다.",
+        "none": "— 없음 —",
+        "contactField_name": "이름",
+        "contactField_email": "이메일",
+        "contactField_phone": "전화",
+        "contactField_company": "회사"
       },
       "categories": {
         "messaging": "메시징",
@@ -1953,6 +2011,10 @@
           "label": "연락처 태그 지정",
           "blurb": "연락처 태그를 추가하거나 제거합니다"
         },
+        "wait": {
+          "label": "대기",
+          "blurb": "일정 시간 후 자동으로 계속합니다"
+        },
         "handoff": {
           "label": "상담원에게 인계",
           "blurb": "대화를 사람에게 넘깁니다"
@@ -1961,21 +2023,52 @@
           "label": "종료",
           "blurb": "플로우를 종료합니다"
         }
+      },
+      "duplicateNode": "단계 복제",
+      "arrange": "블록 정리",
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "fitView": "전체 보기",
+      "closePanel": "닫기",
+      "card": {
+        "next": "다음 단계",
+        "then": "그러면",
+        "afterReply": "답변 후",
+        "yes": "예",
+        "no": "아니요",
+        "waitingReply": "고객의 답변을 기다리는 중…",
+        "trigger_keyword": "고객이 다음이 포함된 메시지를 보냄",
+        "trigger_first_inbound_message": "고객이 첫 메시지를 보냄",
+        "trigger_manual": "수동으로만 시작",
+        "noKeywords": "키워드를 선택하세요",
+        "emptyText": "메시지를 작성하세요",
+        "emptyQuestion": "질문을 작성하세요",
+        "emptyButton": "텍스트 없는 버튼",
+        "emptyFile": "파일을 선택하세요",
+        "emptyCondition": "조건을 선택하세요",
+        "emptyTag": "태그를 선택하세요",
+        "emptyWait": "대기 시간을 선택하세요",
+        "addTag": "태그 추가",
+        "removeTag": "태그 제거",
+        "waitText": "<b>{time}</b> 기다린 후 계속",
+        "handoffText": "대화를 팀에 넘깁니다"
       }
     },
     "validation": {
-      "noIssues": "문제가 없습니다. 활성화할 준비가 되었습니다.",
       "summary": "오류 {errorCount}건, 경고 {warningCount}건",
-      "jumpToNode": "{key} 노드로 이동"
+      "jumpToNode": "단계로 이동"
     },
     "editorState": {
-      "saved": "저장되었습니다.",
-      "fixIssues": "활성화하기 전에 아래 문제를 해결하세요.",
-      "statusActivated": "플로우가 활성화되었습니다.",
+      "changesPublished": "변경 사항이 게시되었습니다.",
+      "fixIssues": "게시하기 전에 표시된 문제를 해결하세요.",
+      "statusActivated": "플로우가 게시되었습니다.",
       "statusArchived": "보관되었습니다.",
-      "statusDraft": "초안으로 저장되었습니다."
+      "statusDraft": "플로우가 일시 중지되었습니다."
     },
     "summary": {
+      "wait_minutes": "{count}분",
+      "wait_hours": "{count}시간",
+      "wait_days": "{count}일",
       "options": "옵션 {count}개",
       "optionsAcrossSections": "{sectionCount}개 섹션에 걸쳐 옵션 {rowCount}개",
       "noFile": "{label} (업로드된 파일 없음)",
@@ -1986,30 +2079,40 @@
       "audio": "오디오",
       "hasTag": "{tag} 태그 있음",
       "opContains": "포함함",
-      "opExists": "존재함",
-      "opMissing": "존재하지 않음",
+      "opExists": "입력됨",
+      "opMissing": "비어 있음",
       "modeAdd": "추가",
       "modeRemove": "제거",
       "tagPicked": "{tag} 태그 {mode}…",
-      "tagNone": "태그 {mode} (선택된 태그 없음)"
+      "tagNone": "태그 {mode} (선택된 태그 없음)",
+      "opEquals": "=",
+      "subjectVar": "답변 “{key}”",
+      "subjectField": "필드 “{key}”"
     },
     "header": {
-      "backToFlows": "플로우로 돌아가기",
+      "unpublishedHint": "고객은 아직 이전 버전을 받습니다. 진행 중인 고객은 이전 버전으로 완료합니다.",
       "namePlaceholder": "플로우 이름",
       "nameLabel": "플로우 이름",
-      "unsavedChanges": "저장되지 않은 변경 사항 — 저장을 클릭하여 보관하세요",
-      "edited": "수정됨",
       "runs": "실행 기록",
       "delete": "삭제",
       "pause": "일시 중지",
-      "activate": "활성화",
-      "fixIssues": "활성화하기 전에 아래 문제를 해결하세요",
-      "save": "저장",
-      "descriptionPlaceholder": "짧은 설명을 추가하세요 (내부용 — 고객에게 표시되지 않음)",
-      "descriptionLabel": "플로우 설명",
+      "descriptionLabel": "설명",
       "statusDraft": "초안",
       "statusActive": "활성",
-      "statusArchived": "보관됨"
+      "statusArchived": "보관됨",
+      "flows": "플로우",
+      "publish": "게시",
+      "published": "게시됨",
+      "undo": "실행 취소",
+      "redo": "다시 실행",
+      "more": "더보기",
+      "viewList": "목록으로 보기",
+      "viewCanvas": "캔버스로 보기",
+      "allSaved": "저장됨",
+      "saving": "저장 중…",
+      "nameRequired": "저장하려면 이름을 입력하세요",
+      "retrySave": "저장되지 않음. 다시 시도",
+      "descriptionHint": "팀에게만 보이며 고객에게는 보이지 않습니다."
     }
   },
   "Settings": {

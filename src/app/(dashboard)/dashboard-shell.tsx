@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBarProvider } from "@/components/layout/page-bar";
 import { AppShellSkeleton } from "@/components/layout/app-shell-skeleton";
 import { Suspense, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -49,6 +50,11 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     ["/pipelines", "/inbox", "/contacts", "/notifications"].includes(pathname) ||
     /^\/pipelines\/[^/]+/.test(pathname);
   const mobileInboxList = pathname === "/inbox" && !mobileConversationOpen;
+  // Editors have a bar of their own and use the whole window.
+  const editorScreen =
+    /^\/(flows|forms)\/[^/]+$/.test(pathname) ||
+    /^\/automations\/(new|[^/]+\/edit)$/.test(pathname) ||
+    /^\/broadcasts\/email\/(?!(senders|templates)$)[^/]+$/.test(pathname);
   const supportRouteAllowed = isSupportRoute(pathname);
 
   useEffect(() => {
@@ -109,13 +115,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <NotificationRise />
       <Sidebar hideMobileNav={mobileDetailScreen} />
       <div className="flex flex-1 flex-col overflow-hidden">
-        <div className={mobileConversationOpen ? "max-lg:hidden" : undefined}>
+        <div className={mobileConversationOpen ? "max-lg:hidden" : editorScreen ? "lg:hidden" : undefined}>
           <Header />
         </div>
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main
           className={cn(
             "app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 max-lg:pt-1 max-lg:pb-[calc(104px+env(safe-area-inset-bottom))] sm:p-6 lg:p-6",
+            editorScreen && "lg:!p-0",
             mobileSheet && !mobileConversationOpen && "m-sheet max-lg:pt-4",
             mobileInboxList && "max-lg:!overflow-hidden max-lg:!p-0",
             mobileDetailScreen && !mobileConversationOpen && "max-lg:pb-[calc(24px+env(safe-area-inset-bottom))]",
@@ -141,7 +148,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               {/* Keyed by route so every page change replays the entrance. */}
               <div
                 key={pathname}
-                className={cn("crm-page-enter", mobileConversationOpen ? "h-full" : mobileInboxList ? "min-h-full max-lg:h-full" : "min-h-full")}
+                className={cn("crm-page-enter", mobileConversationOpen ? "h-full" : mobileInboxList ? "min-h-full max-lg:h-full" : editorScreen ? "min-h-full lg:h-full" : "min-h-full")}
               >
                 <PlatformFeatureRouteGuard>{children}</PlatformFeatureRouteGuard>
               </div>
@@ -160,7 +167,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <Suspense
           fallback={<AppShellSkeleton />}
         >
-          <DashboardShellInner>{children}</DashboardShellInner>
+          <PageBarProvider>
+            <DashboardShellInner>{children}</DashboardShellInner>
+          </PageBarProvider>
         </Suspense>
       </FeatureAccessProvider>
     </AuthProvider>

@@ -75,6 +75,8 @@ export async function POST(request: Request, { params }: Params) {
       // the bot muted and make "Resume AI" a no-op. This is the explicit
       // choice to let the bot own the thread again.
       update.assigned_agent_id = null
+      update.automation_held = false
+      update.automation_paused_until = null
       // Give the bot a fresh reply budget on this thread. This is a
       // deliberate, manual, rate-limited action (not automatable), so it
       // can't be used to bypass the per-conversation cap at scale — it's

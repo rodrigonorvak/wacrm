@@ -1129,6 +1129,14 @@
       "noDeals": "Nenhum negócio",
       "addNotePlaceholder": "Adicionar uma anotação..."
     },
+    "automation": {
+      "active": "O robô está cuidando desta conversa",
+      "paused": "Robô pausado até {time}, porque a equipe respondeu",
+      "held": "Conversa com a equipe. O robô não responde.",
+      "hold": "Pausar robô",
+      "resume": "Devolver ao robô",
+      "error": "Não foi possível mudar o robô nesta conversa."
+    },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado nesta conversa",
       "activeText": "O assistente de IA está respondendo automaticamente",
@@ -1977,6 +1985,12 @@
   },
   "Flows": {
     "list": {
+      "pauseLabel": "Depois que a equipe responde, o robô volta em",
+      "pauseMinutes": "{count} min",
+      "pauseHours": "{count} {count, plural, =1 {hora} other {horas}}",
+      "pauseNone": "Não pausar",
+      "pauseSaved": "Tempo de pausa salvo.",
+      "pauseError": "Não foi possível salvar o tempo de pausa.",
       "title": "Fluxos",
       "beta": "Beta",
       "description": "Crie conversas ramificadas com botões no WhatsApp para menus, perguntas frequentes e triagem antes do atendimento humano.",
@@ -2004,10 +2018,29 @@
       "runCount": "{count} {count, plural, =1 {execução} other {execuções}}",
       "edit": "Editar",
       "delete": "Excluir",
-      "triggerKeywordNone": "Acionado por palavra-chave (nenhuma definida)",
-      "triggerKeyword": "Acionado por: {keywords}",
-      "triggerFirstInbound": "Acionado na primeira mensagem recebida do contato",
-      "triggerManual": "Acionamento manual"
+      "triggerKeywordNone": "Sem palavra-chave definida",
+      "triggerKeyword": "Cliente escreve: {keywords}",
+      "triggerFirstInbound": "Primeira mensagem do cliente",
+      "triggerManual": "Acionamento manual",
+      "channel": "Canal",
+      "settings": "Ajustes dos fluxos",
+      "channelOffTitle": "{channel} ainda não está conectado",
+      "channelOffText": "Os fluxos deste canal vão aparecer aqui depois da conexão.",
+      "colName": "Nome",
+      "colTrigger": "Começa quando",
+      "colStatus": "Status",
+      "colRuns": "Execuções",
+      "colLastRun": "Última execução",
+      "neverRan": "Ainda não rodou",
+      "rowMenu": "Opções de {name}",
+      "seeRuns": "Ver execuções",
+      "pauseFlow": "Pausar",
+      "paused": "Fluxo pausado.",
+      "pauseFlowError": "Não foi possível pausar o fluxo.",
+      "demoCustomer": "oi",
+      "demoReply": "oi, como posso ajudar?",
+      "onAir": "{active} de {total} no ar",
+      "channelOff": "Ainda não conectado"
     },
     "edit": {
       "notFound": "Fluxo não encontrado.",
@@ -2015,12 +2048,12 @@
       "loadError": "Não foi possível carregar o fluxo."
     },
     "logs": {
+      "resumesAt": "em espera, continua em {time}",
       "title": "Execuções",
       "description": "As 50 execuções mais recentes. Expanda uma linha para ver o registro de cada etapa.",
       "emptyState": "Nenhuma execução ainda. Acione o fluxo a partir de um número de WhatsApp para vê-la aqui.",
       "loadError": "Não foi possível carregar as execuções.",
       "unknownContact": "Contato desconhecido",
-      "atNode": "na etapa {node}",
       "started": "Iniciada {time}",
       "reprompts": "{count} novas tentativas de resposta",
       "ranFor": "duração: {duration}",
@@ -2031,7 +2064,22 @@
       "statusHandedOff": "Encaminhada para atendente",
       "statusTimedOut": "Expirada por tempo limite",
       "statusPaused": "Pausada pelo atendente",
-      "statusFailed": "Falhou"
+      "statusFailed": "Falhou",
+      "events": {
+        "started": "Começou",
+        "node_entered": "Entrou na etapa",
+        "message_sent": "Mensagem enviada",
+        "reply_received": "Cliente respondeu",
+        "fallback_fired": "Resposta não reconhecida",
+        "handoff": "Passou para a equipe",
+        "timeout": "Tempo esgotado",
+        "error": "Erro",
+        "completed": "Terminou",
+        "waiting": "Começou a esperar",
+        "resumed": "Continuou depois da espera",
+        "other": "Outro registro"
+      },
+      "removedNode": "Etapa removida"
     },
     "builder": {
       "triggerTitle": "Gatilho",
@@ -2063,7 +2111,7 @@
         "advancesTo": "Avança para",
         "textToCustomer": "Texto enviado ao cliente",
         "promptToCustomer": "Pergunta enviada ao cliente",
-        "varKeyLabel": "Chave da variável (salva em flow_runs.vars; use letras, números e sublinhado)",
+        "varKeyLabel": "Guardar a resposta como",
         "varKeyPlaceholder": "Ex.: nome, email, empresa",
         "varKeyHelp": "Use nas próximas mensagens e notas de encaminhamento com",
         "advanceAfterCapture": "Após coletar, avançar para",
@@ -2085,7 +2133,7 @@
         "capturedVariable": "Variável coletada",
         "contactHasTag": "Contato tem a etiqueta",
         "contactField": "Campo do contato",
-        "varName": "nome da variável",
+        "varName": "Qual resposta",
         "tagLabel": "Etiqueta",
         "fieldLabel": "Campo",
         "pickTag": "Selecione uma etiqueta…",
@@ -2096,12 +2144,12 @@
         "equals": "é igual a",
         "contains": "contém",
         "valueLabel": "Valor",
-        "ifTrueAdvance": "Se sim → avançar para",
-        "ifFalseAdvance": "Se não → avançar para",
+        "ifTrueAdvance": "Se sim, ir para",
+        "ifFalseAdvance": "Se não, ir para",
         "actionLabel": "Ação",
         "addTag": "Adicionar etiqueta",
         "removeTag": "Remover etiqueta",
-        "tagUuidPlaceholder": "UUID da etiqueta",
+        "tagUuidPlaceholder": "Nenhuma etiqueta criada ainda",
         "thenAdvanceTo": "Depois, avançar para",
         "mediaTypeLabel": "Tipo de mídia",
         "imageLabel": "Imagem (PNG, JPEG, WebP)",
@@ -2116,7 +2164,17 @@
         "filenamePlaceholder": "fatura.pdf",
         "advanceAfterSending": "Após enviar, avançar para",
         "pickNextNode": "Selecione a próxima etapa…",
-        "none": "— Nenhuma —"
+        "waitLabel": "Esperar por",
+        "waitUnitLabel": "Unidade de tempo",
+        "waitUnit_minutes": "minutos",
+        "waitUnit_hours": "horas",
+        "waitUnit_days": "dias",
+        "waitHelp": "Depois desse tempo, o fluxo continua sozinho. Se alguém da equipe estiver atendendo, ele espera a conversa voltar para o robô.",
+        "none": "— Nenhuma —",
+        "contactField_name": "Nome",
+        "contactField_email": "E-mail",
+        "contactField_phone": "Telefone",
+        "contactField_company": "Empresa"
       },
       "categories": {
         "messaging": "Mensagens",
@@ -2156,6 +2214,10 @@
           "label": "Etiquetar contato",
           "blurb": "Adiciona ou remove uma etiqueta do contato"
         },
+        "wait": {
+          "label": "Esperar",
+          "blurb": "Aguarda um tempo e continua sozinho"
+        },
         "handoff": {
           "label": "Encaminhar para atendente",
           "blurb": "Encaminha a conversa para uma pessoa"
@@ -2164,21 +2226,52 @@
           "label": "Fim",
           "blurb": "Encerra o fluxo"
         }
+      },
+      "duplicateNode": "Duplicar etapa",
+      "arrange": "Organizar blocos",
+      "zoomIn": "Aproximar",
+      "zoomOut": "Afastar",
+      "fitView": "Ver tudo",
+      "closePanel": "Fechar",
+      "card": {
+        "next": "Próximo passo",
+        "then": "Então",
+        "afterReply": "Depois da resposta",
+        "yes": "Sim",
+        "no": "Não",
+        "waitingReply": "Aguardando a resposta do cliente…",
+        "trigger_keyword": "O cliente envia uma mensagem com",
+        "trigger_first_inbound_message": "O cliente envia a primeira mensagem",
+        "trigger_manual": "Só começa manualmente",
+        "noKeywords": "Escolha as palavras-chave",
+        "emptyText": "Escreva a mensagem",
+        "emptyQuestion": "Escreva a pergunta",
+        "emptyButton": "Botão sem texto",
+        "emptyFile": "Escolha um arquivo",
+        "emptyCondition": "Escolha uma condição",
+        "emptyTag": "Escolha uma etiqueta",
+        "emptyWait": "Escolha quanto tempo esperar",
+        "addTag": "Adicionar etiqueta",
+        "removeTag": "Remover etiqueta",
+        "waitText": "Aguarde <b>{time}</b> e depois continue",
+        "handoffText": "Passa a conversa para a equipe"
       }
     },
     "validation": {
-      "noIssues": "Nenhum problema. Pronto para ativar.",
       "summary": "{errorCount} {errorCount, plural, =1 {erro} other {erros}}, {warningCount} {warningCount, plural, =1 {aviso} other {avisos}}",
-      "jumpToNode": "Ir para a etapa {key}"
+      "jumpToNode": "Ir para a etapa"
     },
     "editorState": {
-      "saved": "Salvo.",
-      "fixIssues": "Corrija os itens abaixo antes de ativar.",
-      "statusActivated": "Fluxo ativado.",
+      "changesPublished": "Alterações publicadas.",
+      "fixIssues": "Corrija os problemas indicados antes de publicar.",
+      "statusActivated": "Fluxo publicado.",
       "statusArchived": "Arquivado.",
-      "statusDraft": "Salvo como rascunho."
+      "statusDraft": "Fluxo pausado."
     },
     "summary": {
+      "wait_minutes": "{count} {count, plural, =1 {minuto} other {minutos}}",
+      "wait_hours": "{count} {count, plural, =1 {hora} other {horas}}",
+      "wait_days": "{count} {count, plural, =1 {dia} other {dias}}",
       "options": "{count} {count, plural, =1 {opção} other {opções}}",
       "optionsAcrossSections": "{rowCount} {rowCount, plural, =1 {opção} other {opções}} em {sectionCount} {sectionCount, plural, =1 {seção} other {seções}}",
       "noFile": "{label} (nenhum arquivo enviado)",
@@ -2189,30 +2282,40 @@
       "audio": "Áudio",
       "hasTag": "tem a etiqueta {tag}",
       "opContains": "contém",
-      "opExists": "existe",
-      "opMissing": "não existe",
+      "opExists": "está preenchida",
+      "opMissing": "está vazia",
       "modeAdd": "Adicionar",
       "modeRemove": "Remover",
       "tagPicked": "{mode} etiqueta {tag}…",
-      "tagNone": "{mode} etiqueta (nenhuma selecionada)"
+      "tagNone": "{mode} etiqueta (nenhuma selecionada)",
+      "opEquals": "é igual a",
+      "subjectVar": "Resposta “{key}”",
+      "subjectField": "Campo “{key}”"
     },
     "header": {
-      "backToFlows": "Voltar para Fluxos",
+      "unpublishedHint": "Os clientes ainda recebem a versão anterior. Quem já está no meio do fluxo termina nela.",
       "namePlaceholder": "Nome do fluxo",
       "nameLabel": "Nome do fluxo",
-      "unsavedChanges": "Alterações não salvas — clique em Salvar para guardá-las",
-      "edited": "Editado",
       "runs": "Execuções",
       "delete": "Excluir",
       "pause": "Pausar",
-      "activate": "Ativar",
-      "fixIssues": "Corrija os itens abaixo antes de ativar",
-      "save": "Salvar",
-      "descriptionPlaceholder": "Adicione uma descrição curta (interna — clientes não a veem)",
-      "descriptionLabel": "Descrição do fluxo",
+      "descriptionLabel": "Descrição",
       "statusDraft": "Rascunho",
       "statusActive": "Ativo",
-      "statusArchived": "Arquivado"
+      "statusArchived": "Arquivado",
+      "flows": "Fluxos",
+      "publish": "Publicar",
+      "published": "Publicado",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "more": "Mais opções",
+      "viewList": "Ver como lista",
+      "viewCanvas": "Ver como quadro",
+      "allSaved": "Salvo",
+      "saving": "Salvando…",
+      "nameRequired": "Dê um nome para salvar",
+      "retrySave": "Não foi salvo. Tentar de novo",
+      "descriptionHint": "Só a equipe vê. Os clientes não."
     }
   },
   "AccountAccess": {

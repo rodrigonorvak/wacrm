@@ -1,9 +1,8 @@
 'use client';
 
+import { PageBar } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   Loader2,
   Mail,
   Pencil,
@@ -60,7 +59,6 @@ const emptyForm: SenderForm = {
 
 export default function EmailSenderSettingsPage() {
   const t = useTranslations('EmailSenders');
-  const router = useRouter();
   const [senders, setSenders] = useState<EmailSender[]>([]);
   const [form, setForm] = useState<SenderForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -195,34 +193,18 @@ export default function EmailSenderSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[960px] space-y-6 pt-2 pb-16">
-      <Button
-        type="button"
-        variant="ghost"
-        data-warm-href="/broadcasts/email"
-        onClick={() => router.push('/broadcasts/email')}
-        className="-ml-2"
+    <div className="mx-auto w-full max-w-[960px] space-y-6 pb-16">
+      <PageBar
+        title={t('title')}
+        parents={[{ href: '/broadcasts/email', label: 'E-mail' }]}
       >
-        <ArrowLeft />
-        {t('back')}
-      </Button>
-
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-foreground text-xl font-semibold">
-            {t('title')}
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-            {t('description')}
-          </p>
-        </div>
         {!showForm && (
           <Button type="button" onClick={startCreate}>
             <Plus />
             {t('addSender')}
           </Button>
         )}
-      </header>
+      </PageBar>
 
       <section className="border-border bg-card text-muted-foreground rounded-xl border p-4 text-sm">
         <p>{t('securityNote')}</p>

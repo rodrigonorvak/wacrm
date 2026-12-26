@@ -1,9 +1,10 @@
 "use client";
 
+import { PageBar } from "@/components/layout/page-bar";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MessageCircle, Plus, Trash2 } from "lucide-react";
+import { EllipsisVertical, History, PauseCircle, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -17,6 +18,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FlowStarter, type FlowTemplateOption } from "@/components/flows/flow-starter";
+import type { FlowChannel } from "@/components/flows/channel-icons";
+import { ChannelCards } from "@/components/flows/channel-cards";
+import { PauseSetting } from "@/components/flows/pause-setting";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
 /**
@@ -58,6 +70,7 @@ export default function FlowsPage() {
   const t = useTranslations("Flows.list");
   const [flows, setFlows] = useState<FlowRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [channel, setChannel] = useState<FlowChannel>("whatsapp");
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [templates, setTemplates] = useState<FlowTemplateOption[]>([]);
@@ -158,12 +171,20 @@ export default function FlowsPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy>
-        {[0, 1, 2].map((i) => <div key={i} className="crm-skeleton h-52 !rounded-3xl" />)}
-      </div>
-    );
+  async function handlePause(flow: FlowRow) {
+    try {
+      const res = await fetch(`/api/flows/${flow.id}/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "draft" }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setFlows((prev) => prev.map((f) => (f.id === flow.id ? { ...f, status: "draft" } : f)));
+      toast.success(t("paused"));
+    } catch (err) {
+      console.error(err);
+      toast.error(t("pauseFlowError"));
+    }
   }
 
   const starter = (
@@ -176,30 +197,92 @@ export default function FlowsPage() {
     />
   );
 
-  if (flows.length === 0) return <div className="mx-auto max-w-6xl">{starter}</div>;
+  // Every flow runs on WhatsApp until the other channels are connected.
+  const onWhatsApp = channel === "whatsapp";
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <p className="text-[15px] text-muted-foreground">
-          {flows.filter((flow) => flow.status === "active").length} de {flows.length} no ar
-        </p>
-        <GatedButton canAct={canCreate} gateReason="criar fluxos" onClick={() => setCreateOpen(true)} className="h-11 rounded-full px-5">
-          <Plus className="size-4" />
-          {t("newFlow")}
-        </GatedButton>
+      <PageBar className="mb-4 justify-end">
+        {onWhatsApp && (
+          <div className="flex items-center gap-2 max-lg:ml-auto">
+            <Popover>
+              <PopoverTrigger
+                aria-label={t("settings")}
+                title={t("settings")}
+                className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted max-lg:size-11"
+              >
+                <SlidersHorizontal className="size-[18px]" />
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 p-4">
+                <PauseSetting />
+              </PopoverContent>
+            </Popover>
+            {flows.length > 0 && (
+              <GatedButton canAct={canCreate} gateReason="criar fluxos" onClick={() => setCreateOpen(true)} className="max-lg:h-11 max-lg:px-5">
+                <Plus className="size-4" />
+                {t("newFlow")}
+              </GatedButton>
+            )}
+          </div>
+        )}
+      </PageBar>
+
+      <div className="mb-6">
+        <ChannelCards
+          value={channel}
+          onChange={setChannel}
+          notes={{
+            whatsapp: loading
+              ? ""
+              : t("onAir", {
+                  active: flows.filter((flow) => flow.status === "active").length,
+                  total: flows.length,
+                }),
+            instagram: t("channelOff"),
+            messenger: t("channelOff"),
+          }}
+        />
       </div>
-      <div className="crm-stagger grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {flows.map((flow) => (
-          <FlowCard
-            key={flow.id}
-            flow={flow}
-            onEdit={() => router.push(`/flows/${flow.id}`)}
-            onDelete={() => handleDelete(flow)}
-            t={t}
-          />
-        ))}
-      </div>
+
+      {!onWhatsApp ? (
+        <div className="flex flex-col items-center px-6 py-14 text-center">
+          <h2 className="text-base font-semibold text-foreground">
+            {t("channelOffTitle", { channel: channel === "instagram" ? "Instagram" : "Messenger" })}
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t("channelOffText")}</p>
+        </div>
+      ) : loading ? (
+        <div className="space-y-px overflow-hidden rounded-2xl" aria-busy>
+          {[0, 1, 2].map((i) => <div key={i} className="crm-skeleton h-16 !rounded-none" />)}
+        </div>
+      ) : flows.length === 0 ? (
+        starter
+      ) : (
+        <div className="overflow-hidden rounded-2xl bg-card">
+          <div className={`${ROW} h-10 border-b border-border text-xs text-muted-foreground max-lg:hidden`}>
+            <span>{t("colName")}</span>
+            <span>{t("colTrigger")}</span>
+            <span>{t("colStatus")}</span>
+            <span className="text-right">{t("colRuns")}</span>
+            <span>{t("colLastRun")}</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-border">
+            {flows.map((flow) => (
+              <FlowListRow
+                key={flow.id}
+                flow={flow}
+                onEdit={() => router.push(`/flows/${flow.id}`)}
+                onRuns={() => router.push(`/flows/${flow.id}/runs`)}
+                onPause={() => void handlePause(flow)}
+                onDelete={() => handleDelete(flow)}
+                canEdit={canCreate}
+                t={t}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto p-0 sm:max-w-5xl sm:p-0">
           <DialogHeader className="sr-only">
@@ -212,53 +295,76 @@ export default function FlowsPage() {
   );
 }
 
-function FlowCard({
+const ROW =
+  "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_6.5rem_5.5rem_8.5rem_2.25rem] items-center gap-4 px-5";
+
+function FlowListRow({
   flow,
   onEdit,
+  onRuns,
+  onPause,
   onDelete,
+  canEdit,
   t,
 }: {
   flow: FlowRow;
   onEdit: () => void;
+  onRuns: () => void;
+  onPause: () => void;
   onDelete: () => void;
+  canEdit: boolean;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const keywords = flow.trigger_type === "keyword" && Array.isArray(flow.trigger_config.keywords)
-    ? (flow.trigger_config.keywords as string[])
-    : [];
+  const lastRun = flow.last_executed_at
+    ? formatDistanceToNow(new Date(flow.last_executed_at), { addSuffix: true, locale: ptBR })
+    : t("neverRan");
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-3xl bg-card transition-transform duration-300 ease-out hover:-translate-y-1">
-      {/* How the customer starts it. */}
-      <div className="inbox-chat-surface flex min-h-28 flex-wrap content-center items-center justify-end gap-1.5 px-5 py-5">
-        {keywords.length > 0 ? (
-          keywords.slice(0, 4).map((word) => (
-            <span key={word} className="max-w-full truncate wa-out rounded-xl rounded-tr-sm px-3 py-1.5 text-sm">{word}</span>
-          ))
-        ) : (
-          <span className="flex items-center gap-2 wa-in rounded-xl px-3 py-1.5 text-sm">
-            <MessageCircle className="size-4" aria-hidden />
-            {describeTrigger(flow, t)}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 items-end gap-2 p-5">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-foreground">
-            <button type="button" data-warm-href={`/flows/${flow.id}`} onClick={onEdit} className="outline-none after:absolute after:inset-0 after:rounded-3xl focus-visible:after:ring-4 focus-visible:after:ring-primary/30">{flow.name}</button>
-          </h3>
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <i className="size-2 shrink-0 rounded-full" style={{ backgroundColor: STATUS_DOTS[flow.status] }} aria-hidden />
-            <span className="truncate">
-              {STATUS_LABELS(t)[flow.status]} · {t("runCount", { count: flow.execution_count })}
-              {flow.last_executed_at ? `, última ${formatDistanceToNow(new Date(flow.last_executed_at), { addSuffix: true, locale: ptBR })}` : ""}
-            </span>
-          </p>
-        </div>
-        <button type="button" onClick={onDelete} aria-label={`${t("delete")} ${flow.name}`} className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100">
-          <Trash2 className="size-4" />
-        </button>
-      </div>
-    </article>
+    <li className={`${ROW} relative min-h-16 text-[13px] text-muted-foreground transition-colors hover:bg-muted/60 max-lg:grid-cols-[minmax(0,1fr)_auto_2.25rem] max-lg:gap-3 max-lg:px-4`}>
+      <button
+        type="button"
+        data-warm-href={`/flows/${flow.id}`}
+        onClick={onEdit}
+        className="truncate text-left text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-primary/40 focus-visible:after:ring-inset"
+      >
+        {flow.name}
+      </button>
+      <span className="truncate max-lg:hidden">{describeTrigger(flow, t)}</span>
+      <span className="flex items-center gap-1.5">
+        <i className="size-2 shrink-0 rounded-full" style={{ backgroundColor: STATUS_DOTS[flow.status] }} aria-hidden />
+        {STATUS_LABELS(t)[flow.status]}
+      </span>
+      <span className="text-right tabular-nums max-lg:hidden">{flow.execution_count}</span>
+      <span className="truncate max-lg:hidden">{lastRun}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("rowMenu", { name: flow.name })}
+          className="relative z-10 flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
+        >
+          <EllipsisVertical className="size-[18px]" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onClick={onRuns} className="gap-2.5 py-2">
+            <History className="size-4" />
+            {t("seeRuns")}
+          </DropdownMenuItem>
+          {flow.status === "active" && canEdit && (
+            <DropdownMenuItem onClick={onPause} className="gap-2.5 py-2">
+              <PauseCircle className="size-4" />
+              {t("pauseFlow")}
+            </DropdownMenuItem>
+          )}
+          {canEdit && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onDelete} className="gap-2.5 py-2 text-[var(--flow-no)] focus:text-[var(--flow-no)]">
+                <Trash2 className="size-4" />
+                {t("delete")}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
   );
 }
 

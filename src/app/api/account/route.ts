@@ -2,7 +2,8 @@
 // /api/account
 //
 //   GET   — current caller's account + role. Any member.
-//   PATCH — rename the account.                  Admin+.
+//   PATCH — rename the account, or set how long the bot
+//           stays quiet after a person answers.   Admin+.
 //
 // Why both verbs share a route file
 //   They speak about the same singular resource (the caller's
@@ -53,8 +54,33 @@ export async function PATCH(request: Request) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = (await request.json().catch(() => null)) as
-      | { name?: unknown }
+      | { name?: unknown; automation_pause_minutes?: unknown }
       | null;
+
+    if (body?.automation_pause_minutes !== undefined) {
+      const minutes = body.automation_pause_minutes;
+      if (!Number.isInteger(minutes) || (minutes as number) < 0 || (minutes as number) > 10080) {
+        return NextResponse.json(
+          { error: "Escolha um tempo entre 0 e 7 dias" },
+          { status: 400 },
+        );
+      }
+      const { data, error } = await ctx.supabase
+        .from("accounts")
+        .update({ automation_pause_minutes: minutes })
+        .eq("id", ctx.accountId)
+        .select("id, automation_pause_minutes")
+        .single();
+      if (error) {
+        console.error("[PATCH /api/account] pause update error:", error);
+        return NextResponse.json(
+          { error: "Não foi possível salvar o tempo de pausa" },
+          { status: 500 },
+        );
+      }
+      return NextResponse.json({ account: data });
+    }
+
     const rawName = body?.name;
 
     if (typeof rawName !== "string") {

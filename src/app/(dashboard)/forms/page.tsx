@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBar } from "@/components/layout/page-bar";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -99,9 +100,9 @@ export default function FormsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[868px] pt-6 pb-16">
-      <div className="flex items-center justify-between gap-3">
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full bg-card px-4 focus-within:ring-1 focus-within:ring-primary lg:max-w-md">
+    <div className="mx-auto w-full max-w-[868px] pb-16">
+      <PageBar className="flex-nowrap">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full bg-card px-4 focus-within:ring-1 focus-within:ring-primary lg:h-9 lg:w-64 lg:flex-none lg:bg-muted">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <input
             value={search}
@@ -111,13 +112,13 @@ export default function FormsPage() {
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground max-lg:text-base"
           />
         </label>
-        <Button size="lg" className="shrink-0" onClick={() => setCreating(true)}>
+        <Button className="shrink-0 max-lg:h-11 max-lg:px-5" onClick={() => setCreating(true)}>
           <Plus />
           Novo formulário
         </Button>
-      </div>
+      </PageBar>
 
-      <div className="mt-6">
+      <div className="max-lg:mt-6">
         {forms === null ? (
           <div className="space-y-3">
             {Array.from({ length: 3 }).map((_, index) => (

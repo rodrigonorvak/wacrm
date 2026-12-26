@@ -15,8 +15,8 @@ export function AppShellSkeleton() {
         ))}
       </aside>
       <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex h-16 shrink-0 items-center justify-between px-4 lg:px-8">
-          <div className="crm-skeleton h-6 w-40 rounded-lg" />
+        <div className="flex h-16 shrink-0 items-center justify-between px-4 lg:h-14 lg:border-b lg:border-border lg:bg-card lg:px-5">
+          <div className="crm-skeleton h-6 w-40 rounded-lg lg:h-4 lg:w-28" />
           <div className="crm-skeleton size-9 rounded-full" />
         </div>
         <div className="app-canvas flex-1 space-y-4 p-4 sm:p-6">

@@ -537,6 +537,14 @@
       "noDeals": "No deals",
       "addNotePlaceholder": "Add a note..."
     },
+    "automation": {
+      "active": "The bot is handling this chat",
+      "paused": "Bot paused until {time} because the team replied",
+      "held": "Handled by the team. The bot stays quiet.",
+      "hold": "Pause bot",
+      "resume": "Hand back to the bot",
+      "error": "Couldn’t change the bot for this chat."
+    },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
       "activeText": "AI assistant is replying automatically",
@@ -1774,6 +1782,12 @@
   },
   "Flows": {
     "list": {
+      "pauseLabel": "After the team replies, the bot returns in",
+      "pauseMinutes": "{count} min",
+      "pauseHours": "{count} {count, plural, =1 {hour} other {hours}}",
+      "pauseNone": "Don’t pause",
+      "pauseSaved": "Pause time saved.",
+      "pauseError": "Couldn’t save the pause time.",
       "title": "Flows",
       "beta": "Beta",
       "description": "Build branching, button-driven WhatsApp conversations. Useful for menus, FAQs, and triage before a human steps in.",
@@ -1801,10 +1815,29 @@
       "runCount": "{count} {count, plural, =1 {run} other {runs}}",
       "edit": "Edit",
       "delete": "Delete",
-      "triggerKeywordNone": "Triggers on keyword (none set)",
-      "triggerKeyword": "Triggers on: {keywords}",
-      "triggerFirstInbound": "Triggers on a contact's first-ever inbound message",
-      "triggerManual": "Manual trigger"
+      "triggerKeywordNone": "No keyword set",
+      "triggerKeyword": "Customer writes: {keywords}",
+      "triggerFirstInbound": "First message from the customer",
+      "triggerManual": "Manual trigger",
+      "channel": "Channel",
+      "settings": "Flow settings",
+      "channelOffTitle": "{channel} is not connected yet",
+      "channelOffText": "Flows for this channel will show up here once it is connected.",
+      "colName": "Name",
+      "colTrigger": "Starts when",
+      "colStatus": "Status",
+      "colRuns": "Runs",
+      "colLastRun": "Last run",
+      "neverRan": "Has not run yet",
+      "rowMenu": "Options for {name}",
+      "seeRuns": "View runs",
+      "pauseFlow": "Pause",
+      "paused": "Flow paused.",
+      "pauseFlowError": "Could not pause the flow.",
+      "demoCustomer": "hi",
+      "demoReply": "hi, how can I help?",
+      "onAir": "{active} of {total} live",
+      "channelOff": "Not connected yet"
     },
     "edit": {
       "notFound": "Flow not found.",
@@ -1812,12 +1845,12 @@
       "loadError": "Couldn't load flow."
     },
     "logs": {
+      "resumesAt": "waiting, continues {time}",
       "title": "Runs",
       "description": "The 50 most recent times this flow ran. Expand a row to see the engine's per-step log.",
       "emptyState": "No runs yet. Trigger the flow from a personal WhatsApp number to see it appear here.",
       "loadError": "Couldn't load runs.",
       "unknownContact": "Unknown contact",
-      "atNode": "at {node}",
       "started": "Started {time}",
       "reprompts": "{count} re-prompts",
       "ranFor": "ran for {duration}",
@@ -1828,7 +1861,22 @@
       "statusHandedOff": "Handed off",
       "statusTimedOut": "Timed out",
       "statusPaused": "Paused by agent",
-      "statusFailed": "Failed"
+      "statusFailed": "Failed",
+      "events": {
+        "started": "Started",
+        "node_entered": "Entered step",
+        "message_sent": "Message sent",
+        "reply_received": "Customer replied",
+        "fallback_fired": "Reply not recognised",
+        "handoff": "Handed to the team",
+        "timeout": "Timed out",
+        "error": "Error",
+        "completed": "Finished",
+        "waiting": "Started waiting",
+        "resumed": "Continued after waiting",
+        "other": "Other record"
+      },
+      "removedNode": "Removed step"
     },
     "builder": {
       "triggerTitle": "Trigger",
@@ -1860,7 +1908,7 @@
         "advancesTo": "Advances to",
         "textToCustomer": "Text sent to the customer",
         "promptToCustomer": "Prompt sent to the customer",
-        "varKeyLabel": "Variable key (stored in flow_runs.vars; alphanumeric + underscore)",
+        "varKeyLabel": "Save the answer as",
         "varKeyPlaceholder": "e.g. name, email, company",
         "varKeyHelp": "Interpolate in downstream prompts and handoff notes with",
         "advanceAfterCapture": "After capturing, advance to",
@@ -1882,7 +1930,7 @@
         "capturedVariable": "Captured variable",
         "contactHasTag": "Contact has tag",
         "contactField": "Contact field",
-        "varName": "var name",
+        "varName": "Which answer",
         "tagLabel": "Tag",
         "fieldLabel": "Field",
         "pickTag": "Pick a tag…",
@@ -1893,12 +1941,12 @@
         "equals": "equals",
         "contains": "contains",
         "valueLabel": "Value",
-        "ifTrueAdvance": "If true → advance to",
-        "ifFalseAdvance": "If false → advance to",
+        "ifTrueAdvance": "If yes, go to",
+        "ifFalseAdvance": "If no, go to",
         "actionLabel": "Action",
         "addTag": "Add tag",
         "removeTag": "Remove tag",
-        "tagUuidPlaceholder": "Tag UUID",
+        "tagUuidPlaceholder": "No tags created yet",
         "thenAdvanceTo": "Then advance to",
         "mediaTypeLabel": "Media type",
         "imageLabel": "Image (PNG, JPEG, WebP)",
@@ -1913,7 +1961,17 @@
         "filenamePlaceholder": "invoice.pdf",
         "advanceAfterSending": "After sending, advance to",
         "pickNextNode": "Pick a next node…",
-        "none": "— None —"
+        "waitLabel": "Wait for",
+        "waitUnitLabel": "Time unit",
+        "waitUnit_minutes": "minutes",
+        "waitUnit_hours": "hours",
+        "waitUnit_days": "days",
+        "waitHelp": "After this time the flow continues by itself. If a teammate is answering, it waits for the chat to go back to the bot.",
+        "none": "— None —",
+        "contactField_name": "Name",
+        "contactField_email": "Email",
+        "contactField_phone": "Phone",
+        "contactField_company": "Company"
       },
       "categories": {
         "messaging": "Messaging",
@@ -1953,6 +2011,10 @@
           "label": "Tag contact",
           "blurb": "Adds or removes a contact tag"
         },
+        "wait": {
+          "label": "Wait",
+          "blurb": "Waits, then continues by itself"
+        },
         "handoff": {
           "label": "Handoff to agent",
           "blurb": "Hands the conversation to a human"
@@ -1961,21 +2023,52 @@
           "label": "End",
           "blurb": "Ends the flow"
         }
+      },
+      "duplicateNode": "Duplicate step",
+      "arrange": "Tidy up blocks",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "See everything",
+      "closePanel": "Close",
+      "card": {
+        "next": "Next step",
+        "then": "Then",
+        "afterReply": "After the reply",
+        "yes": "Yes",
+        "no": "No",
+        "waitingReply": "Waiting for the customer to reply…",
+        "trigger_keyword": "The customer sends a message with",
+        "trigger_first_inbound_message": "The customer sends their first message",
+        "trigger_manual": "Only starts manually",
+        "noKeywords": "Choose the keywords",
+        "emptyText": "Write the message",
+        "emptyQuestion": "Write the question",
+        "emptyButton": "Button without text",
+        "emptyFile": "Choose a file",
+        "emptyCondition": "Choose a condition",
+        "emptyTag": "Choose a tag",
+        "emptyWait": "Choose how long to wait",
+        "addTag": "Add tag",
+        "removeTag": "Remove tag",
+        "waitText": "Wait <b>{time}</b>, then continue",
+        "handoffText": "Hands the conversation to the team"
       }
     },
     "validation": {
-      "noIssues": "No issues. Ready to activate.",
       "summary": "{errorCount} {errorCount, plural, =1 {error} other {errors}}, {warningCount} {warningCount, plural, =1 {warning} other {warnings}}",
-      "jumpToNode": "Jump to node {key}"
+      "jumpToNode": "Go to step"
     },
     "editorState": {
-      "saved": "Saved.",
-      "fixIssues": "Fix the issues below before activating.",
-      "statusActivated": "Flow activated.",
+      "changesPublished": "Changes published.",
+      "fixIssues": "Fix the problems shown before publishing.",
+      "statusActivated": "Flow published.",
       "statusArchived": "Archived.",
-      "statusDraft": "Saved as draft."
+      "statusDraft": "Flow paused."
     },
     "summary": {
+      "wait_minutes": "{count} {count, plural, =1 {minute} other {minutes}}",
+      "wait_hours": "{count} {count, plural, =1 {hour} other {hours}}",
+      "wait_days": "{count} {count, plural, =1 {day} other {days}}",
       "options": "{count} {count, plural, =1 {option} other {options}}",
       "optionsAcrossSections": "{rowCount} {rowCount, plural, =1 {option} other {options}} across {sectionCount} {sectionCount, plural, =1 {section} other {sections}}",
       "noFile": "{label} (no file uploaded)",
@@ -1986,30 +2079,40 @@
       "audio": "Audio",
       "hasTag": "has tag {tag}",
       "opContains": "contains",
-      "opExists": "exists",
-      "opMissing": "missing",
+      "opExists": "is filled in",
+      "opMissing": "is empty",
       "modeAdd": "Add",
       "modeRemove": "Remove",
       "tagPicked": "{mode} tag {tag}…",
-      "tagNone": "{mode} tag (none picked)"
+      "tagNone": "{mode} tag (none picked)",
+      "opEquals": "is",
+      "subjectVar": "Answer “{key}”",
+      "subjectField": "Field “{key}”"
     },
     "header": {
-      "backToFlows": "Back to flows",
+      "unpublishedHint": "Customers still get the previous version. Anyone already in the flow finishes on it.",
       "namePlaceholder": "Flow name",
       "nameLabel": "Flow name",
-      "unsavedChanges": "Unsaved changes — click Save to keep them",
-      "edited": "Edited",
       "runs": "Runs",
       "delete": "Delete",
       "pause": "Pause",
-      "activate": "Activate",
-      "fixIssues": "Fix the issues below before activating",
-      "save": "Save",
-      "descriptionPlaceholder": "Add a short description (internal — customers don't see this)",
-      "descriptionLabel": "Flow description",
+      "descriptionLabel": "Description",
       "statusDraft": "Draft",
       "statusActive": "Active",
-      "statusArchived": "Archived"
+      "statusArchived": "Archived",
+      "flows": "Flows",
+      "publish": "Publish",
+      "published": "Published",
+      "undo": "Undo",
+      "redo": "Redo",
+      "more": "More options",
+      "viewList": "View as list",
+      "viewCanvas": "View as canvas",
+      "allSaved": "Saved",
+      "saving": "Saving…",
+      "nameRequired": "Add a name to save",
+      "retrySave": "Not saved. Try again",
+      "descriptionHint": "Only the team sees this. Customers do not."
     }
   },
   "Settings": {

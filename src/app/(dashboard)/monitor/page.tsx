@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar, PageBarNote } from "@/components/layout/page-bar";
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -229,23 +230,17 @@ export default function AiMonitorPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="max-w-[60ch] text-[15px] text-muted-foreground">
-            O que cada agente está fazendo agora: quem está atendendo, o que decidiu e quem passou para a equipe.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {updatedAt && <span>Atualizado {timeAgo(updatedAt.toISOString())}</span>}
-          <Link
-            href="/settings?tab=agents"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <Settings2 className="size-4" />
-            Configurar agentes
-          </Link>
-        </div>
-      </div>
+      <PageBar
+        start={updatedAt && <PageBarNote>Atualizado {timeAgo(updatedAt.toISOString())}</PageBarNote>}
+      >
+        <Link
+          href="/settings?tab=agents"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted max-lg:h-11 max-lg:bg-card"
+        >
+          <Settings2 className="size-4 text-muted-foreground" />
+          Configurar agentes
+        </Link>
+      </PageBar>
 
       <div className="crm-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map(({ label, value, hint, icon: Icon }) => (

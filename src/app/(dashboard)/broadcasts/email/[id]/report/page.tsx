@@ -1,9 +1,9 @@
 'use client';
 
+import { PageBar, PageBarNote } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -47,7 +47,6 @@ interface CampaignReport {
 
 export default function EmailCampaignReportPage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('EmailCampaigns');
   const [report, setReport] = useState<CampaignReport | null>(null);
@@ -116,32 +115,13 @@ export default function EmailCampaignReportPage() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6">
-      <header className="space-y-3">
-        <Button
-          type="button"
-          variant="ghost"
-          className="-ml-3"
-          data-warm-href="/broadcasts/email"
-          onClick={() => router.push('/broadcasts/email')}
-        >
-          <ArrowLeft />
-          {t('backToCampaigns')}
-        </Button>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-muted-foreground text-xs font-medium">
-              {t('reportTitle')}
-            </p>
-            <h1 className="text-foreground mt-0.5 truncate text-xl font-semibold">
-              {report?.campaign.name ?? t('reportLoading')}
-            </h1>
-            {report && (
-              <p className="text-muted-foreground mt-1 truncate text-sm">
-                {report.campaign.subject || t('noSubject')}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+      <PageBar
+        title={report?.campaign.name ?? t('reportLoading')}
+        parents={[{ href: '/broadcasts/email', label: 'E-mail' }]}
+        start={
+          report && <PageBarNote>{report.campaign.subject || t('noSubject')}</PageBarNote>
+        }
+      >
             {report && (
               <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium">
                 {t(report.campaign.status)}
@@ -157,9 +137,7 @@ export default function EmailCampaignReportPage() {
               {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               {t('refreshReport')}
             </Button>
-          </div>
-        </div>
-      </header>
+      </PageBar>
 
       {loadError ? (
         <section className="border-border bg-card rounded-xl border p-8 text-center">

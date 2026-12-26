@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBar } from "@/components/layout/page-bar";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus, Search } from "lucide-react";
@@ -276,7 +277,41 @@ export function CalendarScreen({ initialDate }: { initialDate: Date }) {
   const nowTop = (now.getHours() + now.getMinutes() / 60) * HOUR;
 
   return (
-    <div className="flex h-[calc(100dvh-7rem)] min-h-[560px] gap-6 text-foreground">
+    <div className="flex h-[calc(100dvh-6.5rem)] min-h-[560px] gap-6 text-foreground">
+      <PageBar
+        desktopOnly
+        start={
+          <>
+          <h2 key={`${date.getFullYear()}-${date.getMonth()}`} className="cal-month order-last ml-1 max-xl:hidden text-sm font-medium whitespace-nowrap">{monthLabel(date, locale)}</h2>
+          <button type="button" aria-label={t("previous")} onClick={() => step(-1)} className="rounded-full p-1.5 transition-colors hover:bg-muted"><ChevronLeft className="size-[18px]" /></button>
+          <button type="button" aria-label={t("next")} onClick={() => step(1)} className="rounded-full p-1.5 transition-colors hover:bg-muted"><ChevronRight className="size-[18px]" /></button>
+          <button type="button" onClick={() => goTo(new Date())} className="rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-muted">{t("today")}</button>
+          </>
+        }
+      >
+          <label className="relative block">
+            <span className="sr-only">{t("search")}</span>
+            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <input id="calendar-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} className="h-9 w-32 xl:w-52 rounded-full bg-muted pl-9 pr-3 text-sm outline-none focus-visible:ring-4 focus-visible:ring-primary/15" />
+          </label>
+          <div role="radiogroup" aria-label={t("view")} className="inline-flex items-center rounded-full bg-muted p-1">
+            {(["day", "four", "week", "month"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={view === value}
+                onClick={() => setView(value)}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[13px] xl:px-3.5 font-medium transition-colors",
+                  view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(value)}
+              </button>
+            ))}
+          </div>
+      </PageBar>
       <aside className="flex w-60 shrink-0 flex-col gap-6 overflow-y-auto pb-2 [scrollbar-width:none]">
         <Button className="h-11 w-full shrink-0 rounded-full text-[15px]" onClick={() => setSlot(nextHour(date))}>
           <Plus className="size-4" /> Agendar lead
@@ -332,34 +367,6 @@ export function CalendarScreen({ initialDate }: { initialDate: Date }) {
 
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl bg-card" aria-busy={loading}>
         {loading && <span className="cal-progress" aria-hidden />}
-        <div className="flex flex-wrap items-center gap-2 px-5 pt-4 pb-3">
-          <h2 key={`${date.getFullYear()}-${date.getMonth()}`} className="cal-month mr-2 text-2xl font-semibold tracking-tight">{monthLabel(date, locale)}</h2>
-          <button type="button" aria-label={t("previous")} onClick={() => step(-1)} className="rounded-full p-2 transition-colors hover:bg-muted"><ChevronLeft className="size-5" /></button>
-          <button type="button" aria-label={t("next")} onClick={() => step(1)} className="rounded-full p-2 transition-colors hover:bg-muted"><ChevronRight className="size-5" /></button>
-          <button type="button" onClick={() => goTo(new Date())} className="rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-muted">{t("today")}</button>
-          <label className="relative ml-auto block">
-            <span className="sr-only">{t("search")}</span>
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
-            <input id="calendar-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} className="h-9 w-52 rounded-full bg-muted pl-9 pr-3 text-sm outline-none focus-visible:ring-4 focus-visible:ring-primary/15" />
-          </label>
-          <div role="radiogroup" aria-label={t("view")} className="inline-flex items-center rounded-full bg-muted p-1">
-            {(["day", "four", "week", "month"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={view === value}
-                onClick={() => setView(value)}
-                className={cn(
-                  "rounded-full px-3.5 py-1 text-[13px] font-medium transition-colors",
-                  view === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(value)}
-              </button>
-            ))}
-          </div>
-        </div>
         {error && (
           <div role="alert" className="mx-5 mb-3 flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
             {t("loadError")}

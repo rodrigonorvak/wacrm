@@ -1,5 +1,6 @@
 'use client';
 
+import { PageBar, PageBarTabs } from "@/components/layout/page-bar";
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -179,13 +180,21 @@ export default function EmailCampaignsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[960px] pt-2 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-foreground text-xl font-semibold">{t('title')}</h1>
-          <p className="text-muted-foreground mt-0.5 text-sm">{t('description')}</p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="mx-auto w-full max-w-[960px] pb-16">
+      <PageBar
+        title={t('title')}
+        start={
+          <PageBarTabs
+            label={t('title')}
+            items={[
+              { id: 'campaigns', label: t('statCampaigns') },
+              { id: 'automations', label: t('automationTab') },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        }
+      >
           <Button
             type="button"
             variant="ghost"
@@ -196,30 +205,11 @@ export default function EmailCampaignsPage() {
             <Settings2 />
             {t('senders')}
           </Button>
-          <Button type="button" size="sm" className="rounded-md" onClick={() => setChoosing(true)}>
+          <Button type="button" size="sm" onClick={() => setChoosing(true)}>
             <Plus />
             {t('newCampaign')}
           </Button>
-        </div>
-      </header>
-
-      <nav className="border-border mt-6 flex gap-6 border-b text-sm" aria-label={t('title')}>
-        {(['campaigns', 'automations'] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            aria-current={tab === key ? 'page' : undefined}
-            className={`-mb-px border-b-2 pb-2.5 font-medium transition-colors ${
-              tab === key
-                ? 'border-foreground text-foreground'
-                : 'text-muted-foreground hover:text-foreground border-transparent'
-            }`}
-          >
-            {key === 'campaigns' ? t('statCampaigns') : t('automationTab')}
-          </button>
-        ))}
-      </nav>
+      </PageBar>
 
       {choosing && (
         <div

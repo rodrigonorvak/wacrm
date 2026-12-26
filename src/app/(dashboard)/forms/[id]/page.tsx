@@ -42,7 +42,7 @@ export default function FormEditorPage({ params }: { params: Promise<{ id: strin
 
   if (!form) {
     return (
-      <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col sm:-m-6">
+      <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col sm:-m-6 lg:!m-0 lg:!h-full">
         <div className="h-14 animate-pulse border-b border-border bg-card" />
         <div className="flex flex-1 gap-4 p-4">
           <div className="w-72 animate-pulse rounded-2xl bg-card" />
