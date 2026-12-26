@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { outgoingSlots } from '@/lib/flows/edges';
 import { ChannelMark } from './channel-icons';
 import { useFlowEditor } from './flow-editor-state';
-import { NewTriggerButton, TRIGGERS, triggerDetail } from './triggers';
+import { NewTriggerButton, TRIGGERS, TriggerMark, triggerDetail } from './triggers';
 import { NODE_META, nodeColors, summarizeNode, type BuilderNode } from './shared';
 
 export interface NodeData extends Record<string, unknown> {
@@ -106,7 +106,7 @@ function Body({ data }: { data: NodeData }) {
   const { node, connected, tagName } = data;
   const t = useTranslations('Flows.builder.card');
   const tSummary = useTranslations('Flows.summary');
-  const { state, flow, triggerView, openTriggers } = useFlowEditor();
+  const { state, flow, triggerView, openTriggers, contactOptions } = useFlowEditor();
   const cfg = node.config;
   const slots = outgoingSlots(node);
   const on = (id: string) => connected.includes(id);
@@ -132,10 +132,10 @@ function Body({ data }: { data: NodeData }) {
                 triggerView === trigger.id && 'ring-primary ring-1'
               )}
             >
-              <ChannelMark channel={flow.channel} className="mt-px size-4" />
+              <TriggerMark type={trigger.type} channel={flow.channel} className="mt-px size-4" />
               <span className="min-w-0">
                 <span className="block text-[13px] leading-snug">{trigger.name ?? TRIGGERS[trigger.type].when}</span>
-                <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">{triggerDetail(trigger.type, trigger.config)}</span>
+                <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">{triggerDetail(trigger.type, trigger.config, contactOptions.nameOf)}</span>
               </span>
             </button>
           ))}

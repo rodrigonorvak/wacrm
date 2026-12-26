@@ -329,6 +329,10 @@ function RunCard({
   );
 }
 
+const REASONS: Record<string, string> = {
+  reply_window_closed: "a pessoa não escreveu nas últimas 24 horas",
+};
+
 const EVENT_NAMES = new Set([
   "started", "node_entered", "message_sent", "reply_received", "fallback_fired", "handoff",
   "timeout", "error", "completed", "waiting", "resumed",
@@ -343,7 +347,8 @@ function EventLine({
   stepName: (key: string) => string;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const detail = ev.payload.reason ?? ev.payload.error;
+  const reason = ev.payload.reason ?? ev.payload.error;
+  const detail = REASONS[String(reason)] ?? reason;
   return (
     <div className="flex items-baseline gap-3 py-1 text-[13px]">
       <span className="w-16 shrink-0 tabular-nums text-muted-foreground">

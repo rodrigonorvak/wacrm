@@ -9,6 +9,7 @@ import {
 
 import { cn } from '@/lib/utils';
 import type { ChatLine } from '@/lib/flows/conversation';
+import { isContactTrigger } from '@/lib/flows/contact-trigger';
 import { commentConfig, triggerWords, type TriggerState } from '@/lib/flows/triggers';
 import type { KeywordTriggerConfig, StoryReplyTriggerConfig } from '@/lib/flows/types';
 import type { InstagramPosts } from './instagram-posts';
@@ -57,7 +58,7 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }
   const type = trigger.trigger_type;
   const said = mode === 'intent' || match === 'excludes' ? undefined : words[0];
   // Who comments or opens a link does not write first.
-  const firstWords = type === 'instagram_comment' || type === 'instagram_live_comment' || type === 'instagram_ref_link'
+  const firstWords = isContactTrigger(type) || type === 'instagram_comment' || type === 'instagram_live_comment' || type === 'instagram_ref_link'
     ? null : said || 'Mensagem da pessoa';
   const cameFrom = type === 'instagram_story_reply' ? 'Respondeu ao seu story'
     : type === 'instagram_ref_link' ? 'Abriu a conversa pelo seu link' : type === 'instagram_ad' ? 'Chegou por um anúncio' : null;

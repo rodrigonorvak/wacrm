@@ -3,7 +3,8 @@
  * it. `trigger_type` and `trigger_config` keep the first one, and are all there
  * is in flows saved before migration 121.
  */
-import type { FlowChannel, FlowTrigger, FlowTriggerType, InstagramCommentTriggerConfig, TriggerId } from "./types";
+import { CONTACT_TRIGGERS, MAX_CONDITIONS } from "./contact-trigger";
+import type { ChannelTriggerId, FlowChannel, FlowTrigger, FlowTriggerType, InstagramCommentTriggerConfig, TriggerId } from "./types";
 
 export type { FlowTrigger, TriggerId };
 
@@ -12,7 +13,8 @@ export interface TriggerState {
   trigger_config: Record<string, unknown>;
 }
 
-export const CHANNEL_TRIGGERS: Record<FlowChannel, TriggerId[]> = {
+/** What the person does on the channel. Every channel also has CONTACT_TRIGGERS. */
+export const CHANNEL_TRIGGERS: Record<FlowChannel, ChannelTriggerId[]> = {
   instagram: [
     "instagram_comment", "instagram_story_reply", "keyword", "instagram_ad",
     "instagram_live_comment", "instagram_ref_link", "first_inbound_message",
@@ -59,7 +61,17 @@ function firstConfig(id: TriggerId): Record<string, unknown> {
     case "instagram_ad":
       return { ads: "any", ad_ids: [] };
     case "first_inbound_message":
+    case "contact_created":
       return {};
+    case "custom_field_changed":
+      return { field_id: "" };
+    case "system_field_changed":
+      return { field: "" };
+    case "tag_added":
+    case "tag_removed":
+      return { tags: "chosen", tag_ids: [] };
+    case "contact_date":
+      return { source: "custom_field", field_id: "", when: "before", days: 0, time: "09:00", yearly: false };
     default:
       return { keywords: [] };
   }
@@ -125,8 +137,11 @@ export function parseTriggers(input: unknown, channel: FlowChannel): FlowTrigger
   for (const item of input) {
     const { id, type, config, name } = (item ?? {}) as Partial<FlowTrigger>;
     if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || seen.has(id)) return null;
-    if (!type || !CHANNEL_TRIGGERS[channel].includes(type)) return null;
+    if (!type || !([...CHANNEL_TRIGGERS[channel], ...CONTACT_TRIGGERS] as TriggerId[]).includes(type)) return null;
     if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+    const { conditions } = config;
+    if (conditions !== undefined && !(Array.isArray(conditions) && conditions.length <= MAX_CONDITIONS
+      && conditions.every((one) => one && typeof one === "object"))) return null;
     seen.add(id);
     const title = typeof name === "string" ? name.trim().slice(0, MAX_NAME) : "";
     triggers.push({ id, type, config, ...(title ? { name: title } : {}) });

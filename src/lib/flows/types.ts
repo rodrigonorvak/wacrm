@@ -308,7 +308,52 @@ export interface CommentToAnswer {
   answered: boolean;
 }
 
+export type SystemField = "name" | "phone" | "email" | "company";
+
+/** Something the contact has to satisfy when the event happens. All of them count. */
+export interface ContactCondition {
+  subject: "tag" | "custom_field" | "system_field";
+  /** Id of the tag or of the custom field, or the system field. */
+  key: string;
+  /** A tag is only present or absent. */
+  operator: "equals" | "not_equals" | "contains" | "present" | "absent";
+  value?: string;
+}
+
+interface WithConditions {
+  conditions?: ContactCondition[];
+}
+export type ContactCreatedTriggerConfig = WithConditions;
+export interface CustomFieldTriggerConfig extends WithConditions {
+  field_id: string;
+}
+export interface SystemFieldTriggerConfig extends WithConditions {
+  field: SystemField | "";
+}
+export interface TagTriggerConfig extends WithConditions {
+  tags: "any" | "chosen";
+  tag_ids: string[];
+}
+/** `days` before or after a date of the contact, at `time` in Brasília. */
+export interface ContactDateTriggerConfig extends WithConditions {
+  source: "custom_field" | "created_at";
+  field_id: string;
+  when: "before" | "after";
+  days: number;
+  time: string;
+  yearly: boolean;
+}
+
+export type ContactTriggerId =
+  | "contact_created"
+  | "custom_field_changed"
+  | "system_field_changed"
+  | "tag_added"
+  | "tag_removed"
+  | "contact_date";
+
 export type FlowTriggerType =
+  | ContactTriggerId
   | "keyword"
   | "first_inbound_message"
   | "instagram_comment"
@@ -320,6 +365,7 @@ export type FlowTriggerType =
   | "manual";
 
 export type TriggerId = Exclude<FlowTriggerType, "manual">;
+export type ChannelTriggerId = Exclude<TriggerId, ContactTriggerId>;
 
 /** One of the things that start a flow. */
 export interface FlowTrigger {
@@ -331,6 +377,11 @@ export interface FlowTrigger {
 }
 
 export type FlowTriggerConfig =
+  | { trigger_type: "contact_created"; config: ContactCreatedTriggerConfig }
+  | { trigger_type: "custom_field_changed"; config: CustomFieldTriggerConfig }
+  | { trigger_type: "system_field_changed"; config: SystemFieldTriggerConfig }
+  | { trigger_type: "tag_added" | "tag_removed"; config: TagTriggerConfig }
+  | { trigger_type: "contact_date"; config: ContactDateTriggerConfig }
   | { trigger_type: "instagram_live_comment"; config: LiveCommentTriggerConfig }
   | { trigger_type: "instagram_ref_link"; config: RefLinkTriggerConfig }
   | { trigger_type: "instagram_ad"; config: AdTriggerConfig }

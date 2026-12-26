@@ -51,6 +51,7 @@ import {
   words,
   type CommentInput,
 } from "./comment-trigger";
+import { conditionsOf, loadContactSnapshot, matchesEvent, meetsCondition, type ContactEvent } from "./contact-trigger";
 import { matchIntent } from "./intent";
 import { triggerRank } from "./start";
 import { flowTriggers, type FlowTrigger } from "./triggers";
@@ -384,11 +385,11 @@ interface EntryFlow {
   trigger: FlowTrigger;
 }
 
-/** Every trigger of the live flows of a channel, as published. */
+/** Every trigger of the live flows of a channel, or of one flow, as published. */
 async function loadLiveTriggers(
   db: AdminClient,
   accountId: string,
-  channel: FlowChannel,
+  only: FlowChannel | { flowId: string },
 ): Promise<EntryFlow[]> {
   // Pull all active flows for this account. Active set is bounded
   // (the builder discourages double-trigger overlap; partial index
@@ -399,10 +400,11 @@ async function loadLiveTriggers(
     .eq("account_id", accountId)
     .eq("status", "active")
     .order("created_at", { ascending: true });
+  if (error && typeof only === "object") throw new Error(error.message);
   if (error || !flows) return [];
 
-  const typed = (flows as FlowRow[]).filter(
-    (flow) => (flow.channel ?? "whatsapp") === channel,
+  const typed = (flows as FlowRow[]).filter((flow) =>
+    typeof only === "string" ? (flow.channel ?? "whatsapp") === only : flow.id === only.flowId,
   );
   const versionIds = typed
     .map((flow) => flow.published_version_id)
@@ -1219,12 +1221,9 @@ export async function dispatchCommentToFlows(input: {
       flow,
       version,
       {
-        accountId,
-        userId: input.userId,
         contactId,
         conversationId,
-        channel: "instagram",
-        message: { kind: "text", text: comment.text, meta_message_id: `comment:${comment.id}` },
+        message: { meta_message_id: `comment:${comment.id}` },
       },
       nodes,
       toAnswer,
@@ -1243,6 +1242,78 @@ export async function dispatchCommentToFlows(input: {
     }
   } catch (err) {
     console.error("[flows] dispatchCommentToFlows threw:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** After this the moment has passed. */
+const EVENT_MAX_AGE_MS = 24 * 3_600_000;
+/** Flows that change contacts can start each other in circles. */
+const MAX_EVENT_STARTS_PER_DAY = 5;
+
+/**
+ * Something happened to a contact and a live flow was waiting for it.
+ *
+ * Throws only BEFORE the run exists, so the caller can safely retry. "busy":
+ * the person is in another flow or with someone of the team.
+ */
+export async function startRunForContactEvent(
+  db: AdminClient,
+  event: ContactEvent,
+): Promise<{ outcome: "started" | "skipped" | "busy"; reason?: string }> {
+  const skip = (reason: string) => ({ outcome: "skipped" as const, reason });
+  if (Date.now() - new Date(event.created_at).getTime() > EVENT_MAX_AGE_MS) return skip("too_late");
+
+  const contact = await loadContactSnapshot(db, event.account_id, event.contact_id);
+  if (!contact) return skip("contact_not_found");
+  const entry = (await loadLiveTriggers(db, event.account_id, { flowId: event.flow_id })).find(({ trigger }) =>
+    matchesEvent(trigger, event) && conditionsOf(trigger.config).every((condition) => meetsCondition(condition, contact)));
+  if (!entry?.flow.entry_node_id) return skip("conditions_not_met");
+  const { flow, version, trigger } = entry;
+
+  const channel = flow.channel ?? "whatsapp";
+  const { data: conversations, error } = await db
+    .from("conversations")
+    .select("id, automation_held, automation_paused_until")
+    .eq("account_id", event.account_id)
+    .eq("contact_id", event.contact_id)
+    .eq("channel", channel)
+    .order("last_message_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const conversation = conversations?.[0] as ({ id: string } & Parameters<typeof automationStatus>[0]) | undefined;
+  // Someone of another channel. On WhatsApp a phone is enough to be a contact of it.
+  if (!conversation && (channel === "instagram" || !contact.fields.phone)) return skip("other_channel");
+  if (conversation && automationStatus(conversation) !== "active") return { outcome: "busy" };
+
+  const { data: runs, error: runsError } = await db
+    .from("flow_runs").select("id")
+    .eq("account_id", event.account_id).eq("contact_id", event.contact_id).eq("status", "active").limit(1);
+  if (runsError) throw new Error(runsError.message);
+  if (runs?.length) return { outcome: "busy" };
+
+  const { data: recent, error: recentError } = await db
+    .from("flow_contact_events").select("id")
+    .eq("flow_id", event.flow_id).eq("contact_id", event.contact_id).eq("status", "done")
+    .gt("finished_at", new Date(Date.now() - 24 * 3_600_000).toISOString())
+    .limit(MAX_EVENT_STARTS_PER_DAY);
+  if (recentError) throw new Error(recentError.message);
+  if ((recent?.length ?? 0) >= MAX_EVENT_STARTS_PER_DAY) return skip("daily_limit");
+
+  const lastInbound = await lastCustomerMessageAt(db, conversation?.id ?? null);
+  const nodes = version ? nodeMap(version.nodes) : await loadAllNodes(db, flow.id);
+  try {
+    const result = await startNewRun(
+      db, flow, version,
+      { contactId: event.contact_id, conversationId: conversation?.id ?? null, message: { meta_message_id: `event:${event.id}` } },
+      nodes, undefined, trigger.id,
+      lastInbound !== null && Date.now() - lastInbound < REPLY_WINDOW_MS,
+    );
+    if (result.outcome === "duplicate_inbound_ignored") return { outcome: "busy" };
+    return result.flow_run_id ? { outcome: "started" } : skip("not_started");
+  } catch (err) {
+    // The run exists and may have sent something: it is not repeated.
+    console.error("[flows] contact event:", err instanceof Error ? err.message : err);
+    return { outcome: "started", reason: "interrupted" };
   }
 }
 
@@ -1408,10 +1479,11 @@ async function startNewRun(
   db: AdminClient,
   flow: FlowRow,
   version: FlowVersionRow | null,
-  input: DispatchInboundInput,
+  input: { contactId: string; conversationId: string | null; message: { meta_message_id: string } },
   nodes: Map<string, FlowGraphNode>,
   comment?: CommentToAnswer,
   triggerId?: string,
+  windowOpen = true,
 ): Promise<DispatchInboundResult> {
   // INSERT — partial unique index `idx_one_active_run_per_contact`
   // catches concurrent inserts with 23505. We catch and return as
@@ -1470,7 +1542,7 @@ async function startNewRun(
   }
 
   // Run the advance loop starting from the entry node.
-  const outcome = await advanceFromNodeKey(db, run, flow.entry_node_id!, nodes);
+  const outcome = await advanceFromNodeKey(db, run, flow.entry_node_id!, nodes, windowOpen);
   return {
     consumed: true,
     flow_run_id: run.id,

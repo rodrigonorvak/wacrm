@@ -53,6 +53,7 @@ import { useTranslations } from "next-intl";
 import { flowTriggers, triggerColumns, type FlowTrigger } from "@/lib/flows/triggers";
 import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
+import { useContactOptions, type ContactOptions } from "./contact-options";
 import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -139,6 +140,9 @@ export interface FlowEditorContextValue {
   /** The triggers panel of the board, opened from the "Quando…" card. */
   triggerView: TriggerView;
   openTriggers: (view: TriggerView) => void;
+
+  /** Tags and custom fields to choose from. */
+  contactOptions: ContactOptions;
 }
 
 /** The id of the trigger being set up, the window to add one, or the list. */
@@ -266,6 +270,7 @@ export function FlowEditorProvider({
 }: ProviderProps) {
   const router = useRouter();
   const t = useTranslations("Flows.editorState");
+  const contactOptions = useContactOptions(initialFlow.account_id);
 
   const [state, setStateRaw] = useState<BuilderState>(() => ({
     name: initialFlow.name,
@@ -740,8 +745,10 @@ export function FlowEditorProvider({
       requestFlash,
       triggerView,
       openTriggers,
+      contactOptions,
     }),
     [
+      contactOptions,
       initialFlow,
       state,
       setState,

@@ -9,11 +9,14 @@ import { cn } from '@/lib/utils';
 import {
   CHANNEL_TRIGGERS, MAX_TRIGGERS, commentConfig, copyTrigger, newFlowTrigger, triggerWords, type FlowTrigger, type TriggerId, type TriggerState,
 } from '@/lib/flows/triggers';
-import type { AdTriggerConfig, KeywordTriggerConfig, RefLinkTriggerConfig, StoryReplyTriggerConfig } from '@/lib/flows/types';
+import type { AdTriggerConfig, ContactTriggerId, KeywordTriggerConfig, RefLinkTriggerConfig, StoryReplyTriggerConfig } from '@/lib/flows/types';
 import { validateFlowForActivation, type ValidationIssue } from '@/lib/flows/validate';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ChannelMark } from './channel-icons';
+import { isContactTrigger } from '@/lib/flows/contact-trigger';
+import { ChannelMark, type FlowChannel } from './channel-icons';
 import { Block, CommentAlsoDm, CommentPosts, CommentRepliesChoice, CommentSetup, CommentWords, SetupStep, WordsField, postsReady, wordsReady } from './comment-setup';
+import { CONTACT_ICON, ContactTriggerForm, contactTriggerDetail } from './contact-forms';
+import type { ContactOptions } from './contact-options';
 import { useInstagramPosts, type InstagramPosts } from './instagram-posts';
 import { useFlowEditor, type TriggerView } from './flow-editor-state';
 import type { PhoneTab } from './phone-preview';
@@ -30,13 +33,31 @@ export const TRIGGERS: Record<TriggerId, { name: string; when: string }> = {
   instagram_live_comment: { name: 'Comentários ao vivo', when: 'A pessoa comenta na sua transmissão ao vivo' },
   instagram_ref_link: { name: 'Link de referência', when: 'A pessoa abre o Direct por um link seu' },
   first_inbound_message: { name: 'Primeira mensagem', when: 'A pessoa escreve pela primeira vez' },
+  contact_created: { name: 'Novo contato criado', when: 'Um contato novo entra no CRM' },
+  custom_field_changed: { name: 'Campo do usuário alterado', when: 'Um campo criado por você muda no contato' },
+  system_field_changed: { name: 'Campo do sistema alterado', when: 'O nome, telefone, e-mail ou empresa do contato muda' },
+  tag_added: { name: 'Etiqueta atribuída', when: 'O contato recebe uma etiqueta' },
+  tag_removed: { name: 'Etiqueta removida', when: 'Uma etiqueta é tirada do contato' },
+  contact_date: { name: 'Data e hora', when: 'Chega o dia de uma data do contato' },
 };
+
+/** The channel, or the drawing of the event when it does not come from a channel. */
+export function TriggerMark({ type, channel, className }: { type: TriggerId; channel?: FlowChannel; className?: string }) {
+  if (!isContactTrigger(type)) return <ChannelMark channel={channel} className={className} />;
+  const Icon = CONTACT_ICON[type];
+  return (
+    <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-[var(--flow-tabs)]', className)}>
+      <Icon className="size-[58%]" strokeWidth={1.9} aria-hidden />
+    </span>
+  );
+}
 
 export const triggersOf = (channel?: string) =>
   CHANNEL_TRIGGERS[channel === 'instagram' ? 'instagram' : 'whatsapp'];
 
 /** One line under the trigger: what is set, or what is missing. */
-export function triggerDetail(id: TriggerId, config: Record<string, unknown>): string {
+export function triggerDetail(id: TriggerId, config: Record<string, unknown>, nameOf?: ContactOptions['nameOf']): string {
+  if (isContactTrigger(id)) return contactTriggerDetail(id, config, nameOf);
   const words = triggerWords(config).join(', ');
   switch (id) {
     case 'first_inbound_message':
@@ -132,7 +153,7 @@ export function NewTriggerButton({ onClick, className }: { onClick: () => void; 
 }
 
 export function TriggerCards({ triggers, issues }: { triggers: Triggers; issues: ValidationIssue[] }) {
-  const { flow } = useFlowEditor();
+  const { flow, contactOptions } = useFlowEditor();
   const { list } = triggers;
   return (
     <div className="flex flex-col gap-3">
@@ -142,11 +163,11 @@ export function TriggerCards({ triggers, issues }: { triggers: Triggers; issues:
         return (
           <div key={trigger.id} className="border-input hover:border-primary/60 relative rounded-lg border transition-colors">
             <button type="button" onClick={() => triggers.open(trigger.id)} className="flex w-full gap-3 rounded-lg py-3 pr-11 pl-3.5 text-left">
-              <ChannelMark channel={flow.channel} className="mt-0.5 size-[18px]" />
+              <TriggerMark type={trigger.type} channel={flow.channel} className="mt-0.5 size-[18px]" />
               <span className="min-w-0">
                 <span className="text-muted-foreground block truncate text-xs">{name}</span>
                 <span className="mt-0.5 block text-sm leading-snug">{TRIGGERS[trigger.type].when}</span>
-                <span className={cn('mt-1.5 line-clamp-2 block text-xs break-words', missing ? 'text-[var(--flow-no)]' : 'text-muted-foreground')}>{triggerDetail(trigger.type, trigger.config)}</span>
+                <span className={cn('mt-1.5 line-clamp-2 block text-xs break-words', missing ? 'text-[var(--flow-no)]' : 'text-muted-foreground')}>{triggerDetail(trigger.type, trigger.config, contactOptions.nameOf)}</span>
               </span>
             </button>
             <DropdownMenu>
@@ -201,6 +222,15 @@ const isReady = ({ type, config }: FlowTrigger) =>
   !validateFlowForActivation({ name: '-', trigger_type: type, trigger_config: config, entry_node_id: null }, [])
     .some(({ scope, severity }) => scope === 'trigger' && severity === 'error');
 
+const CONTACT_TITLE: Record<ContactTriggerId, string> = {
+  contact_created: 'Quando um contato novo for criado',
+  custom_field_changed: 'Quando este campo do contato mudar',
+  system_field_changed: 'Quando este dado do contato mudar',
+  tag_added: 'Quando o contato receber',
+  tag_removed: 'Quando for tirada do contato',
+  contact_date: 'Quando chegar a data',
+};
+
 /** One trigger of the flow being edited, one question at a time. */
 export function EditorTriggerSetup({ trigger, account, look, issues, bodyClassName, footerClassName }: {
   trigger: FlowTrigger;
@@ -210,7 +240,7 @@ export function EditorTriggerSetup({ trigger, account, look, issues, bodyClassNa
   bodyClassName?: string;
   footerClassName?: string;
 }) {
-  const { flow, setState, openTriggers } = useFlowEditor();
+  const { flow, setState, openTriggers, contactOptions } = useFlowEditor();
   const onChange = (patch: Record<string, unknown>) =>
     setState((s) => ({
       ...s,
@@ -276,6 +306,16 @@ export function EditorTriggerSetup({ trigger, account, look, issues, bodyClassNa
     case 'first_inbound_message':
       steps = one('Quando alguém escrever pela primeira vez', 'dm', (
         <Block><p className="text-sm leading-relaxed">O fluxo começa na primeira mensagem de cada pessoa, seja qual for o texto. Não há nada para configurar.</p></Block>
+      ));
+      break;
+    case 'contact_created':
+    case 'custom_field_changed':
+    case 'system_field_changed':
+    case 'tag_added':
+    case 'tag_removed':
+    case 'contact_date':
+      steps = one(CONTACT_TITLE[type], 'dm', (
+        <ContactTriggerForm type={type} config={trigger.config} onChange={onChange} options={contactOptions} instagram={flow.channel === 'instagram'} />
       ));
       break;
     default:

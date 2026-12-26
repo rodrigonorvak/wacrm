@@ -37,6 +37,8 @@ import {
   waitDurationMs,
   type ConditionSubject,
   type AdTriggerConfig,
+  type ContactDateTriggerConfig,
+  type TagTriggerConfig,
   type FlowTrigger,
   type FlowTriggerType,
   type RefLinkTriggerConfig,
@@ -44,6 +46,7 @@ import {
   type InstagramCommentTriggerConfig,
   type WaitNodeConfig,
 } from "./types";
+import { conditionReady, conditionsOf, dateReady, isContactTrigger } from "./contact-trigger";
 import { flowTriggers } from "./triggers";
 
 export interface ValidationIssue {
@@ -250,6 +253,18 @@ function validateTrigger(
   if (trigger_type === "instagram_ad") {
     const { ads, ad_ids } = trigger_config as Partial<AdTriggerConfig>;
     if (ads === "chosen" && !ad_ids?.length) error("ad_ids", "Informe o número do anúncio.");
+  }
+  if (trigger_type === "custom_field_changed" && !trigger_config.field_id) error("field_id", "Escolha o campo que o fluxo vai acompanhar.");
+  if (trigger_type === "system_field_changed" && !trigger_config.field) error("field", "Escolha o campo que o fluxo vai acompanhar.");
+  if (trigger_type === "tag_added" || trigger_type === "tag_removed") {
+    const { tags, tag_ids } = trigger_config as Partial<TagTriggerConfig>;
+    if (tags === "chosen" && !tag_ids?.length) error("tag_ids", "Escolha a etiqueta.");
+  }
+  if (trigger_type === "contact_date" && !dateReady(trigger_config as Partial<ContactDateTriggerConfig>)) {
+    error("field_id", "Escolha a data do contato, quantos dias e o horário.");
+  }
+  if (isContactTrigger(trigger_type) && !conditionsOf(trigger_config).every(conditionReady)) {
+    error("conditions", "Complete as condições ou remova a que ficou vazia.");
   }
   // first_inbound_message has no config.
 

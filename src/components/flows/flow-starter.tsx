@@ -8,6 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TriggerId } from "@/lib/flows/triggers";
+import type { ChannelTriggerId } from "@/lib/flows/types";
 import { QUICK_STARTS, type QuickPreset } from "@/lib/flows/quick";
 import { cn } from "@/lib/utils";
 import { TRIGGERS, triggersOf } from "./triggers";
@@ -24,7 +25,7 @@ const GOALS: Record<Goal, string> = {
   trafego: "Levar para um link",
   atendimento: "Atender mais rápido",
 };
-const TRIGGER_ICON: Record<TriggerId, typeof MessageCircle> = {
+const TRIGGER_ICON: Record<ChannelTriggerId, typeof MessageCircle> = {
   instagram_comment: MessagesSquare,
   instagram_story_reply: CirclePlus,
   keyword: MessageSquareReply,

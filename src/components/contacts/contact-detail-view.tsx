@@ -297,12 +297,6 @@ export function ContactDetailView({
     setSavingCustom(true);
 
     try {
-      // Delete existing values and re-insert
-      await supabase
-        .from('contact_custom_values')
-        .delete()
-        .eq('contact_id', contactId);
-
       const rows = Object.entries(customValues)
         .filter(([, val]) => val.trim())
         .map(([fieldId, val]) => ({
@@ -310,11 +304,22 @@ export function ContactDetailView({
           custom_field_id: fieldId,
           value: val.trim(),
         }));
+      const cleared = Object.keys(customValues).filter((id) => !customValues[id].trim());
 
+      // Kept rows are updated in place: deleting everything first would make
+      // the flows that wait for a changed field see every field change.
       if (rows.length > 0) {
         const { error } = await supabase
           .from('contact_custom_values')
-          .insert(rows);
+          .upsert(rows, { onConflict: 'contact_id,custom_field_id' });
+        if (error) throw error;
+      }
+      if (cleared.length > 0) {
+        const { error } = await supabase
+          .from('contact_custom_values')
+          .delete()
+          .eq('contact_id', contactId)
+          .in('custom_field_id', cleared);
         if (error) throw error;
       }
 
