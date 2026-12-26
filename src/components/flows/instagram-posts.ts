@@ -1,0 +1,59 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+export interface InstagramPost {
+  id: string;
+  caption: string | null;
+  permalink: string;
+  thumbnail: string | null;
+}
+export interface InstagramProfile {
+  username: string | null;
+  picture: string | null;
+}
+interface PostsState {
+  posts: InstagramPost[];
+  after: string | null;
+  profile: InstagramProfile;
+  loading: boolean;
+  error: string | null;
+}
+
+const NO_PROFILE: InstagramProfile = { username: null, picture: null };
+const FAILED = 'Não foi possível carregar as publicações.';
+
+async function fetchPosts(after?: string): Promise<PostsState> {
+  try {
+    const response = await fetch(`/api/integrations/instagram/posts${after ? `?after=${encodeURIComponent(after)}` : ''}`);
+    const json = await response.json();
+    if (!response.ok) throw new Error(json.error || FAILED);
+    return { posts: json.posts, after: json.after, profile: json.profile ?? NO_PROFILE, loading: false, error: null };
+  } catch (error) {
+    const reason = error instanceof SyntaxError || error instanceof TypeError ? FAILED : (error as Error).message;
+    return { posts: [], after: null, profile: NO_PROFILE, loading: false, error: reason };
+  }
+}
+
+/** Read once per screen and handed to the form and to the phone. */
+export function useInstagramPosts(enabled = true) {
+  const [state, setState] = useState<PostsState>({ posts: [], after: null, profile: NO_PROFILE, loading: true, error: null });
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void fetchPosts().then((next) => live && setState(next));
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+  const more = async () => {
+    if (!state.after || state.loading) return;
+    setState((s) => ({ ...s, loading: true }));
+    const next = await fetchPosts(state.after);
+    setState((s) => next.error
+      ? { ...s, loading: false, error: next.error }
+      : { ...next, profile: s.profile, posts: [...s.posts, ...next.posts.filter((post) => !s.posts.some(({ id }) => id === post.id))] });
+  };
+  return { ...state, more };
+}
+export type InstagramPosts = ReturnType<typeof useInstagramPosts>;

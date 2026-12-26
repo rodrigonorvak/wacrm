@@ -142,7 +142,7 @@ export type ConditionOperator =
   | "present"
   | "absent";
 
-export type ConditionSubject = "var" | "tag" | "contact_field";
+export type ConditionSubject = "var" | "tag" | "contact_field" | "instagram_follows";
 
 /**
  * Routes the run based on a predicate over the contact's tags,
@@ -154,6 +154,7 @@ export interface ConditionNodeConfig {
   /**
    * For `var`: the key in flow_runs.vars.
    * For `tag`: the tag UUID (matched against contact_tags).
+   * For `instagram_follows`: empty, there is nothing to compare.
    * For `contact_field`: one of 'name' | 'email' | 'phone' | 'company'.
    */
   subject_key: string;
@@ -242,7 +243,43 @@ export interface KeywordTriggerConfig {
 // the no-empty-object-type lint rule.
 export type FirstInboundTriggerConfig = Record<string, never>;
 
+/** Someone commented on a post of the connected Instagram account. */
+export interface InstagramCommentTriggerConfig {
+  posts: "any" | "chosen";
+  media: { id: string; caption: string | null; permalink: string }[];
+  words: "any" | "chosen";
+  keywords: string[];
+  /** Accepts one wrong letter per word. On when missing. */
+  typos?: boolean;
+  /** One of them, at random, answers the comment in public. */
+  public_replies: string[];
+  /** The same words sent by direct message start the flow too. */
+  also_dm?: boolean;
+}
+
+/** Someone answered a story. No words = any answer. */
+export interface StoryReplyTriggerConfig {
+  keywords?: string[];
+  typos?: boolean;
+}
+
+/** The comment a run started on. Instagram allows one message for it. */
+export interface CommentToAnswer {
+  id: string;
+  answered: boolean;
+}
+
+export type FlowTriggerType =
+  | "keyword"
+  | "first_inbound_message"
+  | "instagram_comment"
+  | "instagram_story_reply"
+  /** Nothing starts it by itself: no trigger was chosen yet. */
+  | "manual";
+
 export type FlowTriggerConfig =
+  | { trigger_type: "instagram_story_reply"; config: StoryReplyTriggerConfig }
+  | { trigger_type: "instagram_comment"; config: InstagramCommentTriggerConfig }
   | { trigger_type: "keyword"; config: KeywordTriggerConfig }
   | { trigger_type: "first_inbound_message"; config: FirstInboundTriggerConfig }
   | { trigger_type: "manual"; config: Record<string, never> };
@@ -267,7 +304,7 @@ export interface FlowRow {
   name: string;
   description: string | null;
   status: "draft" | "active" | "archived";
-  trigger_type: "keyword" | "first_inbound_message" | "manual";
+  trigger_type: FlowTriggerType;
   trigger_config: KeywordTriggerConfig | FirstInboundTriggerConfig | Record<string, unknown>;
   entry_node_id: string | null;
   fallback_policy: FlowFallbackPolicy;
@@ -338,6 +375,8 @@ export interface FlowRunRow {
   last_advanced_at: string;
   ended_at: string | null;
   end_reason: string | null;
+  /** Not a column: only while the run is starting. */
+  comment?: CommentToAnswer;
 }
 
 // ============================================================
@@ -378,6 +417,8 @@ export type ParsedInbound =
       text: string;
       /** Meta's `messages[0].id` — used for idempotency. */
       meta_message_id: string;
+      /** Written as an answer to a story of the company. */
+      story_reply?: boolean;
     }
   | {
       kind: "interactive_reply";

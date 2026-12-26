@@ -1,21 +1,27 @@
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
-import { sendInstagramMessage, type InstagramOutgoing } from './send'
+import type { CommentToAnswer } from '@/lib/flows/types'
+import { sendInstagramCommentMessage, sendInstagramMessage, type InstagramOutgoing } from './send'
 
 interface FlowMessage {
   accountId: string
   conversationId: string
   contactId: string
+  /** The run started on a comment: its first message goes as the answer to it. */
+  comment?: CommentToAnswer
 }
 
 /** Sends a flow message and saves it as the bot's. Same result as the WhatsApp senders. */
 async function deliver(
-  { accountId, conversationId, contactId }: FlowMessage,
+  { accountId, conversationId, contactId, comment }: FlowMessage,
   outgoing: InstagramOutgoing,
   row: { content_type: string; content_text: string | null; media_url?: string; interactive_payload?: InteractiveMessagePayload },
   preview: string,
 ): Promise<{ whatsapp_message_id: string }> {
-  const messageId = await sendInstagramMessage(accountId, contactId, outgoing)
+  const messageId = comment && !comment.answered
+    ? await sendInstagramCommentMessage(accountId, contactId, comment.id, outgoing)
+    : await sendInstagramMessage(accountId, contactId, outgoing)
+  if (comment) comment.answered = true
   const db = supabaseAdmin()
   // Instagram's own copy of the message may have been saved first: this one wins.
   const { error } = await db.from('messages').upsert(

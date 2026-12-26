@@ -32,6 +32,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { confirmAction } from "@/components/ui/confirm-dialog";
+import { TRIGGERS, triggerDetail } from "@/components/flows/triggers";
+import { NO_TRIGGER, newTrigger, type TriggerId } from "@/lib/flows/triggers";
+import type { FlowTriggerType } from "@/lib/flows/types";
 
 /**
  * Flows list page.
@@ -47,7 +50,7 @@ interface FlowRow {
   name: string;
   description: string | null;
   status: "draft" | "active" | "archived";
-  trigger_type: "keyword" | "first_inbound_message" | "manual";
+  trigger_type: FlowTriggerType;
   trigger_config: { keywords?: string[] } | Record<string, unknown>;
   execution_count: number;
   last_executed_at: string | null;
@@ -129,17 +132,16 @@ export default function FlowsPage() {
     };
   }, []);
 
-  async function handleCreate(name: string) {
+  async function handleCreate(trigger?: TriggerId) {
     setCreating(true);
     try {
       const res = await fetch("/api/flows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
+          name: "Sem título",
           channel,
-          trigger_type: "keyword",
-          trigger_config: { keywords: [] },
+          ...(trigger ? newTrigger(trigger) : NO_TRIGGER),
         }),
       });
       if (!res.ok) throw new Error(`Não foi possível criar: ${res.status}`);
@@ -207,13 +209,15 @@ export default function FlowsPage() {
     }
   }
 
-  const starter = channel !== "messenger" && (
+  const starter = (inDialog: boolean) => channel !== "messenger" && (
     <FlowStarter
       channel={channel}
       templates={templates}
       canCreate={canCreate}
       creating={creating}
       onUse={handleUseTemplate}
+      onQuick={(start, preset) => router.push(`/flows/quick?inicio=${start}&modelo=${preset}`)}
+      inDialog={inDialog}
       onBlank={handleCreate}
     />
   );
@@ -296,7 +300,7 @@ export default function FlowsPage() {
           {[0, 1, 2].map((i) => <div key={i} className="crm-skeleton h-16 !rounded-none" />)}
         </div>
       ) : flows.length === 0 ? (
-        starter
+        starter(false)
       ) : (
         <div className="overflow-hidden rounded-2xl bg-card">
           <div className={`${ROW} h-10 border-b border-border text-xs text-muted-foreground max-lg:hidden`}>
@@ -324,11 +328,11 @@ export default function FlowsPage() {
         </div>
       )}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto p-0 sm:max-w-5xl sm:p-0">
+        <DialogContent className="max-h-[92dvh] overflow-hidden p-0 sm:max-w-5xl sm:rounded-xl sm:p-0">
           <DialogHeader className="sr-only">
             <DialogTitle>{t("createTitle")}</DialogTitle>
           </DialogHeader>
-          {starter}
+          {starter(true)}
         </DialogContent>
       </Dialog>
     </div>
@@ -419,5 +423,6 @@ function describeTrigger(flow: FlowRow, t: ReturnType<typeof useTranslations>): 
   if (flow.trigger_type === "first_inbound_message") {
     return t("triggerFirstInbound");
   }
-  return t("triggerManual");
+  if (flow.trigger_type === "manual") return "Sem gatilho";
+  return `${TRIGGERS[flow.trigger_type].name}: ${triggerDetail(flow.trigger_type, flow.trigger_config)}`;
 }

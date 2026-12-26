@@ -21,6 +21,17 @@ export interface InstagramMessagingEvent {
   postback?: { mid?: string; title?: string; payload?: string }
   read?: { mid?: string }
   message_edit?: { mid?: string; text?: string; num_edit?: number | string }
+  comment?: InstagramComment
+}
+
+/** A comment on a post, as it comes inside `entry[].changes[]`. */
+export interface InstagramComment {
+  id: string
+  text?: string
+  /** Only in answers to another comment. */
+  parent_id?: string
+  from?: { id?: string; username?: string }
+  media?: { id?: string; original_media_id?: string }
 }
 
 export interface IncomingEvent {
@@ -34,7 +45,8 @@ export interface IncomingEvent {
  * dropped by the database. Null = nothing the CRM uses.
  */
 export function eventKey(event: InstagramMessagingEvent): string | null {
-  const { message, reaction, postback, read, message_edit: edit } = event
+  const { message, reaction, postback, read, message_edit: edit, comment } = event
+  if (comment?.id) return `comment:${comment.id}`
   if (message?.mid) return message.is_deleted ? `deleted:${message.mid}` : `message:${message.mid}`
   if (reaction?.mid) {
     return `reaction:${reaction.mid}:${event.sender?.id}:${reaction.action}:${event.timestamp}`
@@ -53,7 +65,22 @@ export function parseInstagramWebhook(body: unknown): IncomingEvent[] {
   if (object !== 'instagram' || !Array.isArray(entry)) return []
   const events: IncomingEvent[] = []
   for (const item of entry) {
-    if (typeof item?.id !== 'string' || !Array.isArray(item.messaging)) continue
+    if (typeof item?.id !== 'string') continue
+    for (const change of Array.isArray(item.changes) ? item.changes : []) {
+      // Meta names the id differently depending on the kind of login.
+      const id = change?.value?.id ?? change?.value?.comment_id
+      if (change?.field !== 'comments' || typeof id !== 'string') continue
+      const { text, parent_id, from, media } = change.value as InstagramComment
+      events.push({
+        externalAccountId: item.id,
+        key: `comment:${id}`.slice(0, 1000),
+        payload: {
+          timestamp: typeof item.time === 'number' ? item.time * (item.time < 1e12 ? 1000 : 1) : undefined,
+          comment: { id, text, parent_id, from, media },
+        },
+      })
+    }
+    if (!Array.isArray(item.messaging)) continue
     for (const payload of item.messaging as InstagramMessagingEvent[]) {
       if (!payload || typeof payload !== 'object') continue
       const key = eventKey(payload)
@@ -148,7 +175,10 @@ export function flowInput(event: InstagramMessagingEvent): ParsedInbound | null 
   const attachments = message.attachments ?? []
   // Mentioning the company in a story is not writing to it.
   if (!message.text && attachments.length > 0 && attachments.every(({ type }) => type === 'story_mention')) return null
-  return { kind: 'text', text: message.text ?? '', meta_message_id: message.mid }
+  return {
+    kind: 'text', text: message.text ?? '', meta_message_id: message.mid,
+    ...(message.reply_to?.story ? { story_reply: true } : {}),
+  }
 }
 
 const PREVIEW: Record<string, string> = {

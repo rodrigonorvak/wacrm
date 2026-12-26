@@ -84,7 +84,7 @@ export function FlowEditorShell({ initialFlow, initialNodes }: Props) {
           view={effectiveView}
           onViewChange={isMobile ? undefined : choose}
         />
-        <div className="relative min-h-0 flex-1 overflow-hidden bg-background max-lg:rounded-b-3xl">
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--flow-board)] max-lg:rounded-b-3xl">
           {effectiveView === "canvas" ? (
             <FlowCanvas />
           ) : (

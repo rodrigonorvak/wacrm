@@ -39,8 +39,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyNodeChanges,
-  Background,
-  BackgroundVariant,
   MarkerType,
   MiniMap,
   Panel,
@@ -83,7 +81,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useFlowEditor } from './flow-editor-state';
 import { FlowNodeCard, NODE_WIDTH, estimateNodeHeight, type NodeData } from './flow-node-card';
-import { TriggerPanel } from './trigger-panel';
+import { FIRST_STEP, FIRST_STEP_HEIGHT, FirstStepCard, type FirstStepData } from './first-step';
+import { TriggerSidePanel } from './trigger-side-panel';
 import { NodeConfigForm, useUserTags } from './forms/node-config-form';
 
 // dagre needs a height before the browser has measured the card.
@@ -93,7 +92,7 @@ const LAYOUT = { direction: 'LR', rankSep: 90, nodeSep: 50 } as const;
 const MINIMAP_FROM = 9;
 const PANEL_WIDTH = 360;
 
-const NODE_TYPES = { flow: FlowNodeCard };
+const NODE_TYPES = { flow: FlowNodeCard, first: FirstStepCard };
 
 // ============================================================
 // Root canvas
@@ -123,6 +122,10 @@ function FlowCanvasInner() {
     updateNodePositions,
     removeNode,
     flashKey,
+    addNode,
+    triggerView,
+    openTriggers,
+    issues,
   } = useFlowEditor();
   const reactFlow = useReactFlow();
   const builderNodes = state.nodes;
@@ -180,6 +183,7 @@ function FlowCanvasInner() {
       return {
         id: n.node_key,
         type: 'flow',
+        deletable: !(n.node_type === 'start' && n.node_key === entryNodeId),
         position: {
           x: fallback?.x ?? n.position_x ?? 0,
           y: fallback?.y ?? n.position_y ?? 0,
@@ -231,6 +235,40 @@ function FlowCanvasInner() {
     return rfEdges;
   }, [builderNodes]);
 
+  // An unconnected "Quando…" offers its first step right on the board.
+  const start = builderNodes.find((n) => n.node_type === 'start' && n.node_key === entryNodeId);
+  const startLeadsTo = builderNodes.find((n) => n.node_key === start?.config.next_node_key);
+  const startCard = rfNodes.find((n) => n.id === start?.node_key);
+  const firstAt = startCard && { x: startCard.position.x + NODE_WIDTH + 110, y: startCard.position.y };
+  const pickFirstStep = (type: NodeType) => {
+    if (!start || !firstAt) return;
+    const key = addNode(type);
+    updateNodePosition(key, firstAt.x, firstAt.y);
+    updateNodeConfig(start.node_key, { next_node_key: key });
+    openTriggers(null);
+    setSelectedNodeKey(key);
+  };
+  const offerFirst = Boolean(start && firstAt && !startLeadsTo && builderNodes.length === 1);
+  const boardNodes: RfNode[] = offerFirst
+    ? [...rfNodes, {
+        id: FIRST_STEP, type: 'first', position: firstAt!, draggable: false, selectable: false, deletable: false,
+        // Not in the state React Flow writes sizes to, so it comes with one.
+        measured: { width: NODE_WIDTH, height: FIRST_STEP_HEIGHT },
+        data: { onPick: pickFirstStep } satisfies FirstStepData,
+      }]
+    : rfNodes;
+  const boardEdges: RfEdge[] = offerFirst
+    ? [...rfEdges, {
+        id: FIRST_STEP, source: start!.node_key, sourceHandle: 'next', target: FIRST_STEP, deletable: false, selectable: false,
+        style: { stroke: 'var(--flow-line)', strokeWidth: 2 },
+      }]
+    : rfEdges;
+
+  const openStep = (key: string) => {
+    openTriggers(null);
+    setSelectedNodeKey(key);
+  };
+
   const handleNodesChange = useCallback(
     (changes: NodeChange<RfNode<NodeData>>[]) => {
       setRfNodes((nodes) => applyNodeChanges(changes, nodes));
@@ -269,7 +307,12 @@ function FlowCanvasInner() {
 
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, node: RfNode<NodeData>) => {
-      setSelectedNodeKey(node.id);
+      if (node.id === FIRST_STEP) return;
+      const isStart = node.data.node.node_type === 'start' && node.data.isEntry;
+      setSelectedNodeKey(isStart ? null : node.id);
+      if (!isStart) openTriggers(null);
+      // Its own buttons open a trigger or the window to add one.
+      else if (!(_event.target as HTMLElement).closest('button')) openTriggers('list');
       // Slide the canvas when the panel would open on top of the card.
       const root = document.querySelector('.react-flow')?.getBoundingClientRect();
       if (!root) return;
@@ -279,7 +322,7 @@ function FlowCanvasInner() {
       const view = reactFlow.getViewport();
       void reactFlow.setViewport({ ...view, x: view.x + hidden }, { duration: 250 });
     },
-    [reactFlow]
+    [reactFlow, openTriggers]
   );
 
   // Drag-to-connect: React-Flow fires onConnect when the user drops a
@@ -388,6 +431,8 @@ function FlowCanvasInner() {
     requestAnimationFrame(() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 }));
   }, [builderNodes, reactFlow, setState]);
 
+  const panelOpen = triggerView !== null || selectedNode !== null;
+
   if (rfNodes.length === 0) {
     return (
       <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 text-sm">
@@ -401,8 +446,8 @@ function FlowCanvasInner() {
     <>
       <div className="h-full w-full overflow-hidden">
         <ReactFlow
-          nodes={rfNodes}
-          edges={rfEdges}
+          nodes={boardNodes as RfNode<NodeData>[]}
+          edges={boardEdges}
           nodeTypes={NODE_TYPES}
           fitView
           fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
@@ -410,7 +455,10 @@ function FlowCanvasInner() {
           onNodesChange={handleNodesChange}
           onNodeDragStop={handleNodeDragStop}
           onNodeClick={handleNodeClick}
-          onPaneClick={() => setSelectedNodeKey(null)}
+          onPaneClick={() => {
+            setSelectedNodeKey(null);
+            openTriggers(null);
+          }}
           onConnect={handleConnect}
           onNodesDelete={handleNodesDelete}
           onEdgesDelete={handleEdgesDelete}
@@ -426,13 +474,11 @@ function FlowCanvasInner() {
           minZoom={0.2}
           maxZoom={1.5}
         >
-          {/* Dot grid, matching the design's faint canvas backdrop. */}
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={22}
-            size={1.4}
-            color="var(--input)"
-          />
+          {!panelOpen && (
+            <Panel position="top-center" className="!m-0">
+              <p className="text-muted-foreground rounded-b-md bg-[var(--flow-tabs)]/60 px-4 py-1.5 text-[13px]">Toque no passo para editar</p>
+            </Panel>
+          )}
           {builderNodes.length >= MINIMAP_FROM && (
             <MiniMap
               pannable
@@ -467,6 +513,7 @@ function FlowCanvasInner() {
         </ReactFlow>
       </div>
 
+      <TriggerSidePanel issues={issues.filter((i) => i.scope === 'trigger')} next={startLeadsTo} onOpenStep={openStep} />
       <NodePanel
         key={selectedNodeKey}
         node={selectedNode}
@@ -497,7 +544,7 @@ function ToolButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="text-foreground flex size-10 bg-[var(--flow-card)] hover:brightness-95 items-center justify-center self-end rounded-xl shadow-[0_2px_8px_rgb(15_23_42_/_10%)] transition-colors [&_svg]:size-[18px]"
+      className="text-foreground flex size-10 bg-[var(--flow-card)] hover:brightness-95 items-center justify-center self-end rounded-md border-input border transition-colors [&_svg]:size-[18px]"
     >
       {children}
     </button>
@@ -529,9 +576,7 @@ function NodePanel({
   onSetEntry: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
-  const { state, setState, issues } = useFlowEditor();
   if (!node) return null;
-  const isStart = node.node_type === 'start';
   return (
     <aside
       aria-label={t(`nodes.${node.node_type}.label`)}
@@ -543,7 +588,7 @@ function NodePanel({
       <header className="flex items-start gap-3 px-5 pt-5 pb-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">
-            {isStart ? t('whenLabel') : t(`nodes.${node.node_type}.label`)}
+            {t(`nodes.${node.node_type}.label`)}
           </h2>
           <p className="text-muted-foreground mt-0.5 text-[13px]">
             {t(`nodes.${node.node_type}.blurb`)}
@@ -560,15 +605,6 @@ function NodePanel({
       </header>
 
       <div className="@container flex flex-1 flex-col gap-4 overflow-y-auto px-5 pt-1 pb-4 [&_[data-slot=select-trigger]]:w-full">
-        {isStart && (
-          <TriggerPanel
-            bare
-            state={state}
-            setState={setState}
-            triggerIssues={issues.filter((i) => i.scope === 'trigger')}
-            t={t}
-          />
-        )}
         <NodeConfigForm
           node={node}
           allNodes={allNodes}

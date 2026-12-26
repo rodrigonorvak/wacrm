@@ -1,8 +1,16 @@
 "use client";
 
+/** "Modelos": ready automations by goal and by trigger, or a blank start. */
+
 import { useState } from "react";
-import { ArrowRight, ChevronRight, List, Loader2 } from "lucide-react";
+import { CirclePlus, FileText, Loader2, MessageCircle, MessageSquareReply, MessagesSquare, Plus, Search, Zap } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { TriggerId } from "@/lib/flows/triggers";
+import type { QuickPreset } from "@/lib/flows/quick";
 import { cn } from "@/lib/utils";
+import { TRIGGERS, triggersOf } from "./triggers";
 
 export interface FlowTemplateOption {
   slug: string;
@@ -10,155 +18,170 @@ export interface FlowTemplateOption {
   description: string;
 }
 
-type Line =
-  | { from: "client" | "bot" | "note"; text: string }
-  | { from: "options"; items: string[]; picked: number }
-  | { from: "list"; label: string };
-
-/** Short version of what each template does, as the customer sees it. */
-const CHATS: Record<string, Line[]> = {
-  welcome_menu: [
-    { from: "client", text: "Oi" },
-    { from: "bot", text: "Olá! Boas-vindas ao atendimento. Você já é cliente ou está chegando agora?" },
-    { from: "options", items: ["Já sou cliente", "Novo cliente"], picked: 1 },
-    { from: "client", text: "Novo cliente" },
-    { from: "note", text: "Conversa passada para a equipe" },
-  ],
-  faq_bot: [
-    { from: "client", text: "Tenho uma dúvida" },
-    { from: "bot", text: "Como posso ajudar?" },
-    { from: "list", label: "Ver assuntos" },
-    { from: "client", text: "Horários de atendimento" },
-    { from: "bot", text: "Atendemos de segunda a sexta, das 9h às 18h." },
-  ],
-  lead_capture: [
-    { from: "client", text: "Olá, vi o anúncio" },
-    { from: "bot", text: "Qual é o seu nome?" },
-    { from: "client", text: "Marina" },
-    { from: "bot", text: "Obrigado, Marina! Qual é o seu e-mail de trabalho?" },
-    { from: "client", text: "marina@exemplo.com" },
-    { from: "note", text: "Dados enviados para a equipe" },
-  ],
+type Goal = "seguidores" | "trafego" | "atendimento";
+const GOALS: Record<Goal, string> = {
+  seguidores: "Ganhar seguidores",
+  trafego: "Levar para um link",
+  atendimento: "Atender mais rápido",
+};
+const TRIGGER_ICON: Record<TriggerId, typeof MessageCircle> = {
+  instagram_comment: MessagesSquare,
+  instagram_story_reply: CirclePlus,
+  keyword: MessageSquareReply,
+  first_inbound_message: MessageCircle,
 };
 
-/** Instagram has buttons where WhatsApp has a list. */
-const INSTAGRAM_FAQ: Line[] = [
-  { from: "client", text: "Tenho uma dúvida" },
-  { from: "bot", text: "Como posso ajudar?" },
-  { from: "options", items: ["Horários", "Preços", "Reembolso"], picked: 0 },
-  { from: "client", text: "Horários" },
-  { from: "bot", text: "Atendemos de segunda a sexta, das 9h às 18h." },
-];
-
-/** Plays the conversation once; changing the template plays the new one. */
-export function ChatPreview({ slug, channel = "whatsapp" }: { slug: string; channel?: "whatsapp" | "instagram" }) {
-  const instagram = channel === "instagram";
-  const lines = instagram && slug === "faq_bot" ? INSTAGRAM_FAQ : CHATS[slug];
-  if (!lines) return null;
-  return (
-    <div key={slug} data-channel={channel} className="flex flex-col justify-end gap-1.5" role="img" aria-label={`Exemplo da conversa no ${instagram ? "Instagram" : "WhatsApp"}`}>
-      {lines.map((line, index) => {
-        const style = { "--i": index } as React.CSSProperties;
-        if (line.from === "note") {
-          return <p key={index} style={style} className="chat-step mx-auto mt-2 rounded-lg bg-[#fdf3c8] px-3 py-1.5 text-center text-xs text-[#54450f]">{line.text}</p>;
-        }
-        if (line.from === "options") {
-          return (
-            <div key={index} style={style} className={cn("chat-step flex gap-1", instagram ? "flex-wrap gap-1.5" : "w-[82%] flex-col")}>
-              {line.items.map((item, i) => (
-                <span key={item} style={{ "--i": index } as React.CSSProperties} className={cn("wa-in wa-link px-3 py-2 text-center text-sm font-medium", instagram ? "rounded-full" : "rounded-lg", i === line.picked && "chat-picked")}>{item}</span>
-              ))}
-            </div>
-          );
-        }
-        if (line.from === "list") {
-          return (
-            <span key={index} style={style} className="chat-step flex w-[82%] items-center justify-center gap-2 wa-in wa-link rounded-lg px-3 py-2 text-sm font-medium">
-              <List className="size-4" aria-hidden /> {line.label}
-            </span>
-          );
-        }
-        return (
-          <p key={index} style={style} className={cn(
-            "chat-step w-fit max-w-[82%] px-3 py-2 text-sm leading-5",
-            instagram ? "rounded-2xl" : "rounded-xl",
-            // Seen from the customer's phone: what they wrote is on the right.
-            line.from === "client" ? "wa-out self-end rounded-tr-sm" : "wa-in rounded-tl-sm",
-          )}>{line.text}</p>
-        );
-      })}
-    </div>
-  );
+interface Card {
+  id: string;
+  name: string;
+  description: string;
+  goal: Goal;
+  trigger: TriggerId;
+  /** Opens the single form; the others are copied as a ready flow. */
+  quick?: QuickPreset;
 }
 
-export function FlowStarter({ channel, templates, canCreate, creating, onUse, onBlank, className }: {
+const QUICK: Card[] = [
+  { id: "q1", name: "Só recebe quem segue a página", description: "Quem comenta a palavra recebe o material no Direct depois de seguir você.", goal: "seguidores", trigger: "instagram_comment", quick: "follow" },
+  { id: "q2", name: "Enviar um link para quem comentar", description: "Responde o comentário na publicação e manda o link no Direct.", goal: "trafego", trigger: "instagram_comment", quick: "link" },
+  { id: "q3", name: "Responder quem reage ao story", description: "A pessoa responde ao story e a conversa continua sozinha no Direct.", goal: "trafego", trigger: "instagram_story_reply", quick: "link" },
+  { id: "q4", name: "Material por palavra no Direct", description: "A pessoa envia a palavra, segue a página e recebe o arquivo.", goal: "seguidores", trigger: "keyword", quick: "follow" },
+];
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function FlowStarter({ channel, templates, canCreate, creating, onUse, onQuick, onBlank, inDialog }: {
   channel: "whatsapp" | "instagram";
   templates: FlowTemplateOption[];
   canCreate: boolean;
   creating: boolean;
   onUse: (slug: string) => void;
-  onBlank: (name: string) => void;
-  className?: string;
+  onQuick: (start: TriggerId, preset: QuickPreset) => void;
+  /** A flow on the board, with the trigger already chosen or not. */
+  onBlank: (trigger?: TriggerId) => void;
+  inDialog?: boolean;
 }) {
-  const [active, setActive] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const current = active ?? templates[0]?.slug ?? "welcome_menu";
+  const [filter, setFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const instagram = channel === "instagram";
+  const cards: Card[] = [
+    ...(instagram ? QUICK : []),
+    ...templates.map((template): Card => ({
+      id: template.slug, name: template.name, description: template.description, goal: "atendimento", trigger: "keyword",
+    })),
+  ];
+  const wanted = plain(query.trim());
+  const shown = cards.filter((card) =>
+    (!filter || card.goal === filter || card.trigger === filter) &&
+    (!wanted || plain(`${card.name} ${card.description}`).includes(wanted)));
+  const goals = (Object.keys(GOALS) as Goal[]).filter((goal) => cards.some((card) => card.goal === goal));
+  const byTrigger = triggersOf(channel).filter((id) => cards.some((card) => card.trigger === id));
+  const disabled = creating || !canCreate;
+
+  const item = (id: string | null, label: string) => (
+    <button
+      key={label} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
+      className={cn("min-h-9 shrink-0 rounded-md px-2.5 py-1.5 text-left text-sm", filter === id ? "bg-[var(--flow-tabs)]" : "hover:bg-[var(--flow-block)]")}
+    >
+      {label}
+    </button>
+  );
+  const grid = (list: Card[]) => (
+    <ul className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+      {list.map((card) => (
+        <li key={card.id}>
+          <button
+            type="button" disabled={disabled}
+            onClick={() => (card.quick ? onQuick(card.trigger, card.quick) : onUse(card.id))}
+            className="border-input enabled:hover:border-primary flex h-full min-h-48 w-full flex-col rounded-md border p-4 text-left transition-colors disabled:opacity-60"
+          >
+            <span className="text-lg leading-snug font-semibold text-balance">{card.name}</span>
+            <span className="text-muted-foreground mt-1.5 mb-5 text-sm leading-snug">{card.description}</span>
+            <span className="text-muted-foreground mt-auto flex items-center gap-1.5 text-[13px]">
+              {card.quick ? <Zap className="size-3.5" aria-hidden /> : <FileText className="size-3.5" aria-hidden />}
+              {card.quick ? "Automação rápida" : "Fluxo pronto"}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  const everything = !filter && !wanted;
+  const quick = shown.filter((card) => card.quick);
+  const rest = shown.filter((card) => !card.quick);
 
   return (
-    <div className={cn("grid overflow-hidden rounded-3xl bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]", className)}>
-      <div className="flex flex-col p-6 lg:p-9">
-        <h2 className="max-w-[18ch] text-3xl leading-[1.1] font-semibold tracking-tight text-foreground max-lg:text-2xl">Escolha como a conversa começa</h2>
-        <p className="mt-3 max-w-[46ch] text-[15px] text-muted-foreground">O cliente escreve no {channel === "instagram" ? "Direct" : "WhatsApp"} e o fluxo responde, pergunta e passa para a equipe.</p>
-        <ul className="mt-7 -mx-3 space-y-1">
-          {templates.map((template) => {
-            const selected = template.slug === current;
-            return (
-              <li key={template.slug}>
-                <button
-                  type="button"
-                  disabled={creating || !canCreate}
-                  onMouseEnter={() => setActive(template.slug)}
-                  onFocus={() => setActive(template.slug)}
-                  onClick={() => onUse(template.slug)}
-                  className={cn("group flex w-full items-center gap-4 rounded-2xl px-4 py-3.5 text-left transition-colors disabled:cursor-not-allowed", selected ? "bg-muted" : "hover:bg-muted/60")}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-foreground">{template.name}</span>
-                    <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{template.description}</span>
-                  </span>
-                  <span className={cn("flex shrink-0 items-center gap-1 text-sm font-semibold text-primary transition-all duration-200", selected ? "opacity-100" : "-translate-x-2 opacity-0 max-lg:translate-x-0 max-lg:opacity-100")}>
-                    <span className="max-sm:sr-only">Usar</span> <ChevronRight className="size-4" aria-hidden />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <form
-          className="mt-auto pt-8"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (name.trim()) onBlank(name.trim());
-          }}
-        >
-          <label htmlFor="flow-name" className="text-sm font-medium text-foreground">Ou comece do zero</label>
-          <div className="mt-2 flex items-center gap-2">
-            <input
-              id="flow-name"
-              value={name}
-              disabled={!canCreate}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Nome do fluxo"
-              className="h-11 min-w-0 flex-1 rounded-full bg-muted px-5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-primary/15"
-            />
-            <button type="submit" aria-label="Criar fluxo em branco" disabled={!name.trim() || creating || !canCreate} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-all hover:bg-primary-hover disabled:opacity-40">
-              {creating ? <Loader2 className="size-5 animate-spin" /> : <ArrowRight className="size-5" />}
-            </button>
+    <div className={cn("flex flex-col bg-[var(--flow-card)]", inDialog ? "h-[min(760px,88dvh)]" : "min-h-[560px] overflow-hidden rounded-2xl")}>
+      <header className={cn("border-border flex h-16 shrink-0 items-center gap-3 border-b px-5", inDialog && "pr-16")}>
+        <h2 className="flex-1 text-xl font-semibold">Modelos</h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={disabled}
+            className="border-input hover:border-primary flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors disabled:opacity-50"
+          >
+            {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+            Começar do zero
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[300px] rounded-lg p-1.5">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-normal">Comece com um gatilho</DropdownMenuLabel>
+              {triggersOf(channel).map((id) => {
+                const Icon = TRIGGER_ICON[id];
+                return (
+                  <DropdownMenuItem
+                    key={id} className="gap-3 py-2.5 text-sm"
+                    onClick={() => (instagram && id !== "first_inbound_message" ? onQuick(id, "link") : onBlank(id))}
+                  >
+                    <Icon className="size-5" strokeWidth={1.6} /> {TRIGGERS[id].name}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-normal">Crie do seu jeito</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => onBlank()} className="gap-3 py-2.5 text-sm">
+                <FileText className="size-5" strokeWidth={1.6} /> Começar do zero
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-4 pb-6">
+        <label className="border-input focus-within:border-primary flex h-10 shrink-0 items-center gap-2.5 rounded-md border px-3">
+          <Search className="text-muted-foreground size-4" aria-hidden />
+          <span className="sr-only">Buscar modelos</span>
+          <input
+            type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            placeholder={`Buscar modelos do ${instagram ? "Instagram" : "WhatsApp"}…`}
+            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </label>
+        <div className="mt-6 grid gap-6 lg:grid-cols-[210px_minmax(0,1fr)]">
+          <nav aria-label="Filtrar modelos" className="flex flex-col max-lg:-mx-5 max-lg:flex-row max-lg:gap-1 max-lg:overflow-x-auto max-lg:px-5">
+            {item(null, "Todos os modelos")}
+            <p className="px-2.5 pt-6 pb-2 text-[15px] font-medium max-lg:hidden">Por objetivo</p>
+            {goals.map((goal) => item(goal, GOALS[goal]))}
+            {byTrigger.length > 1 && (
+              <>
+                <p className="px-2.5 pt-6 pb-2 text-[15px] font-medium max-lg:hidden">Por gatilho</p>
+                {byTrigger.map((id) => item(id, TRIGGERS[id].name))}
+              </>
+            )}
+          </nav>
+          <div>
+            {shown.length === 0 ? (
+              <p className="text-muted-foreground py-14 text-center text-sm">Nenhum modelo com essa busca.</p>
+            ) : everything && quick.length > 0 ? (
+              <>
+                <h3 className="mb-4 text-lg font-semibold">Recomendados</h3>
+                {grid(quick)}
+                {rest.length > 0 && <><h3 className="mt-8 mb-4 text-lg font-semibold">Mais modelos</h3>{grid(rest)}</>}
+              </>
+            ) : grid(shown)}
           </div>
-        </form>
-      </div>
-      <div className={cn(channel === "whatsapp" ? "inbox-chat-surface" : "bg-muted/50", "flex min-h-[440px] flex-col justify-center px-6 py-8 max-lg:order-first max-lg:min-h-[360px]")}>
-        <ChatPreview slug={current} channel={channel} />
+        </div>
       </div>
     </div>
   );

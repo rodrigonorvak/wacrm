@@ -605,7 +605,7 @@ function SendListForm({
 // ============================================================
 
 interface ConditionCfg {
-  subject?: "var" | "tag" | "contact_field";
+  subject?: "var" | "tag" | "contact_field" | "instagram_follows";
   subject_key?: string;
   operator?: "equals" | "contains" | "present" | "absent";
   value?: string;
@@ -637,6 +637,8 @@ function ConditionForm({
   const subject = cfg.subject ?? "var";
   const operator = cfg.operator ?? "equals";
   const showValue = operator === "equals" || operator === "contains";
+  const instagram = useFlowEditor().flow.channel === "instagram";
+  const follows = subject === "instagram_follows";
 
   return (
     <>
@@ -652,7 +654,7 @@ function ConditionForm({
             <SelectTrigger>
               <SelectValue>
                 {(value: string) =>
-                  ({ var: t("capturedVariable"), tag: t("contactHasTag"), contact_field: t("contactField") } as Record<string, string>)[value] ?? ""
+                  ({ var: t("capturedVariable"), tag: t("contactHasTag"), contact_field: t("contactField"), instagram_follows: "Segue o perfil" } as Record<string, string>)[value] ?? ""
                 }
               </SelectValue>
             </SelectTrigger>
@@ -660,10 +662,16 @@ function ConditionForm({
               <SelectItem value="var">{t("capturedVariable")}</SelectItem>
               <SelectItem value="tag">{t("contactHasTag")}</SelectItem>
               <SelectItem value="contact_field">{t("contactField")}</SelectItem>
+              {instagram && <SelectItem value="instagram_follows">Segue o perfil</SelectItem>}
             </SelectContent>
           </Select>
         </div>
-        <div className="@lg:col-span-2">
+        {follows && (
+          <p className="text-[13px] text-muted-foreground @lg:col-span-2">
+            O CRM pergunta ao Instagram na hora. Só funciona depois que a pessoa escreve ou toca em um botão. Se o Instagram não responder, a conversa vai para a equipe.
+          </p>
+        )}
+        {!follows && <div className="@lg:col-span-2">
           <label className="mb-1 block text-[13px] text-muted-foreground">
             {subject === "var"
               ? t("varName")
@@ -716,10 +724,10 @@ function ConditionForm({
               className="bg-muted"
             />
           )}
-        </div>
+        </div>}
       </div>
 
-      <div
+      {!follows && <div
         className={cn(
           "grid grid-cols-1 gap-3",
           showValue ? "@lg:grid-cols-2" : "",
@@ -758,7 +766,7 @@ function ConditionForm({
             />
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
         <NextNodeRow

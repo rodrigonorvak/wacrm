@@ -1,10 +1,11 @@
 import { pauseAutomationForAgent } from '@/lib/conversations/automation'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
-import { dispatchInboundToFlows } from '@/lib/flows/engine'
+import { dispatchCommentToFlows, dispatchInboundToFlows } from '@/lib/flows/engine'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { getInstagramProfile, InstagramApiError } from './api'
 import { markReconnect } from './connection'
+import { INSTAGRAM_COMMENT_MAX_AGE_MS } from './constants'
 import {
   flowInput, messageParts, partPreview, type IncomingEvent, type InstagramMessagingEvent,
 } from './events'
@@ -22,6 +23,7 @@ interface Connection {
   account_id: string
   status: string
   external_account_id: string
+  username: string | null
   access_token_enc: string
   connected_by: string | null
 }
@@ -101,7 +103,7 @@ async function runEvent(event: QueuedEvent): Promise<'done' | 'failed' | 'waitin
   try {
     const { data: connection, error } = await db
       .from('channel_connections')
-      .select('id, account_id, status, external_account_id, access_token_enc, connected_by')
+      .select('id, account_id, status, external_account_id, username, access_token_enc, connected_by')
       .eq('id', event.connection_id)
       .eq('account_id', event.account_id)
       .maybeSingle()
@@ -116,7 +118,8 @@ async function runEvent(event: QueuedEvent): Promise<'done' | 'failed' | 'waitin
         if (waitError) throw waitError
         return 'waiting'
       }
-      await handleEvent(connection as Connection, event.payload)
+      if (event.payload.comment) await handleComment(connection as Connection, event.id, event.payload)
+      else await handleEvent(connection as Connection, event.payload)
       await db.from('channel_connections')
         .update({ last_event_at: new Date().toISOString() }).eq('id', connection.id)
     }
@@ -137,6 +140,40 @@ async function runEvent(event: QueuedEvent): Promise<'done' | 'failed' | 'waitin
     }).eq('id', event.id)
     return 'failed'
   }
+}
+
+/**
+ * Someone commented on a post. Only what a live flow asks for is kept: the
+ * other comments leave nothing in the CRM.
+ */
+async function handleComment(connection: Connection, eventId: string, event: InstagramMessagingEvent) {
+  const { id, text, parent_id: parentId, from, media } = event.comment!
+  // Answers inside a thread stay out: the company's own are there.
+  if (parentId || !from?.id || from.id === connection.external_account_id) return
+  if (from.username && from.username === connection.username) return
+  if (Date.now() - (event.timestamp || Date.now()) > INSTAGRAM_COMMENT_MAX_AGE_MS) return
+  const db = supabaseAdmin()
+  await dispatchCommentToFlows({
+    accountId: connection.account_id,
+    userId: connection.connected_by ?? '',
+    comment: { id, text: text ?? '', mediaIds: [media?.id, media?.original_media_id].filter((item): item is string => !!item) },
+    openConversation: async () => {
+      const opened = await openConversation(connection, from.id!, null, { name: null, username: from.username ?? null })
+      return { contactId: opened.contact_id, conversationId: opened.conversation_id }
+    },
+    // From here on it is never repeated: people must not get the same answer twice.
+    beforeSend: async (conversationId) => {
+      const { error } = await db.from('channel_events')
+        .update({ status: 'done', payload: null, locked_at: null }).eq('id', eventId)
+      if (error) throw error
+      const { error: messageError } = await db.from('messages').upsert({
+        conversation_id: conversationId, sender_type: 'customer', content_type: 'text', status: 'delivered',
+        content_text: `Comentou na sua publicação: ${text ?? ''}`.trim(),
+        message_id: `comment:${id}`, created_at: eventTime(event),
+      }, { onConflict: 'conversation_id,message_id', ignoreDuplicates: true })
+      if (messageError) console.error('[instagram] comment not saved:', messageError.message)
+    },
+  })
 }
 
 async function handleEvent(connection: Connection, event: InstagramMessagingEvent) {
@@ -191,6 +228,8 @@ async function openConversation(
   connection: Connection,
   userId: string,
   inboundAt: string | null,
+  /** What the notice already told. Instagram gives the profile only after the person writes. */
+  given?: { name: string | null; username: string | null },
 ) {
   const db = supabaseAdmin()
   const { data: known, error } = await db
@@ -203,8 +242,8 @@ async function openConversation(
     .maybeSingle()
   if (error) throw error
 
-  let profile: { name: string | null; username: string | null } = { name: null, username: null }
-  if (!known?.username && connection.status !== 'reconnect') {
+  let profile: { name: string | null; username: string | null } = given ?? { name: null, username: null }
+  if (!given && !known?.username && connection.status !== 'reconnect') {
     try {
       profile = await getInstagramProfile(userId, decrypt(connection.access_token_enc))
     } catch (profileError) {
@@ -283,6 +322,8 @@ async function saveInbound(connection: Connection, event: InstagramMessagingEven
     .select('id', { count: 'exact', head: true })
     .eq('conversation_id', opened.conversation_id)
     .eq('sender_type', 'customer')
+    // Commenting on a post is not writing to the company.
+    .not('message_id', 'like', 'comment:%')
   if (countError) throw countError
   const preview = await saveParts(
     connection, event, opened.conversation_id, { sender_type: 'customer', status: 'delivered' }, sentAt,

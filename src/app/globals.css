@@ -1577,8 +1577,8 @@ html[data-visual="glass"] a.cal-event:hover { background-color: var(--event); co
 @keyframes chat-picked-ig { to { background-color: var(--primary); color: #ffffff; } }
 
 /* Fluxos: linhas e saídas do quadro. */
-:root { --flow-line: #93a0b3; --flow-yes: #0b9b76; --flow-no: #d63a2f; --flow-warn: #a35a00; --flow-card: #ffffff; }
-html[data-visual="glass"], .dark { --flow-line: #8a94ab; --flow-yes: #2cc79c; --flow-no: #ff7a70; --flow-warn: #ffc15e; --flow-card: #251f38; }
+:root { --flow-line: #93a0b3; --flow-yes: #0b9b76; --flow-no: #d63a2f; --flow-warn: #a35a00; --flow-card: #ffffff; --flow-board: #f4f4f5; --flow-block: #f4f4f5; --flow-tabs: #dfdfe3; }
+html[data-visual="glass"], .dark { --flow-line: #8a94ab; --flow-yes: #2cc79c; --flow-no: #ff7a70; --flow-warn: #ffc15e; --flow-card: #251f38; --flow-board: #171226; --flow-block: #30294a; --flow-tabs: #3d3558; }
 .wa-field { background-color: rgb(225 0 115 / 10%); color: #b3005b; }
 html[data-visual="glass"] .wa-in { background-color: #202c33; color: #e9edef; }
 html[data-visual="glass"] .wa-out { background-color: #005c4b; color: #e9edef; }

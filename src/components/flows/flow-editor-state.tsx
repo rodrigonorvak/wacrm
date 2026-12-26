@@ -50,8 +50,9 @@ import {
   type ValidationIssue,
 } from "@/lib/flows/validate";
 import { useTranslations } from "next-intl";
+import type { TriggerId } from "@/lib/flows/triggers";
 import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
-import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
+import type { FlowNodeRow, FlowRow, FlowTriggerType } from "@/lib/flows/types";
 import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -62,7 +63,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 export interface BuilderState {
   name: string;
   description: string;
-  trigger_type: "keyword" | "first_inbound_message" | "manual";
+  trigger_type: FlowTriggerType;
   trigger_config: Record<string, unknown>;
   entry_node_id: string | null;
   status: FlowRow["status"];
@@ -135,7 +136,14 @@ export interface FlowEditorContextValue {
    */
   flashKey: string | null;
   requestFlash: (key: string) => void;
+
+  /** The triggers panel of the board, opened from the "Quando…" card. */
+  triggerView: TriggerView;
+  openTriggers: (view: TriggerView) => void;
 }
+
+/** A trigger being set up, the window to add one, or the list. */
+export type TriggerView = TriggerId | "pick" | "list" | null;
 
 // ============================================================
 // Helpers — node_key generation + per-type default configs
@@ -380,6 +388,7 @@ export function FlowEditorProvider({
   // Tracked via a ref alongside state so a rapid second click on a
   // different issue cancels the previous timeout instead of letting
   // the first flash linger past the new one.
+  const [triggerView, openTriggers] = useState<TriggerView>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const flashTimeoutRef = useRef<number | null>(null);
   const requestFlash = useCallback((key: string) => {
@@ -719,6 +728,8 @@ export function FlowEditorProvider({
       deleteFlow,
       flashKey,
       requestFlash,
+      triggerView,
+      openTriggers,
     }),
     [
       initialFlow,
@@ -747,6 +758,7 @@ export function FlowEditorProvider({
       deleteFlow,
       flashKey,
       requestFlash,
+      triggerView,
     ],
   );
 

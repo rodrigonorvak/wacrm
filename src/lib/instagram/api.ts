@@ -8,6 +8,8 @@ const TIMEOUT_MS = 15_000
 
 /** Without these two the Inbox cannot work. */
 export const REQUIRED_PERMISSIONS = ['instagram_basic', 'instagram_manage_messages'] as const
+/** To answer comments. Asked for in the same login. */
+export const COMMENTS_PERMISSION = 'instagram_manage_comments'
 /** Notices turned on for each connected account. */
 export const SUBSCRIBED_FIELDS = [
   'messages', 'message_reactions', 'messaging_postbacks', 'messaging_referral', 'messaging_seen',
@@ -186,10 +188,19 @@ export async function getClientBusinessId(token: string): Promise<string | null>
 }
 
 export async function subscribeAccount(accountId: string, token: string): Promise<void> {
-  const data = await instagramRequest<{ success?: boolean }>(
-    `${encodeURIComponent(accountId)}/subscribed_apps`, token,
-    { method: 'POST', query: { subscribed_fields: SUBSCRIBED_FIELDS.join(',') } },
-  )
+  const subscribe = (fields: readonly string[]) =>
+    instagramRequest<{ success?: boolean }>(
+      `${encodeURIComponent(accountId)}/subscribed_apps`, token,
+      { method: 'POST', query: { subscribed_fields: fields.join(',') } },
+    )
+  let data
+  try {
+    data = await subscribe([...SUBSCRIBED_FIELDS, 'comments'])
+  } catch (error) {
+    // Messages must not depend on the access to comments.
+    if (!(error instanceof InstagramApiError) || error.needsReconnect || error.temporary) throw error
+    data = await subscribe(SUBSCRIBED_FIELDS)
+  }
   if (data.success === false) throw new InstagramApiError('A Meta não ligou os avisos de mensagem.')
 }
 
@@ -208,13 +219,28 @@ export async function getInstagramProfile(
   return { name: data.name ?? null, username: data.username ?? null }
 }
 
+/** Whether the person follows the company now. Meta answers only after they wrote to it. */
+export async function getInstagramFollows(userId: string, token: string): Promise<boolean> {
+  const data = await instagramRequest<{ is_user_follow_business?: boolean }>(
+    encodeURIComponent(userId), token, { query: { fields: 'is_user_follow_business' } },
+  )
+  if (typeof data.is_user_follow_business !== 'boolean') {
+    throw new InstagramApiError('O Instagram não informou se a pessoa segue o perfil.', 0)
+  }
+  return data.is_user_follow_business
+}
+
+export async function replyToInstagramComment(commentId: string, token: string, message: string): Promise<void> {
+  await instagramRequest(`${encodeURIComponent(commentId)}/replies`, token, { method: 'POST', body: { message } })
+}
+
 export async function postInstagramMessage(
   accountId: string,
   token: string,
   body: Record<string, unknown>,
-): Promise<string | null> {
-  const data = await instagramRequest<{ message_id?: string }>(
+): Promise<{ messageId: string | null; recipientId: string | null }> {
+  const data = await instagramRequest<{ message_id?: string; recipient_id?: string }>(
     `${encodeURIComponent(accountId)}/messages`, token, { method: 'POST', body },
   )
-  return data.message_id ?? null
+  return { messageId: data.message_id ?? null, recipientId: data.recipient_id ?? null }
 }

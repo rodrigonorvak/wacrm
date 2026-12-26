@@ -359,6 +359,7 @@ export function summarizeNode(
       return prompt.length > 0 ? truncate(prompt) : null;
     }
     case 'condition': {
+      if (cfg.subject === 'instagram_follows') return 'Segue o perfil no Instagram';
       const subjectKey =
         typeof cfg.subject_key === 'string' ? cfg.subject_key : '';
       if (!subjectKey) return null;

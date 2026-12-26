@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { cn } from "@/lib/utils";
 
 export type FlowChannel = "whatsapp" | "instagram" | "messenger";
 
@@ -38,5 +39,21 @@ export function ChannelIcon({
         </>
       )}
     </svg>
+  );
+}
+
+/** The mark on the colour of its channel. */
+export function ChannelMark({ channel, className }: { channel?: FlowChannel; className?: string }) {
+  const id = channel ?? "whatsapp";
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full text-white",
+        id === "instagram" ? "bg-[linear-gradient(45deg,#f58529,#dd2a7b_55%,#8134af)]" : id === "messenger" ? "bg-[#0a7cff]" : "bg-[#25d366]",
+        className,
+      )}
+    >
+      <ChannelIcon channel={id} className="size-[62%]" />
+    </span>
   );
 }

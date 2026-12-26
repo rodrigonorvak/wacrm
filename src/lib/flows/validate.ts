@@ -32,7 +32,14 @@ import {
   INSTAGRAM_TEXT_BYTES,
   textBytes,
 } from "@/lib/instagram/constants";
-import { WAIT_MAX_DAYS, waitDurationMs, type WaitNodeConfig } from "./types";
+import {
+  WAIT_MAX_DAYS,
+  waitDurationMs,
+  type ConditionSubject,
+  type FlowTriggerType,
+  type InstagramCommentTriggerConfig,
+  type WaitNodeConfig,
+} from "./types";
 
 export interface ValidationIssue {
   severity: "error" | "warning";
@@ -48,7 +55,7 @@ interface FlowInput {
   /** WhatsApp when missing. */
   channel?: "whatsapp" | "instagram";
   name: string;
-  trigger_type: "keyword" | "first_inbound_message" | "manual";
+  trigger_type: FlowTriggerType;
   trigger_config: Record<string, unknown>;
   entry_node_id: string | null;
 }
@@ -128,6 +135,10 @@ export function validateFlowForActivation(
     if (channel === "instagram") issues.push(...validateInstagramNode(n));
   }
 
+  if (flow.trigger_type === "instagram_comment" && flow.entry_node_id) {
+    issues.push(...validateAfterComment(flow.entry_node_id, nodes));
+  }
+
   // Reachability — every non-orphan node must be reachable from the
   // entry. Done after per-node validation so we don't double-report
   // when a node has bad config AND is unreachable.
@@ -186,9 +197,65 @@ function validateTrigger(
       }
     }
   }
-  // first_inbound_message / manual have no config; nothing to validate.
+  if (trigger_type === "instagram_comment") {
+    const cfg = trigger_config as Partial<InstagramCommentTriggerConfig>;
+    const error = (field: string, message: string) =>
+      issues.push({ severity: "error", scope: "trigger", field: `trigger_config.${field}`, message });
+    if (cfg.posts !== "any" && !cfg.media?.length) {
+      error("media", "Escolha a publicação que o fluxo vai acompanhar.");
+    }
+    const noWords = !cfg.keywords?.some((word) => word.trim());
+    if (noWords && cfg.words !== "any") {
+      error("keywords", "Escreva a palavra que a pessoa precisa comentar.");
+    } else if (noWords && cfg.also_dm) {
+      error("keywords", "Para começar também pelo Direct, escreva a palavra que a pessoa vai enviar.");
+    }
+  }
+  if (trigger_type === "manual") {
+    issues.push({
+      severity: "error",
+      scope: "trigger",
+      message: "Escolha o que começa o fluxo.",
+    });
+  }
+  // first_inbound_message has no config; for a story reply the words are optional.
 
   return issues;
+}
+
+/**
+ * Instagram allows ONE message for a comment, and tells who the person is
+ * only after they write. So the first message has to be a question, and
+ * nothing that depends on an answer can come before it.
+ */
+function validateAfterComment(entry: string, nodes: NodeInput[]): ValidationIssue[] {
+  const byKey = new Map(nodes.map((node) => [node.node_key, node]));
+  const found = new Map<string, string>();
+  const seen = new Set<string>();
+  const walk = (key: string, spent: boolean) => {
+    const node = byKey.get(key);
+    if (!node || seen.has(`${key}|${spent}`)) return;
+    seen.add(`${key}|${spent}`);
+    const { node_type: type, config } = node;
+    if (type === "condition" && (config as { subject?: string }).subject === "instagram_follows") {
+      found.set(key, "O Instagram só informa quem segue depois que a pessoa responde. Coloque antes uma mensagem com botão.");
+      return;
+    }
+    const sends = ["send_message", "send_media", "send_buttons", "send_list", "collect_input"].includes(type);
+    if (sends && spent) {
+      found.set(key, "Depois de um comentário, o Instagram só libera uma mensagem até a pessoa responder. Use botões ou uma pergunta na mensagem anterior.");
+      return;
+    }
+    if (type === "send_media") {
+      found.set(key, "A primeira mensagem depois do comentário precisa ser de texto. Envie o arquivo depois que a pessoa responder.");
+      return;
+    }
+    // The answer opens the conversation: from here on everything is allowed.
+    if (["send_buttons", "send_list", "collect_input"].includes(type)) return;
+    for (const next of outgoingEdges(node)) walk(next, spent || sends || type === "wait");
+  };
+  walk(entry, false);
+  return [...found].map(([node_key, message]) => ({ severity: "error", scope: "node", node_key, message }));
 }
 
 // ============================================================
@@ -649,14 +716,24 @@ function validateNode(
 
     case "condition": {
       const cfg = node.config as {
-        subject?: "var" | "tag" | "contact_field";
+        subject?: ConditionSubject;
         subject_key?: string;
         operator?: "equals" | "contains" | "present" | "absent";
         value?: string;
         true_next?: string;
         false_next?: string;
       };
-      if (!cfg.subject || !["var", "tag", "contact_field"].includes(cfg.subject)) {
+      const follows = cfg.subject === "instagram_follows";
+      if (follows && channel !== "instagram") {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "subject",
+          message: "Só dá para conferir seguidores em fluxos do Instagram.",
+        });
+      }
+      if (!cfg.subject || !["var", "tag", "contact_field", "instagram_follows"].includes(cfg.subject)) {
         issues.push({
           severity: "error",
           scope: "node",
@@ -665,7 +742,7 @@ function validateNode(
           message: "Escolha o que a condição deve verificar.",
         });
       }
-      if (!cfg.subject_key?.trim()) {
+      if (!follows && !cfg.subject_key?.trim()) {
         issues.push({
           severity: "error",
           scope: "node",
@@ -674,7 +751,9 @@ function validateNode(
           message: "Escolha a variável, a etiqueta ou o campo da condição.",
         });
       }
-      if (
+      if (follows) {
+        // Nothing to compare: the person follows or not.
+      } else if (
         !cfg.operator ||
         !["equals", "contains", "present", "absent"].includes(cfg.operator)
       ) {

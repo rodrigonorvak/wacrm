@@ -53,7 +53,7 @@ import {
 import { NodeConfigForm } from './forms/node-config-form';
 import { NodeKeySelect } from './forms/fields';
 import { IssueLine } from './validation-panel';
-import { TriggerPanel } from './trigger-panel';
+import { TriggerSection } from './triggers';
 import { useFlowEditor, type BuilderState } from './flow-editor-state';
 
 // ============================================================
@@ -149,12 +149,7 @@ export function FlowBuilder() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-7">
-      <TriggerPanel
-        state={state}
-        setState={setState}
-        triggerIssues={issues.filter((i) => i.scope === 'trigger')}
-        t={t}
-      />
+      <TriggerSection issues={issues.filter((i) => i.scope === 'trigger')} />
 
       <EntryPicker state={state} setState={setState} t={t} />
 

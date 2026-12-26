@@ -181,6 +181,20 @@ Regra do quadro de Fluxos: organização como a do ManyChat (bloco "Quando…", 
 | F. Messenger | Adaptador, conexão, comentários da Página | Página de teste |
 | G. Fechamento | 2 empresas, falhas, carga, exclusão de dados, documentação | Critérios do PRD |
 
+### Automação: o que o ManyChat tem e a ordem para trazer
+
+Levantado em 26/12/2026 percorrendo Minhas automações, Básico, Sequências, Modelos, automação rápida e quadro, com os recursos Pro. Cada item só aparece no CRM quando funciona de verdade.
+
+| Etapa | O que entra |
+|---|---|
+| 1 (feita, migração 120) | Comentário na publicação, resposta ao story, palavra e primeira mensagem; automação rápida com o celular ao lado; janela Modelos; quadro com "Quando…" e primeiro passo; pedido e conferência de seguidor (Pro no ManyChat); perguntas; entrega de texto e arquivo |
+| 2 | Próxima publicação; story específico; pergunta de e-mail salva no contato; botão com link rastreado e lembrete para quem não abriu (os quatro são Pro) |
+| 3 | Básico: resposta padrão, perguntas iniciais, menção no story e menu principal. Boas-vindas a novo seguidor só entra se a Meta liberar à conta |
+| 4 | Minhas automações: busca, filtros por gatilho e estado, pastas, lixeira, grade, duplicar, execuções e taxa de cliques |
+| 5 | Eventos de contato (Pro): novo contato, campo alterado, etiqueta colocada ou tirada, entrada e saída de sequência, data e hora |
+| 6 | Sequências; ações; sorteio de caminhos |
+| 7 | Link de referência, anúncios, comentários em transmissão ao vivo e publicação compartilhada. Dependem de permissão ou aviso da Meta |
+
 **Como testar comentários antes da aprovação:** consultar pela API oficial os comentários da conta da própria Malybo, em vez de esperar o aviso em tempo real. Preciso confirmar na prática que o acesso padrão basta. Depois da aprovação, a mesma consulta recupera comentários perdidos.
 
 Cada etapa vai em commits próprios. Migração em produção e publicação só com sua autorização.

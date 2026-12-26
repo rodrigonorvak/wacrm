@@ -3,6 +3,8 @@ export const INSTAGRAM_CONTACT_FALLBACK = 'Contato do Instagram'
 /** Time to answer after the person's last message. */
 export const INSTAGRAM_WINDOW_MS = 24 * 60 * 60 * 1000
 export const INSTAGRAM_TEXT_BYTES = 1000
+/** Older comments are not answered on their own. Instagram itself allows 7 days. */
+export const INSTAGRAM_COMMENT_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 /** Options under a message (quick replies). */
 export const INSTAGRAM_MAX_OPTIONS = 13

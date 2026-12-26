@@ -11,7 +11,10 @@ import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
 import { outgoingSlots } from '@/lib/flows/edges';
+import { currentTriggers } from '@/lib/flows/triggers';
+import { ChannelMark } from './channel-icons';
 import { useFlowEditor } from './flow-editor-state';
+import { NewTriggerButton, TRIGGERS, triggerDetail } from './triggers';
 import { NODE_META, nodeColors, summarizeNode, type BuilderNode } from './shared';
 
 export interface NodeData extends Record<string, unknown> {
@@ -63,7 +66,7 @@ function Exit({
       id={id}
       position={Position.Right}
       style={{ borderColor: stroke, background: connected ? stroke : 'var(--flow-card)' }}
-      className={cn('!right-0 !size-3.5 !border-2', className)}
+      className={cn('!right-0 !size-3 !border-2', className)}
     />
   );
 }
@@ -104,7 +107,7 @@ function Body({ data }: { data: NodeData }) {
   const { node, connected, tagName } = data;
   const t = useTranslations('Flows.builder.card');
   const tSummary = useTranslations('Flows.summary');
-  const { state } = useFlowEditor();
+  const { state, flow, openTriggers } = useFlowEditor();
   const cfg = node.config;
   const slots = outgoingSlots(node);
   const on = (id: string) => connected.includes(id);
@@ -112,19 +115,29 @@ function Body({ data }: { data: NodeData }) {
 
   switch (node.node_type) {
     case 'start': {
-      const words = Array.isArray(state.trigger_config.keywords)
-        ? (state.trigger_config.keywords as string[])
-        : [];
+      const active = currentTriggers(state);
       return (
         <>
-          <div className="bg-muted rounded-xl px-3 py-2.5 text-[13px] leading-snug">
-            {t(`trigger_${state.trigger_type}`)}
-            {state.trigger_type === 'keyword' && (
-              <p className={cn('mt-1 line-clamp-2', words.length ? 'font-semibold' : 'text-muted-foreground')}>
-                {words.length ? words.join(', ') : t('noKeywords')}
-              </p>
-            )}
-          </div>
+          {active.length === 0 && (
+            <p className="text-muted-foreground pb-1 text-[13px] leading-snug">
+              O gatilho é o que faz a automação começar. Clique para adicionar.
+            </p>
+          )}
+          {active.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => openTriggers(id)}
+              className="nodrag bg-[var(--flow-block)] hover:ring-primary flex w-full gap-2.5 rounded-lg px-3 py-2.5 text-left transition-shadow hover:ring-1"
+            >
+              <ChannelMark channel={flow.channel} className="mt-px size-4" />
+              <span className="min-w-0">
+                <span className="block text-[13px] leading-snug">{TRIGGERS[id].when}</span>
+                <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">{triggerDetail(id, state.trigger_config)}</span>
+              </span>
+            </button>
+          ))}
+          <NewTriggerButton onClick={() => openTriggers('pick')} />
           <ExitRow id="next" label={t('then')} connected={on('next')} />
         </>
       );
@@ -258,7 +271,7 @@ export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
     <div
       style={{ width: NODE_WIDTH }}
       className={cn(
-        'bg-[var(--flow-card)] text-foreground relative rounded-[20px] text-left shadow-[0_2px_10px_rgb(15_23_42_/_9%)] transition-shadow',
+        'bg-[var(--flow-card)] text-foreground relative rounded-2xl text-left shadow-[0_2px_10px_rgb(15_23_42_/_9%)] transition-shadow',
         selected ? 'ring-primary ring-2' : 'hover:shadow-[0_6px_20px_rgb(15_23_42_/_14%)]',
         isFlashed && 'ring-2 ring-amber-500'
       )}
@@ -297,23 +310,22 @@ export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
       )}
 
       <div
-        className={cn('flex items-center gap-2.5 rounded-t-[20px] px-4 py-2.5', type === 'end' && 'rounded-b-[20px]')}
+        className={cn('flex items-center gap-2.5 rounded-t-2xl px-4 py-2.5', type === 'end' && 'rounded-b-2xl')}
         style={isStart || isMessage ? undefined : { background: c.soft }}
       >
         {isMessage ? (
-          <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-white', instagram ? 'bg-[linear-gradient(135deg,#7a3cf0,#c42bb0)]' : 'bg-[#25d366]')}>
-            <Icon className="size-[17px]" aria-hidden />
-          </span>
+          <ChannelMark channel={flow.channel} className="size-8" />
         ) : (
           <Icon
             className="size-[18px] shrink-0"
-            style={{ color: isStart ? 'var(--primary)' : c.solid }}
+            style={{ color: isStart ? 'var(--foreground)' : c.solid }}
+            strokeWidth={isStart ? 1.7 : 2}
             aria-hidden
           />
         )}
         <div className="min-w-0 leading-tight">
           {isMessage && <span className="text-muted-foreground block text-xs">{instagram ? 'Instagram' : 'WhatsApp'}</span>}
-          <span className="block truncate text-sm font-semibold">
+          <span className={cn('block truncate text-sm', !isStart && 'font-semibold')}>
             {isStart ? t('whenLabel') : t(`nodes.${type}.label`)}
           </span>
         </div>

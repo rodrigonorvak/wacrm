@@ -4,6 +4,8 @@ import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { loadInstagramConnection } from '@/lib/instagram/connection'
 import { getFlowTemplate } from '@/lib/flows/templates'
+import { CHANNEL_TRIGGERS } from '@/lib/flows/triggers'
+import type { FlowTriggerType } from '@/lib/flows/types'
 
 /**
  * GET /api/flows — list the caller's flows.
@@ -102,7 +104,7 @@ export async function POST(request: Request) {
         /** Fixed for the life of the flow. WhatsApp when missing. */
         channel?: 'whatsapp' | 'instagram'
         description?: string | null
-        trigger_type?: 'keyword' | 'first_inbound_message' | 'manual'
+        trigger_type?: FlowTriggerType
         trigger_config?: Record<string, unknown>
         /**
          * If set, clone the matching template's name + trigger +
@@ -182,6 +184,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Informe o nome' }, { status: 400 })
   }
   const trigger_type = body.trigger_type ?? 'keyword'
+  if (trigger_type !== 'manual' && !CHANNEL_TRIGGERS[channel].includes(trigger_type)) {
+    return NextResponse.json({ error: 'Esse gatilho não existe neste canal.' }, { status: 400 })
+  }
 
   const { data, error } = await admin
     .from('flows')
@@ -194,6 +199,7 @@ export async function POST(request: Request) {
       status: 'draft',
       trigger_type,
       trigger_config: body.trigger_config ?? {},
+      entry_node_id: 'start',
     })
     .select()
     .single()
@@ -202,6 +208,14 @@ export async function POST(request: Request) {
       { error: error?.message ?? 'falha ao salvar' },
       { status: 500 },
     )
+  }
+  // The board opens on the "Quando…" block, ready to be connected.
+  const { error: startError } = await admin
+    .from('flow_nodes')
+    .insert({ flow_id: data.id, node_key: 'start', node_type: 'start', config: { next_node_key: '' } })
+  if (startError) {
+    await admin.from('flows').delete().eq('id', data.id)
+    return serverError(startError)
   }
   return NextResponse.json({ flow: data }, { status: 201 })
 }

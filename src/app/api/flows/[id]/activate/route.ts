@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { loadInstagramConnection } from '@/lib/instagram/connection'
+import type { FlowTriggerType } from '@/lib/flows/types'
+import { COMMENTS_PERMISSION, explainInstagramError, subscribeAccount } from '@/lib/instagram/api'
+import { decrypt } from '@/lib/whatsapp/encryption'
 import { validateFlowForActivation } from '@/lib/flows/validate'
 
 /**
@@ -84,7 +87,7 @@ export async function POST(
       flow as {
         name: string
         channel: 'whatsapp' | 'instagram'
-        trigger_type: 'keyword' | 'first_inbound_message' | 'manual'
+        trigger_type: FlowTriggerType
         trigger_config: Record<string, unknown>
         entry_node_id: string | null
       },
@@ -111,6 +114,19 @@ export async function POST(
           { error: 'O Instagram não está conectado. Conecte em Configurações → Plugins e publique de novo.' },
           { status: 409 },
         )
+      }
+      if (flow.trigger_type === 'instagram_comment') {
+        if (!connection.permissions.includes(COMMENTS_PERMISSION)) {
+          return NextResponse.json(
+            { error: 'A conexão do Instagram não liberou os comentários. Conecte de novo em Configurações → Plugins, com todas as permissões marcadas.' },
+            { status: 409 },
+          )
+        }
+        // Accounts connected before this existed do not get comment notices yet.
+        // The scheduled reading covers it if Meta refuses.
+        await subscribeAccount(connection.external_account_id, decrypt(connection.access_token_enc)).catch((error) => {
+          console.warn('[flows] comment notices not turned on:', explainInstagramError(error))
+        })
       }
     }
     const { error: publishError } = await admin.rpc('publish_flow_version', {

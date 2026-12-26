@@ -44,12 +44,21 @@ import {
   sendFlowOptions,
   sendFlowText,
 } from "@/lib/instagram/flow-send";
+import { followsOnInstagram, sendInstagramPublicReply } from "@/lib/instagram/send";
+import {
+  matchesCommentTrigger,
+  matchesCommentWords,
+  pickPublicReply,
+  words,
+  type CommentInput,
+} from "./comment-trigger";
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
 import { automationStatus } from "@/lib/conversations/automation";
 import {
   type CollectInputNodeConfig,
+  type CommentToAnswer,
   type ConditionNodeConfig,
   type DispatchInboundInput,
   type DispatchInboundResult,
@@ -65,7 +74,9 @@ import {
   type SendMessageNodeConfig,
   type SetTagNodeConfig,
   type StartNodeConfig,
+  type InstagramCommentTriggerConfig,
   type KeywordTriggerConfig,
+  type StoryReplyTriggerConfig,
   type WaitNodeConfig,
   waitDurationMs,
 } from "./types";
@@ -108,9 +119,10 @@ export function matchOptionTitle(
   text: string,
 ): string | null {
   if (node.node_type !== "send_buttons") return null;
-  const typed = text.trim().toLowerCase();
+  const same = (value: string) => words(value).join(" ") || value.trim();
+  const typed = same(text);
   const cfg = node.config as unknown as SendButtonsNodeConfig;
-  const hit = cfg.buttons?.find((b) => b.title.trim().toLowerCase() === typed);
+  const hit = cfg.buttons?.find((b) => same(b.title) === typed);
   return hit?.next_node_key ?? null;
 }
 
@@ -409,13 +421,12 @@ async function isDuplicateInbound(
   return (count ?? 0) > 0;
 }
 
-async function findEntryFlow(
-  db: AdminClient,
-  accountId: string,
+/** Whether what the person did is what starts this flow. */
+export function startsFlow(
+  flow: Pick<FlowRow, "trigger_type" | "trigger_config">,
   message: ParsedInbound,
   isFirstInbound: boolean,
-  channel: FlowChannel,
-): Promise<{ flow: FlowRow; version: FlowVersionRow | null } | null> {
+): boolean {
   // A tap used to be rejected outright here, on the reasoning that
   // interactive replies are responses to existing prompts. That holds
   // only while a prompt is outstanding — and this function runs solely
@@ -425,7 +436,36 @@ async function findEntryFlow(
   // whose keyword matches that button never starts. Retyping the label
   // by hand worked, which is the tell — same words, different envelope.
   const candidates = entryTriggerTexts(message);
+  const cfg = flow.trigger_config;
+  switch (flow.trigger_type) {
+    case "keyword":
+      return candidates.some((text) => matchesKeywordTrigger(text, cfg as KeywordTriggerConfig));
+    case "first_inbound_message":
+      // Also reachable by a tap now: a broadcast template with a
+      // quick-reply button can genuinely be what prompts a contact's
+      // first-ever inbound.
+      return isFirstInbound;
+    case "instagram_comment": {
+      const comment = cfg as Partial<InstagramCommentTriggerConfig>;
+      return Boolean(comment.also_dm) && candidates.some((text) => matchesCommentWords(text, comment));
+    }
+    case "instagram_story_reply": {
+      if (message.kind !== "text" || !message.story_reply) return false;
+      const story = cfg as StoryReplyTriggerConfig;
+      return !story.keywords?.length || matchesCommentWords(message.text, story);
+    }
+    // 'manual' triggers do not auto-start from inbound messages.
+    default:
+      return false;
+  }
+}
 
+async function findEntryFlow(
+  db: AdminClient,
+  accountId: string,
+  channel: FlowChannel,
+  matches: (flow: FlowRow) => boolean,
+): Promise<{ flow: FlowRow; version: FlowVersionRow | null } | null> {
   // Pull all active flows for this account. Active set is bounded
   // (the builder discourages double-trigger overlap; partial index
   // makes the lookup index-supported).
@@ -468,21 +508,7 @@ async function findEntryFlow(
           fallback_policy: version.fallback_policy,
         }
       : draft;
-    if (flow.trigger_type === "keyword") {
-      const cfg = flow.trigger_config as KeywordTriggerConfig;
-      if (candidates.some((text) => matchesKeywordTrigger(text, cfg))) {
-        return { flow, version };
-      }
-    } else if (flow.trigger_type === "first_inbound_message" && isFirstInbound) {
-      // Also reachable by a tap now: a broadcast template with a
-      // quick-reply button can genuinely be what prompts a contact's
-      // first-ever inbound. The automations dispatcher has always
-      // treated a tap that way (the webhook pushes
-      // `first_inbound_message` regardless of envelope) — flows were
-      // the inconsistent half.
-      return { flow, version };
-    }
-    // 'manual' triggers do not auto-start from inbound messages.
+    if (matches(flow)) return { flow, version };
   }
   return null;
 }
@@ -502,7 +528,9 @@ function sendText(run: FlowRunRow, text: string) {
     contactId: run.contact_id!,
     text,
   };
-  return run.channel === "instagram" ? sendFlowText(args) : engineSendText(args);
+  return run.channel === "instagram"
+    ? sendFlowText({ ...args, comment: run.comment })
+    : engineSendText(args);
 }
 
 async function sendButtonsAndSuspend(
@@ -511,9 +539,7 @@ async function sendButtonsAndSuspend(
   node: FlowGraphNode,
 ): Promise<{ outcome: "advanced"; node_key: string }> {
   const cfg = node.config as unknown as SendButtonsNodeConfig;
-  const send =
-    run.channel === "instagram" ? sendFlowOptions : engineSendInteractiveButtons;
-  const { whatsapp_message_id } = await send({
+  const args = {
     accountId: run.account_id,
     userId: run.user_id,
     conversationId: run.conversation_id!,
@@ -522,7 +548,11 @@ async function sendButtonsAndSuspend(
     headerText: cfg.header_text,
     footerText: cfg.footer_text,
     buttons: cfg.buttons.map((b) => ({ id: b.reply_id, title: b.title })),
-  });
+  };
+  const { whatsapp_message_id } =
+    run.channel === "instagram"
+      ? await sendFlowOptions({ ...args, comment: run.comment })
+      : await engineSendInteractiveButtons(args);
   await logEvent(db, run.id, "message_sent", node.node_key, {
     node_type: "send_buttons",
     whatsapp_message_id,
@@ -614,6 +644,23 @@ async function executeHandoff(
   await endRun(db, run.id, "handed_off", "handoff_node");
 }
 
+/** The flow cannot go on by itself: the conversation waits for a person. */
+async function handToTeam(
+  db: AdminClient,
+  run: FlowRunRow,
+  nodeKey: string | null,
+  reason: string,
+): Promise<void> {
+  if (run.conversation_id) {
+    await db
+      .from("conversations")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("id", run.conversation_id);
+  }
+  await logEvent(db, run.id, "handoff", nodeKey, { reason });
+  await endRun(db, run.id, "handed_off", reason);
+}
+
 /**
  * Resolve a condition node's subject value from DB / run state, then
  * call the pure `evaluateConditionPredicate`. Splits out so the
@@ -624,6 +671,7 @@ async function executeHandoff(
  *     or http_fetch in v2).
  *   - `tag` → present iff `contact_tags(contact_id, tag_id)` exists.
  *     `subject_key` IS the tag UUID; the SELECT returns 1 row or 0.
+ *   - `instagram_follows` → asked to Instagram at that moment.
  *   - `contact_field` → one of name/email/phone/company on `contacts`.
  */
 async function evaluateConditionNode(
@@ -631,6 +679,10 @@ async function evaluateConditionNode(
   run: FlowRunRow,
   cfg: ConditionNodeConfig,
 ): Promise<boolean> {
+  if (cfg.subject === "instagram_follows") {
+    if (run.channel !== "instagram") throw new Error("only on Instagram");
+    return followsOnInstagram(run.account_id, run.contact_id!);
+  }
   let subjectValue: string | undefined;
   if (cfg.subject === "var") {
     const v = run.vars[cfg.subject_key];
@@ -922,6 +974,12 @@ async function advanceFromNodeKey(
           reason: "condition_evaluation_failed",
           detail: err instanceof Error ? err.message : String(err),
         });
+        if (cfg.subject === "instagram_follows") {
+          // Instagram did not say. Letting the person through or blocking
+          // them would be a guess, so the team takes over.
+          await handToTeam(db, run, node.node_key, "follow_check_failed");
+          return { outcome: "handed_off" };
+        }
         await endRun(db, run.id, "failed", "condition_evaluation_failed");
         return { outcome: "completed" };
       }
@@ -1141,9 +1199,8 @@ export async function dispatchInboundToFlows(
     const entry = await findEntryFlow(
       db,
       input.accountId,
-      input.message,
-      input.isFirstInboundMessage,
       input.channel ?? "whatsapp",
+      (flow) => startsFlow(flow, input.message, input.isFirstInboundMessage),
     );
     if (!entry || !entry.flow.entry_node_id) {
       return { consumed: false, outcome: "no_match" };
@@ -1159,6 +1216,77 @@ export async function dispatchInboundToFlows(
       err instanceof Error ? err.message : err,
     );
     return { consumed: false, outcome: "no_match" };
+  }
+}
+
+/**
+ * Someone commented on a post. The direct message goes first: the public
+ * answer says it was sent, so it is only posted when that is true.
+ */
+export async function dispatchCommentToFlows(input: {
+  accountId: string;
+  userId: string;
+  comment: CommentInput;
+  /** Called only when a flow wants the comment. */
+  openConversation: () => Promise<{ contactId: string; conversationId: string }>;
+  /** Last step that may fail and be repeated. After it nothing is. */
+  beforeSend: (conversationId: string) => Promise<void>;
+}): Promise<void> {
+  const db = supabaseAdmin();
+  const { accountId, comment } = input;
+  const entry = await findEntryFlow(
+    db,
+    accountId,
+    "instagram",
+    (flow) =>
+      flow.trigger_type === "instagram_comment" &&
+      matchesCommentTrigger(comment, flow.trigger_config as Partial<InstagramCommentTriggerConfig>),
+  );
+  if (!entry?.flow.entry_node_id) return;
+  const { flow, version } = entry;
+  const { contactId, conversationId } = await input.openConversation();
+  const { data: conversation, error } = await db
+    .from("conversations")
+    .select("automation_held, automation_paused_until")
+    .eq("id", conversationId)
+    .eq("account_id", accountId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (automationStatus(conversation) !== "active") return;
+  if (await loadActiveRunForContact(db, accountId, contactId)) return;
+  const nodes = version ? nodeMap(version.nodes) : await loadAllNodes(db, flow.id);
+  await input.beforeSend(conversationId);
+
+  const toAnswer = { id: comment.id, answered: false };
+  try {
+    const { flow_run_id: runId } = await startNewRun(
+      db,
+      flow,
+      version,
+      {
+        accountId,
+        userId: input.userId,
+        contactId,
+        conversationId,
+        channel: "instagram",
+        message: { kind: "text", text: comment.text, meta_message_id: `comment:${comment.id}` },
+      },
+      nodes,
+      toAnswer,
+    );
+    const reply = pickPublicReply(flow.trigger_config as Partial<InstagramCommentTriggerConfig>);
+    if (!toAnswer.answered || !runId || !reply) return;
+    try {
+      await sendInstagramPublicReply(accountId, comment.id, reply);
+      await logEvent(db, runId, "message_sent", null, { node_type: "public_reply" });
+    } catch (err) {
+      await logEvent(db, runId, "error", null, {
+        reason: "public_reply_failed",
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+  } catch (err) {
+    console.error("[flows] dispatchCommentToFlows threw:", err instanceof Error ? err.message : err);
   }
 }
 
@@ -1312,16 +1440,7 @@ async function handleReplyForActiveRun(
     return { consumed: true, flow_run_id: run.id, outcome: "fallback_fired" };
   }
   if (action.type === "handoff") {
-    if (run.conversation_id) {
-      await db
-        .from("conversations")
-        .update({ status: "pending", updated_at: new Date().toISOString() })
-        .eq("id", run.conversation_id);
-    }
-    await logEvent(db, run.id, "handoff", run.current_node_key, {
-      reason: "fallback_exhausted",
-    });
-    await endRun(db, run.id, "handed_off", "fallback_exhausted");
+    await handToTeam(db, run, run.current_node_key, "fallback_exhausted");
     return { consumed: true, flow_run_id: run.id, outcome: "handed_off" };
   }
   // action.type === 'end'
@@ -1335,6 +1454,7 @@ async function startNewRun(
   version: FlowVersionRow | null,
   input: DispatchInboundInput,
   nodes: Map<string, FlowGraphNode>,
+  comment?: CommentToAnswer,
 ): Promise<DispatchInboundResult> {
   // INSERT — partial unique index `idx_one_active_run_per_contact`
   // catches concurrent inserts with 23505. We catch and return as
@@ -1369,7 +1489,7 @@ async function startNewRun(
     console.error("[flows] startNewRun insert error:", insErr.message);
     return { consumed: false, outcome: "no_match" };
   }
-  const run = inserted as FlowRunRow;
+  const run: FlowRunRow = { ...(inserted as FlowRunRow), comment };
   await logEvent(db, run.id, "started", flow.entry_node_id, {
     flow_id: flow.id,
     trigger_type: flow.trigger_type,
