@@ -72,11 +72,12 @@ export function Toggle({ label, on, onChange, children, onLook }: {
 
 const parse = (text: string) => [...new Set(text.split(',').map((word) => word.trim()).filter(Boolean))];
 
-export function WordsField({ words, onChange, examples, label = 'Palavras' }: {
+export function WordsField({ words, onChange, examples, label = 'Palavras', placeholder = 'Digite uma ou mais palavras' }: {
   words: string[];
   onChange: (words: string[]) => void;
   examples?: string[];
   label?: string;
+  placeholder?: string;
 }) {
   // The draft keeps the comma being typed; undo and the examples change it from outside.
   const [draft, setDraft] = useState(words.join(', '));
@@ -86,13 +87,13 @@ export function WordsField({ words, onChange, examples, label = 'Palavras' }: {
     <>
       <label htmlFor={id} className={label === 'Palavras' ? 'sr-only' : 'mb-1.5 block text-[13px]'}>{label}</label>
       <input
-        id={id} value={draft} placeholder="Digite uma ou mais palavras" className={cn(FIELD, 'h-10')}
+        id={id} value={draft} placeholder={placeholder} className={cn(FIELD, 'h-10')}
         onChange={(e) => {
           setDraft(e.target.value);
           onChange(parse(e.target.value));
         }}
       />
-      <p className="text-muted-foreground mt-1.5 text-xs">Use vírgulas para separar as palavras</p>
+      <p className="text-muted-foreground mt-1.5 text-xs">Use vírgulas para separar</p>
       {examples && (
         <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1.5 text-[13px]">
           Por exemplo:
@@ -118,14 +119,16 @@ interface PartProps {
   onChange: (patch: Partial<InstagramCommentTriggerConfig>) => void;
 }
 
-export const postsReady = (config: InstagramCommentTriggerConfig) => config.posts === 'any' || config.media.length > 0;
+export const postsReady = (config: InstagramCommentTriggerConfig) => config.posts !== 'chosen' || config.media.length > 0;
 export const wordsReady = (config: InstagramCommentTriggerConfig) =>
   config.keywords.some((word) => word.trim()) || (config.words === 'any' && !config.also_dm);
 
 export function CommentPosts({ config, onChange, account }: PartProps & { account: InstagramPosts }) {
   const { posts, after, loading, error, more } = account;
   const [all, setAll] = useState(false);
-  const chosen = new Set(config.media.map(({ id }) => id));
+  // The post that turned out to be the next one is not a choice of this list.
+  const next = config.posts === 'next' ? config.media[0] : undefined;
+  const chosen = new Set(next ? [] : config.media.map(({ id }) => id));
   // A chosen post that is not among the first ones still shows.
   const shown = all ? posts : [
     ...posts.slice(0, FIRST_POSTS),
@@ -139,7 +142,7 @@ export function CommentPosts({ config, onChange, account }: PartProps & { accoun
   });
   return (
     <>
-      <Choice name="posts" checked={config.posts === 'chosen'} onSelect={() => onChange({ posts: 'chosen' })} label="em uma publicação ou Reel específico">
+      <Choice name="posts" checked={config.posts === 'chosen'} onSelect={() => onChange({ posts: 'chosen', ...(config.posts === 'next' ? { media: [], since: undefined } : {}) })} label="em uma publicação ou Reel específico">
         {error && <p className="text-[13px]">{error}</p>}
         <div className="grid grid-cols-4 gap-1">
           {shown.map((post, i) => (
@@ -168,6 +171,14 @@ export function CommentPosts({ config, onChange, account }: PartProps & { accoun
         )}
       </Choice>
       <Choice name="posts" checked={config.posts === 'any'} onSelect={() => onChange({ posts: 'any' })} label="em qualquer publicação ou Reel" />
+      <Choice name="posts" checked={config.posts === 'next'} onSelect={() => onChange({ posts: 'next', media: [], since: undefined })} label="na próxima publicação ou Reel">
+        {next ? (
+          <div className="flex items-start justify-between gap-3 text-[13px]">
+            <p className="min-w-0">Já está valendo para: <span className="font-medium break-words">{next.caption || 'publicação sem legenda'}</span></p>
+            <button type="button" onClick={() => onChange({ media: [], since: undefined })} className="text-primary shrink-0 hover:underline">Esperar outra</button>
+          </div>
+        ) : <p className="text-muted-foreground text-[13px] leading-relaxed">Vale para a primeira publicação feita depois que você ativar o fluxo.</p>}
+      </Choice>
     </>
   );
 }

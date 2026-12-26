@@ -44,14 +44,16 @@ import {
   sendFlowOptions,
   sendFlowText,
 } from "@/lib/instagram/flow-send";
-import { followsOnInstagram, sendInstagramPublicReply } from "@/lib/instagram/send";
+import { followsOnInstagram, sendInstagramPublicReply, sendInstagramReaction } from "@/lib/instagram/send";
 import {
-  matchesCommentTrigger,
-  matchesCommentWords,
+  commentRank,
   pickPublicReply,
   words,
   type CommentInput,
 } from "./comment-trigger";
+import { matchIntent } from "./intent";
+import { triggerRank } from "./start";
+import { flowTriggers, type FlowTrigger } from "./triggers";
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
@@ -75,8 +77,6 @@ import {
   type SetTagNodeConfig,
   type StartNodeConfig,
   type InstagramCommentTriggerConfig,
-  type KeywordTriggerConfig,
-  type StoryReplyTriggerConfig,
   type WaitNodeConfig,
   waitDurationMs,
 } from "./types";
@@ -124,50 +124,6 @@ export function matchOptionTitle(
   const cfg = node.config as unknown as SendButtonsNodeConfig;
   const hit = cfg.buttons?.find((b) => same(b.title) === typed);
   return hit?.next_node_key ?? null;
-}
-
-/**
- * Case-insensitive contains/exact match against a list of keywords.
- * Used by the trigger evaluator. Stable enough that the v3 builder
- * UI can preview matches by passing canned strings.
- */
-export function matchesKeywordTrigger(
-  text: string,
-  cfg: KeywordTriggerConfig,
-): boolean {
-  if (!text || !cfg.keywords?.length) return false;
-  const matchType = cfg.match_type ?? "contains";
-  const haystack = cfg.case_sensitive ? text : text.toLowerCase();
-  for (const raw of cfg.keywords) {
-    if (!raw) continue;
-    const needle = cfg.case_sensitive ? raw : raw.toLowerCase();
-    if (matchType === "exact" ? haystack === needle : haystack.includes(needle)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * The strings an inbound message offers to a flow's *entry* trigger.
- *
- * Typed text offers itself. A button / list tap offers two: the visible
- * title — what the customer would have typed had the button not been
- * there — and the stable reply_id, because the automation engine's
- * `interactive_reply` trigger routes on the id, so an author moving a
- * menu into a flow reaches for the same value.
- *
- * Matching the id does mean a keyword that happens to be a substring of
- * an id can fire (ids are author-controlled slugs, defaulting to
- * `btn_1`). That is the same substring semantic keyword triggers
- * already have for typed text, and the alternative — ignoring the id —
- * silently breaks the author who keyed on it.
- */
-export function entryTriggerTexts(message: ParsedInbound): string[] {
-  if (message.kind === "text") return [message.text];
-  return [...new Set([message.reply_title, message.reply_id])].filter(
-    (v): v is string => Boolean(v && v.trim()),
-  );
 }
 
 /** Nodes that advance to a next_node_key without waiting for input. */
@@ -421,51 +377,19 @@ async function isDuplicateInbound(
   return (count ?? 0) > 0;
 }
 
-/** Whether what the person did is what starts this flow. */
-export function startsFlow(
-  flow: Pick<FlowRow, "trigger_type" | "trigger_config">,
-  message: ParsedInbound,
-  isFirstInbound: boolean,
-): boolean {
-  // A tap used to be rejected outright here, on the reasoning that
-  // interactive replies are responses to existing prompts. That holds
-  // only while a prompt is outstanding — and this function runs solely
-  // when the contact has NO active run, so there is nothing the tap
-  // could be answering. What it actually blocked was issue #490: an
-  // *automation* sends the buttons, the customer taps one, and the flow
-  // whose keyword matches that button never starts. Retyping the label
-  // by hand worked, which is the tell — same words, different envelope.
-  const candidates = entryTriggerTexts(message);
-  const cfg = flow.trigger_config;
-  switch (flow.trigger_type) {
-    case "keyword":
-      return candidates.some((text) => matchesKeywordTrigger(text, cfg as KeywordTriggerConfig));
-    case "first_inbound_message":
-      // Also reachable by a tap now: a broadcast template with a
-      // quick-reply button can genuinely be what prompts a contact's
-      // first-ever inbound.
-      return isFirstInbound;
-    case "instagram_comment": {
-      const comment = cfg as Partial<InstagramCommentTriggerConfig>;
-      return Boolean(comment.also_dm) && candidates.some((text) => matchesCommentWords(text, comment));
-    }
-    case "instagram_story_reply": {
-      if (message.kind !== "text" || !message.story_reply) return false;
-      const story = cfg as StoryReplyTriggerConfig;
-      return !story.keywords?.length || matchesCommentWords(message.text, story);
-    }
-    // 'manual' triggers do not auto-start from inbound messages.
-    default:
-      return false;
-  }
+interface EntryFlow {
+  /** With the trigger that fired in `trigger_type` and `trigger_config`. */
+  flow: FlowRow;
+  version: FlowVersionRow | null;
+  trigger: FlowTrigger;
 }
 
-async function findEntryFlow(
+/** Every trigger of the live flows of a channel, as published. */
+async function loadLiveTriggers(
   db: AdminClient,
   accountId: string,
   channel: FlowChannel,
-  matches: (flow: FlowRow) => boolean,
-): Promise<{ flow: FlowRow; version: FlowVersionRow | null } | null> {
+): Promise<EntryFlow[]> {
   // Pull all active flows for this account. Active set is bounded
   // (the builder discourages double-trigger overlap; partial index
   // makes the lookup index-supported).
@@ -475,7 +399,7 @@ async function findEntryFlow(
     .eq("account_id", accountId)
     .eq("status", "active")
     .order("created_at", { ascending: true });
-  if (error || !flows) return null;
+  if (error || !flows) return [];
 
   const typed = (flows as FlowRow[]).filter(
     (flow) => (flow.channel ?? "whatsapp") === channel,
@@ -487,30 +411,41 @@ async function findEntryFlow(
   if (versionIds.length > 0) {
     const { data, error: versionError } = await db
       .from("flow_versions")
-      .select("id, trigger_type, trigger_config, entry_node_id, fallback_policy, nodes")
+      .select("id, trigger_type, trigger_config, triggers, entry_node_id, fallback_policy, nodes")
       .in("id", versionIds);
     if (versionError) throw new Error(versionError.message);
     for (const row of (data ?? []) as FlowVersionRow[]) versions.set(row.id, row);
   }
 
-  for (const draft of typed) {
+  return typed.flatMap((draft) => {
     // Match on what was published, never on edits still in the draft.
     const version = draft.published_version_id
       ? versions.get(draft.published_version_id)
       : null;
-    if (version === undefined) continue;
+    if (version === undefined) return [];
     const flow: FlowRow = version
-      ? {
-          ...draft,
-          trigger_type: version.trigger_type,
-          trigger_config: version.trigger_config,
-          entry_node_id: version.entry_node_id,
-          fallback_policy: version.fallback_policy,
-        }
+      ? { ...draft, entry_node_id: version.entry_node_id, fallback_policy: version.fallback_policy }
       : draft;
-    if (matches(flow)) return { flow, version };
+    return flowTriggers(version ?? draft).map((trigger) => ({
+      flow: { ...flow, trigger_type: trigger.type, trigger_config: trigger.config },
+      version,
+      trigger,
+    }));
+  });
+}
+
+/** The highest rank wins; between equals, the oldest flow. */
+function pickEntry(entries: EntryFlow[], rank: (trigger: FlowTrigger) => number): EntryFlow | null {
+  let best: EntryFlow | null = null;
+  let top = 0;
+  for (const entry of entries) {
+    const value = rank(entry.trigger);
+    if (value > top) {
+      best = entry;
+      top = value;
+    }
   }
-  return null;
+  return best;
 }
 
 // ============================================================
@@ -1180,6 +1115,10 @@ export async function dispatchInboundToFlows(
           outcome: "duplicate_inbound_ignored",
         };
       }
+      // Opening the conversation by a link is not an answer.
+      if (input.message.kind === "text" && input.message.opened) {
+        return { consumed: false, flow_run_id: activeRun.id, outcome: "waiting" };
+      }
       // One SELECT for the whole flow's nodes — advance loop is now
       // in-memory. See loadAllNodes.
       const nodes = await loadRunNodes(db, activeRun);
@@ -1196,20 +1135,40 @@ export async function dispatchInboundToFlows(
     }
 
     // No active run → look for a flow whose entry trigger matches.
-    const entry = await findEntryFlow(
-      db,
-      input.accountId,
-      input.channel ?? "whatsapp",
-      (flow) => startsFlow(flow, input.message, input.isFirstInboundMessage),
+    const channel = input.channel ?? "whatsapp";
+    const { message } = input;
+    const live = await loadLiveTriggers(db, input.accountId, channel);
+    const instagram = channel === "instagram";
+    let entry = pickEntry(live, (trigger) =>
+      triggerRank(trigger, message, input.isFirstInboundMessage, instagram),
     );
+    if (!entry && instagram && message.kind === "text" && !message.opened) {
+      // Only when no rule matched: each check is paid by the company.
+      const wanted = live.filter(({ trigger: { type, config } }) =>
+        type === "keyword" && config.mode === "intent" && typeof config.intent === "string" && config.intent.trim());
+      const index = await matchIntent(db, {
+        accountId: input.accountId,
+        conversationId: input.conversationId,
+        text: message.text,
+        intents: wanted.map(({ trigger }) => trigger.config.intent as string),
+      });
+      entry = wanted[index] ?? null;
+    }
     if (!entry || !entry.flow.entry_node_id) {
       return { consumed: false, outcome: "no_match" };
     }
-    const { flow, version } = entry;
+    const { flow, version, trigger } = entry;
     const nodes = version
       ? nodeMap(version.nodes)
       : await loadAllNodes(db, flow.id);
-    return startNewRun(db, flow, version, input, nodes);
+    const result = await startNewRun(db, flow, version, input, nodes, undefined, trigger.id);
+    if (trigger.type === "instagram_story_reply" && trigger.config.like && result.outcome !== "duplicate_inbound_ignored") {
+      // Only a courtesy: it never stops the flow.
+      await sendInstagramReaction(input.accountId, input.contactId, message.meta_message_id, "❤️").catch((err) => {
+        console.warn("[flows] story answer not liked:", err instanceof Error ? err.message : err);
+      });
+    }
+    return result;
   } catch (err) {
     console.error(
       "[flows] dispatchInboundToFlows threw:",
@@ -1234,16 +1193,12 @@ export async function dispatchCommentToFlows(input: {
 }): Promise<void> {
   const db = supabaseAdmin();
   const { accountId, comment } = input;
-  const entry = await findEntryFlow(
-    db,
-    accountId,
-    "instagram",
-    (flow) =>
-      flow.trigger_type === "instagram_comment" &&
-      matchesCommentTrigger(comment, flow.trigger_config as Partial<InstagramCommentTriggerConfig>),
+  const entry = pickEntry(
+    await loadLiveTriggers(db, accountId, "instagram"),
+    ({ type, config }) => commentRank(comment, type, config),
   );
   if (!entry?.flow.entry_node_id) return;
-  const { flow, version } = entry;
+  const { flow, version, trigger } = entry;
   const { contactId, conversationId } = await input.openConversation();
   const { data: conversation, error } = await db
     .from("conversations")
@@ -1273,6 +1228,7 @@ export async function dispatchCommentToFlows(input: {
       },
       nodes,
       toAnswer,
+      trigger.id,
     );
     const reply = pickPublicReply(flow.trigger_config as Partial<InstagramCommentTriggerConfig>);
     if (!toAnswer.answered || !runId || !reply) return;
@@ -1455,6 +1411,7 @@ async function startNewRun(
   input: DispatchInboundInput,
   nodes: Map<string, FlowGraphNode>,
   comment?: CommentToAnswer,
+  triggerId?: string,
 ): Promise<DispatchInboundResult> {
   // INSERT — partial unique index `idx_one_active_run_per_contact`
   // catches concurrent inserts with 23505. We catch and return as
@@ -1493,6 +1450,7 @@ async function startNewRun(
   await logEvent(db, run.id, "started", flow.entry_node_id, {
     flow_id: flow.id,
     trigger_type: flow.trigger_type,
+    trigger_id: triggerId,
     meta_message_id: input.message.meta_message_id,
   });
   // Bump the flow's execution counter — used by the builder UI to

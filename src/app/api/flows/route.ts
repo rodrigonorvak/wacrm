@@ -4,7 +4,7 @@ import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { loadInstagramConnection } from '@/lib/instagram/connection'
 import { getFlowTemplate } from '@/lib/flows/templates'
-import { CHANNEL_TRIGGERS } from '@/lib/flows/triggers'
+import { flowTriggers, readTriggers, triggerColumns } from '@/lib/flows/triggers'
 import type { FlowTriggerType } from '@/lib/flows/types'
 
 /**
@@ -104,6 +104,7 @@ export async function POST(request: Request) {
         /** Fixed for the life of the flow. WhatsApp when missing. */
         channel?: 'whatsapp' | 'instagram'
         description?: string | null
+        triggers?: unknown
         trigger_type?: FlowTriggerType
         trigger_config?: Record<string, unknown>
         /**
@@ -144,8 +145,10 @@ export async function POST(request: Request) {
         name: body.name?.trim() || template.name,
         description: template.description,
         status: 'draft',
-        trigger_type: template.trigger_type,
-        trigger_config: template.trigger_config,
+        ...triggerColumns(flowTriggers({
+          trigger_type: template.trigger_type,
+          trigger_config: template.trigger_config as Record<string, unknown>,
+        })),
         entry_node_id: template.entry_node_id,
       })
       .select()
@@ -183,8 +186,8 @@ export async function POST(request: Request) {
   if (!body.name?.trim()) {
     return NextResponse.json({ error: 'Informe o nome' }, { status: 400 })
   }
-  const trigger_type = body.trigger_type ?? 'keyword'
-  if (trigger_type !== 'manual' && !CHANNEL_TRIGGERS[channel].includes(trigger_type)) {
+  const columns = readTriggers({ ...body, trigger_type: body.trigger_type ?? 'keyword' }, channel)
+  if (!columns) {
     return NextResponse.json({ error: 'Esse gatilho não existe neste canal.' }, { status: 400 })
   }
 
@@ -197,8 +200,7 @@ export async function POST(request: Request) {
       name: body.name.trim(),
       description: body.description ?? null,
       status: 'draft',
-      trigger_type,
-      trigger_config: body.trigger_config ?? {},
+      ...columns,
       entry_node_id: 'start',
     })
     .select()

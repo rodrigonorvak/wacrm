@@ -11,7 +11,6 @@ import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
 import { outgoingSlots } from '@/lib/flows/edges';
-import { currentTriggers } from '@/lib/flows/triggers';
 import { ChannelMark } from './channel-icons';
 import { useFlowEditor } from './flow-editor-state';
 import { NewTriggerButton, TRIGGERS, triggerDetail } from './triggers';
@@ -107,7 +106,7 @@ function Body({ data }: { data: NodeData }) {
   const { node, connected, tagName } = data;
   const t = useTranslations('Flows.builder.card');
   const tSummary = useTranslations('Flows.summary');
-  const { state, flow, openTriggers } = useFlowEditor();
+  const { state, flow, triggerView, openTriggers } = useFlowEditor();
   const cfg = node.config;
   const slots = outgoingSlots(node);
   const on = (id: string) => connected.includes(id);
@@ -115,7 +114,7 @@ function Body({ data }: { data: NodeData }) {
 
   switch (node.node_type) {
     case 'start': {
-      const active = currentTriggers(state);
+      const active = state.triggers;
       return (
         <>
           {active.length === 0 && (
@@ -123,17 +122,20 @@ function Body({ data }: { data: NodeData }) {
               O gatilho é o que faz a automação começar. Clique para adicionar.
             </p>
           )}
-          {active.map((id) => (
+          {active.map((trigger) => (
             <button
-              key={id}
+              key={trigger.id}
               type="button"
-              onClick={() => openTriggers(id)}
-              className="nodrag bg-[var(--flow-block)] hover:ring-primary flex w-full gap-2.5 rounded-lg px-3 py-2.5 text-left transition-shadow hover:ring-1"
+              onClick={() => openTriggers(trigger.id)}
+              className={cn(
+                'nodrag bg-[var(--flow-block)] hover:ring-primary flex w-full gap-2.5 rounded-lg px-3 py-2.5 text-left transition-shadow hover:ring-1',
+                triggerView === trigger.id && 'ring-primary ring-1'
+              )}
             >
               <ChannelMark channel={flow.channel} className="mt-px size-4" />
               <span className="min-w-0">
-                <span className="block text-[13px] leading-snug">{TRIGGERS[id].when}</span>
-                <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">{triggerDetail(id, state.trigger_config)}</span>
+                <span className="block text-[13px] leading-snug">{trigger.name ?? TRIGGERS[trigger.type].when}</span>
+                <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">{triggerDetail(trigger.type, trigger.config)}</span>
               </span>
             </button>
           ))}

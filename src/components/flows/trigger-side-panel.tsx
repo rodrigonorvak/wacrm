@@ -14,7 +14,8 @@ import { PanelHeader, type PanelControl } from './side-panel';
 import { useInstagramPosts } from './instagram-posts';
 import { PhonePreview, type PhoneTab } from './phone-preview';
 import { NODE_META, type BuilderNode } from './shared';
-import { EditorTriggerSetup, TRIGGERS, TriggerCards, TriggerIssues, TriggerPicker, useTriggers } from './triggers';
+import { TriggerPicker } from './trigger-picker';
+import { EditorTriggerSetup, TriggerCards, TriggerIssues, TriggerTitle, useTriggers } from './triggers';
 
 export function useTriggerPanel({ view, panel, issues, next, onOpenStep }: {
   /** Stays set while the panel slides away. */
@@ -29,12 +30,12 @@ export function useTriggerPanel({ view, panel, issues, next, onOpenStep }: {
   const { flow, state, triggerView, openTriggers } = useFlowEditor();
   const triggers = useTriggers(view);
   const instagram = flow.channel === 'instagram';
-  const account = useInstagramPosts(instagram && triggerView !== null);
   const [tab, setTab] = useState<PhoneTab | null>(null);
-  const { setup } = triggers;
-  const [tabOf, setTabOf] = useState(setup);
-  if (tabOf !== setup) {
-    setTabOf(setup);
+  const { setup, list } = triggers;
+  const account = useInstagramPosts(instagram && triggerView !== null, instagram && setup?.type === 'instagram_story_reply');
+  const [tabOf, setTabOf] = useState(setup?.id);
+  if (tabOf !== setup?.id) {
+    setTabOf(setup?.id);
     setTab(null);
   }
   const StepIcon = next && NODE_META[next.node_type].icon;
@@ -42,15 +43,15 @@ export function useTriggerPanel({ view, panel, issues, next, onOpenStep }: {
   return {
     content: (
       <>
-        <PanelHeader title={setup ? TRIGGERS[setup].name : 'Quando…'} onBack={setup ? () => openTriggers('list') : undefined} onClose={panel.onClose} className="bg-primary-soft" />
+        <PanelHeader title={setup ? <TriggerTitle key={setup.id} trigger={setup} triggers={triggers} /> : 'Quando…'} onBack={setup ? () => openTriggers('list') : undefined} onClose={panel.onClose} className="bg-primary-soft" />
         {setup ? (
           <EditorTriggerSetup
-            id={setup} account={account} look={setTab} issues={issues}
+            trigger={setup} account={account} look={setTab} issues={issues}
             bodyClassName="relative flex-1 overflow-y-auto px-5 pt-6 pb-8" footerClassName="border-border shrink-0 border-t px-5 py-3"
           />
         ) : (
           <div className="relative flex-1 overflow-y-auto px-5 pt-6 pb-8">
-            <TriggerCards triggers={triggers} />
+            <TriggerCards triggers={triggers} issues={issues} />
             {next && StepIcon && (
               <div className="border-border mt-7 border-t pt-6">
                 <h3 className="mb-3 text-[15px] font-medium">Então…</h3>
@@ -66,7 +67,8 @@ export function useTriggerPanel({ view, panel, issues, next, onOpenStep }: {
                 </button>
               </div>
             )}
-            <TriggerIssues issues={issues} />
+            {/* With more than one, each card shows what it needs. */}
+            <TriggerIssues issues={list.length > 1 ? [] : issues} />
           </div>
         )}
       </>
@@ -78,7 +80,7 @@ export function useTriggerPanel({ view, panel, issues, next, onOpenStep }: {
             <p className="text-muted-foreground px-6 pt-5 text-sm">Visualização</p>
             <div className="px-4 pt-2 pb-8">
               <PhonePreview
-                trigger={{ ...state, trigger_type: setup }} account={account} tab={tab} onTab={setTab}
+                trigger={{ trigger_type: setup.type, trigger_config: setup.config }} account={account} tab={tab} onTab={setTab}
                 lines={conversationOf(state.nodes, state.entry_node_id)}
               />
             </div>

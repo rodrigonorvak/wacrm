@@ -37,7 +37,7 @@ export function SidePanel({ open, onClose, label, children }: PanelControl & { l
 const HEADER_BUTTON = 'hover:bg-foreground/5 absolute top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md';
 
 export function PanelHeader({ title, onBack, onClose, className, style }: {
-  title: string;
+  title: React.ReactNode;
   onBack?: () => void;
   onClose: () => void;
   className?: string;
@@ -46,7 +46,7 @@ export function PanelHeader({ title, onBack, onClose, className, style }: {
   return (
     <header className={cn('relative flex h-14 shrink-0 items-center justify-center px-14', className)} style={style}>
       {onBack && <button type="button" onClick={onBack} aria-label="Voltar" className={cn(HEADER_BUTTON, 'left-2.5')}><ChevronLeft className="size-5" /></button>}
-      <h2 className="truncate text-base font-semibold">{title}</h2>
+      {typeof title === 'string' ? <h2 className="truncate text-base font-semibold">{title}</h2> : title}
       <button type="button" onClick={onClose} aria-label="Fechar painel" className={cn(HEADER_BUTTON, 'right-2.5')}><X className="size-[18px]" /></button>
     </header>
   );

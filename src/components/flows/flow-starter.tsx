@@ -3,12 +3,12 @@
 /** "Modelos": ready automations by goal and by trigger, or a blank start. */
 
 import { useState } from "react";
-import { CirclePlus, FileText, Loader2, MessageCircle, MessageSquareReply, MessagesSquare, Plus, Search, Zap } from "lucide-react";
+import { CirclePlus, FileText, Link2, Loader2, Megaphone, MessageCircle, MessageSquareReply, MessagesSquare, Plus, Radio, Search, Zap } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TriggerId } from "@/lib/flows/triggers";
-import type { QuickPreset } from "@/lib/flows/quick";
+import { QUICK_STARTS, type QuickPreset } from "@/lib/flows/quick";
 import { cn } from "@/lib/utils";
 import { TRIGGERS, triggersOf } from "./triggers";
 
@@ -28,6 +28,9 @@ const TRIGGER_ICON: Record<TriggerId, typeof MessageCircle> = {
   instagram_comment: MessagesSquare,
   instagram_story_reply: CirclePlus,
   keyword: MessageSquareReply,
+  instagram_ad: Megaphone,
+  instagram_live_comment: Radio,
+  instagram_ref_link: Link2,
   first_inbound_message: MessageCircle,
 };
 
@@ -130,7 +133,7 @@ export function FlowStarter({ channel, templates, canCreate, creating, onUse, on
                 return (
                   <DropdownMenuItem
                     key={id} className="gap-3 py-2.5 text-sm"
-                    onClick={() => (instagram && id !== "first_inbound_message" ? onQuick(id, "link") : onBlank(id))}
+                    onClick={() => (instagram && QUICK_STARTS.includes(id) ? onQuick(id, "link") : onBlank(id))}
                   >
                     <Icon className="size-5" strokeWidth={1.6} /> {TRIGGERS[id].name}
                   </DropdownMenuItem>

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
-import type { FlowTriggerType } from '@/lib/flows/types'
+import { readTriggers } from '@/lib/flows/triggers'
+import type { FlowChannel, FlowTriggerType } from '@/lib/flows/types'
 
 /**
  * GET   /api/flows/[id]  — fetch one flow with its nodes.
@@ -21,6 +22,7 @@ async function requireOwnership(
 ): Promise<
   | {
       ok: true
+      channel: FlowChannel
       userId: string
       accountId: string
       supabase: Awaited<ReturnType<typeof getCurrentAccount>>['supabase']
@@ -42,7 +44,7 @@ async function requireOwnership(
   // filter also gives downstream service-role operations a tenant key.
   const { data: flow } = await account.supabase
     .from('flows')
-    .select('id')
+    .select('id, channel')
     .eq('id', flowId)
     .eq('account_id', account.accountId)
     .maybeSingle()
@@ -51,6 +53,7 @@ async function requireOwnership(
   }
   return {
     ok: true,
+    channel: flow.channel === 'instagram' ? 'instagram' : 'whatsapp',
     userId: account.userId,
     accountId: account.accountId,
     supabase: account.supabase,
@@ -83,6 +86,7 @@ export async function GET(
 interface PutBody {
   name?: string
   description?: string | null
+  triggers?: unknown
   trigger_type?: FlowTriggerType
   trigger_config?: Record<string, unknown>
   entry_node_id?: string | null
@@ -125,6 +129,11 @@ export async function PUT(
     )
   }
 
+  const columns = readTriggers(body, guard.channel)
+  if (columns === null) {
+    return NextResponse.json({ error: 'Esse gatilho não existe neste canal.' }, { status: 400 })
+  }
+
   const admin = supabaseAdmin()
 
   // Update the flow row first — the body may not include `nodes` (a
@@ -138,9 +147,7 @@ export async function PUT(
   if (body.name !== undefined) flowPatch.name = body.name.trim()
   if (body.description !== undefined)
     flowPatch.description = body.description
-  if (body.trigger_type !== undefined) flowPatch.trigger_type = body.trigger_type
-  if (body.trigger_config !== undefined)
-    flowPatch.trigger_config = body.trigger_config
+  if (columns) Object.assign(flowPatch, columns)
   if (body.entry_node_id !== undefined)
     flowPatch.entry_node_id = body.entry_node_id
   if (body.fallback_policy !== undefined)

@@ -234,8 +234,20 @@ export type FlowNodeType = FlowNodeConfig["node_type"];
 export interface KeywordTriggerConfig {
   /** One or more keywords. Match is case-insensitive by default. */
   keywords: string[];
-  match_type?: "exact" | "contains";
+  match_type?: KeywordMatch;
   case_sensitive?: boolean;
+  /** Everything else the message also has to satisfy. */
+  rules?: KeywordRule[];
+  /** "intent": the company's AI compares the message with `intent`. Instagram only. */
+  mode?: "words" | "intent";
+  intent?: string;
+}
+
+/** excludes = the message has none of the words. */
+export type KeywordMatch = "exact" | "contains" | "word" | "starts" | "excludes";
+export interface KeywordRule {
+  match_type: KeywordMatch;
+  keywords: string[];
 }
 
 // No knobs in v1 — the trigger has a single semantic. Kept as a type
@@ -245,8 +257,11 @@ export type FirstInboundTriggerConfig = Record<string, never>;
 
 /** Someone commented on a post of the connected Instagram account. */
 export interface InstagramCommentTriggerConfig {
-  posts: "any" | "chosen";
+  /** "next": the first post published after `since`. `media` has it once it exists. */
+  posts: "any" | "chosen" | "next";
   media: { id: string; caption: string | null; permalink: string }[];
+  /** Written by the server when the flow is activated. */
+  since?: string;
   words: "any" | "chosen";
   keywords: string[];
   /** A comment with one of these is left alone. */
@@ -261,8 +276,30 @@ export interface InstagramCommentTriggerConfig {
 
 /** Someone answered a story. No words = any answer. */
 export interface StoryReplyTriggerConfig {
+  /** Any story when missing. */
+  stories?: "any" | "chosen";
+  media?: { id: string; permalink: string }[];
+  /** Puts a heart on the answer. */
+  like?: boolean;
   keywords?: string[];
   typos?: boolean;
+}
+
+/** A comment during a live broadcast. */
+export type LiveCommentTriggerConfig = Pick<
+  InstagramCommentTriggerConfig,
+  "words" | "keywords" | "exclude" | "typos"
+>;
+
+/** Someone opened the conversation by ig.me/m/<user>?ref=<ref>. */
+export interface RefLinkTriggerConfig {
+  ref: string;
+}
+
+/** Someone came from an ad that opens the Direct. */
+export interface AdTriggerConfig {
+  ads: "any" | "chosen";
+  ad_ids: string[];
 }
 
 /** The comment a run started on. Instagram allows one message for it. */
@@ -276,10 +313,27 @@ export type FlowTriggerType =
   | "first_inbound_message"
   | "instagram_comment"
   | "instagram_story_reply"
+  | "instagram_live_comment"
+  | "instagram_ref_link"
+  | "instagram_ad"
   /** Nothing starts it by itself: no trigger was chosen yet. */
   | "manual";
 
+export type TriggerId = Exclude<FlowTriggerType, "manual">;
+
+/** One of the things that start a flow. */
+export interface FlowTrigger {
+  id: string;
+  type: TriggerId;
+  config: Record<string, unknown>;
+  /** Given by the author. */
+  name?: string;
+}
+
 export type FlowTriggerConfig =
+  | { trigger_type: "instagram_live_comment"; config: LiveCommentTriggerConfig }
+  | { trigger_type: "instagram_ref_link"; config: RefLinkTriggerConfig }
+  | { trigger_type: "instagram_ad"; config: AdTriggerConfig }
   | { trigger_type: "instagram_story_reply"; config: StoryReplyTriggerConfig }
   | { trigger_type: "instagram_comment"; config: InstagramCommentTriggerConfig }
   | { trigger_type: "keyword"; config: KeywordTriggerConfig }
@@ -307,7 +361,9 @@ export interface FlowRow {
   description: string | null;
   status: "draft" | "active" | "archived";
   trigger_type: FlowTriggerType;
-  trigger_config: KeywordTriggerConfig | FirstInboundTriggerConfig | Record<string, unknown>;
+  trigger_config: Record<string, unknown>;
+  /** Empty in flows saved before migration 121. */
+  triggers?: FlowTrigger[];
   entry_node_id: string | null;
   fallback_policy: FlowFallbackPolicy;
   execution_count: number;
@@ -325,6 +381,7 @@ export interface FlowVersionRow {
   id: string;
   trigger_type: FlowRow["trigger_type"];
   trigger_config: FlowRow["trigger_config"];
+  triggers?: FlowTrigger[];
   entry_node_id: string | null;
   fallback_policy: FlowFallbackPolicy;
   nodes: FlowGraphNode[];
@@ -421,6 +478,10 @@ export type ParsedInbound =
       meta_message_id: string;
       /** Written as an answer to a story of the company. */
       story_reply?: boolean;
+      story_id?: string;
+      /** Only opened the conversation by a link: there is no text. */
+      opened?: boolean;
+      referral?: InboundReferral;
     }
   | {
       kind: "interactive_reply";
@@ -429,7 +490,15 @@ export type ParsedInbound =
       /** The visible title of the tapped option (for logging). */
       reply_title: string;
       meta_message_id: string;
+      referral?: InboundReferral;
     };
+
+/** Where the person came from, as Instagram tells. */
+export interface InboundReferral {
+  source?: string;
+  ref?: string;
+  ad_id?: string;
+}
 
 export interface DispatchInboundInput {
   /** Account tenancy key. Drives the lookup of active flows and the

@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { loadInstagramConnection } from '@/lib/instagram/connection'
-import type { FlowTriggerType } from '@/lib/flows/types'
+import { loadAiConfig } from '@/lib/ai/config'
+import { flowTriggers, triggerColumns } from '@/lib/flows/triggers'
+import type { FlowTrigger, FlowTriggerType } from '@/lib/flows/types'
 import { COMMENTS_PERMISSION, explainInstagramError, subscribeAccount } from '@/lib/instagram/api'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { validateFlowForActivation } from '@/lib/flows/validate'
@@ -71,7 +73,7 @@ export async function POST(
     const [{ data: flow }, { data: nodes }] = await Promise.all([
       admin
         .from('flows')
-        .select('name, channel, trigger_type, trigger_config, entry_node_id, fallback_policy')
+        .select('name, channel, trigger_type, trigger_config, triggers, entry_node_id, fallback_policy')
         .eq('id', id)
         .eq('account_id', ctx.accountId)
         .maybeSingle(),
@@ -89,6 +91,7 @@ export async function POST(
         channel: 'whatsapp' | 'instagram'
         trigger_type: FlowTriggerType
         trigger_config: Record<string, unknown>
+        triggers: FlowTrigger[]
         entry_node_id: string | null
       },
       (nodes ?? []) as Array<{
@@ -107,6 +110,19 @@ export async function POST(
         { status: 422 },
       )
     }
+    // "Next post" counts from the first time the flow goes live.
+    const now = new Date().toISOString()
+    const columns = triggerColumns(flowTriggers(flow as Parameters<typeof flowTriggers>[0]).map((trigger) =>
+      trigger.config.posts === 'next' && !trigger.config.since
+        ? { ...trigger, config: { ...trigger.config, since: now } }
+        : trigger))
+    const types = new Set(columns.triggers.map(({ type }) => type))
+    if (columns.triggers.some(({ config }) => config.mode === 'intent') && !(await loadAiConfig(admin, ctx.accountId))) {
+      return NextResponse.json(
+        { error: 'O gatilho por intenção usa a IA da sua empresa, que está desligada. Ligue em Agentes de IA ou troque por palavras.' },
+        { status: 409 },
+      )
+    }
     if (flow.channel === 'instagram') {
       const connection = await loadInstagramConnection(ctx.accountId)
       if (!connection?.external_account_id || connection.status === 'reconnect') {
@@ -115,7 +131,7 @@ export async function POST(
           { status: 409 },
         )
       }
-      if (flow.trigger_type === 'instagram_comment') {
+      if (types.has('instagram_comment') || types.has('instagram_live_comment')) {
         if (!connection.permissions.includes(COMMENTS_PERMISSION)) {
           return NextResponse.json(
             { error: 'A conexão do Instagram não liberou os comentários. Conecte de novo em Configurações → Plugins, com todas as permissões marcadas.' },
@@ -129,13 +145,17 @@ export async function POST(
         })
       }
     }
+    const { error: triggerError } = await admin
+      .from('flows').update(columns).eq('id', id).eq('account_id', ctx.accountId)
+    if (triggerError) return serverError(triggerError)
     const { error: publishError } = await admin.rpc('publish_flow_version', {
       p_account_id: ctx.accountId,
       p_flow_id: id,
       p_user_id: ctx.userId,
       p_name: flow.name,
-      p_trigger_type: flow.trigger_type,
-      p_trigger_config: flow.trigger_config,
+      p_trigger_type: columns.trigger_type,
+      p_trigger_config: columns.trigger_config,
+      p_triggers: columns.triggers,
       p_entry_node_id: flow.entry_node_id,
       p_fallback_policy: flow.fallback_policy,
       p_nodes: nodes ?? [],

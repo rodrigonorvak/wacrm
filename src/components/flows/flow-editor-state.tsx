@@ -50,9 +50,9 @@ import {
   type ValidationIssue,
 } from "@/lib/flows/validate";
 import { useTranslations } from "next-intl";
-import type { TriggerId } from "@/lib/flows/triggers";
+import { flowTriggers, triggerColumns, type FlowTrigger } from "@/lib/flows/triggers";
 import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
-import type { FlowNodeRow, FlowRow, FlowTriggerType } from "@/lib/flows/types";
+import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
 import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -63,8 +63,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 export interface BuilderState {
   name: string;
   description: string;
-  trigger_type: FlowTriggerType;
-  trigger_config: Record<string, unknown>;
+  triggers: FlowTrigger[];
   entry_node_id: string | null;
   status: FlowRow["status"];
   nodes: BuilderNode[];
@@ -142,8 +141,8 @@ export interface FlowEditorContextValue {
   openTriggers: (view: TriggerView) => void;
 }
 
-/** A trigger being set up, the window to add one, or the list. */
-export type TriggerView = TriggerId | "pick" | "list" | null;
+/** The id of the trigger being set up, the window to add one, or the list. */
+export type TriggerView = (string & {}) | "pick" | "list" | null;
 
 // ============================================================
 // Helpers — node_key generation + per-type default configs
@@ -271,8 +270,7 @@ export function FlowEditorProvider({
   const [state, setStateRaw] = useState<BuilderState>(() => ({
     name: initialFlow.name,
     description: initialFlow.description ?? "",
-    trigger_type: initialFlow.trigger_type,
-    trigger_config: initialFlow.trigger_config as Record<string, unknown>,
+    triggers: flowTriggers(initialFlow),
     entry_node_id: initialFlow.entry_node_id,
     status: initialFlow.status,
     nodes: initialNodes.map((n) => ({
@@ -434,8 +432,7 @@ export function FlowEditorProvider({
         {
           name: state.name,
           channel: initialFlow.channel,
-          trigger_type: state.trigger_type,
-          trigger_config: state.trigger_config,
+          ...triggerColumns(state.triggers),
           entry_node_id: state.entry_node_id,
         },
         state.nodes,
@@ -464,8 +461,7 @@ export function FlowEditorProvider({
         body: JSON.stringify({
           name: draft.name,
           description: draft.description || null,
-          trigger_type: draft.trigger_type,
-          trigger_config: draft.trigger_config,
+          triggers: draft.triggers,
           entry_node_id: draft.entry_node_id,
           nodes: draft.nodes,
         }),
@@ -537,7 +533,21 @@ export function FlowEditorProvider({
           throw new Error(json.error ?? `Não foi possível mudar o status: ${res.status}`);
         }
         const wasActive = state.status === "active";
-        applyState((s) => ({ ...s, status: next }));
+        const { flow: published } = (await res.json()) as { flow: FlowRow | null };
+        // Activating dates the "next post" triggers.
+        const since = new Map(
+          (next === "active" ? published?.triggers ?? [] : [])
+            .filter(({ config }) => config.posts === "next")
+            .map(({ id, config }) => [id, { since: config.since, media: config.media }]),
+        );
+        applyState((s) => ({
+          ...s,
+          status: next,
+          triggers: s.triggers.map((trigger) =>
+            since.has(trigger.id) && trigger.config.posts === "next"
+              ? { ...trigger, config: { ...trigger.config, ...since.get(trigger.id) } }
+              : trigger),
+        }));
         if (next === "active") setDraftAhead(false);
         toast.success(
           next === "active"

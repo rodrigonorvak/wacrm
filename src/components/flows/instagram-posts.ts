@@ -12,6 +12,16 @@ export interface InstagramProfile {
   username: string | null;
   picture: string | null;
 }
+export interface InstagramStory {
+  id: string;
+  permalink: string;
+  thumbnail: string | null;
+}
+interface StoriesState {
+  items: InstagramStory[];
+  loading: boolean;
+  error: string | null;
+}
 interface PostsState {
   posts: InstagramPost[];
   after: string | null;
@@ -35,8 +45,30 @@ async function fetchPosts(after?: string): Promise<PostsState> {
   }
 }
 
+const STORIES_FAILED = 'Não foi possível carregar os stories.';
+
+async function fetchStories(): Promise<StoriesState> {
+  try {
+    const response = await fetch('/api/integrations/instagram/stories');
+    const json = await response.json();
+    if (!response.ok) return { items: [], loading: false, error: json.error || STORIES_FAILED };
+    return { items: json.stories, loading: false, error: null };
+  } catch {
+    return { items: [], loading: false, error: STORIES_FAILED };
+  }
+}
+
 /** Read once per screen and handed to the form and to the phone. */
-export function useInstagramPosts(enabled = true) {
+export function useInstagramPosts(enabled = true, withStories = false) {
+  const [stories, setStories] = useState<StoriesState>({ items: [], loading: true, error: null });
+  useEffect(() => {
+    if (!withStories) return;
+    let live = true;
+    void fetchStories().then((next) => live && setStories(next));
+    return () => {
+      live = false;
+    };
+  }, [withStories]);
   const [state, setState] = useState<PostsState>({ posts: [], after: null, profile: NO_PROFILE, loading: true, error: null });
   useEffect(() => {
     if (!enabled) return;
@@ -54,6 +86,6 @@ export function useInstagramPosts(enabled = true) {
       ? { ...s, loading: false, error: next.error }
       : { ...next, profile: s.profile, posts: [...s.posts, ...next.posts.filter((post) => !s.posts.some(({ id }) => id === post.id))] });
   };
-  return { ...state, more };
+  return { ...state, more, stories };
 }
 export type InstagramPosts = ReturnType<typeof useInstagramPosts>;

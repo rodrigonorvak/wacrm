@@ -33,7 +33,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { TRIGGERS, triggerDetail } from "@/components/flows/triggers";
-import { NO_TRIGGER, newTrigger, type TriggerId } from "@/lib/flows/triggers";
+import { flowTriggers, newFlowTrigger, triggerWords, type FlowTrigger, type TriggerId } from "@/lib/flows/triggers";
 import type { FlowTriggerType } from "@/lib/flows/types";
 
 /**
@@ -51,7 +51,8 @@ interface FlowRow {
   description: string | null;
   status: "draft" | "active" | "archived";
   trigger_type: FlowTriggerType;
-  trigger_config: { keywords?: string[] } | Record<string, unknown>;
+  trigger_config: Record<string, unknown>;
+  triggers?: FlowTrigger[];
   execution_count: number;
   last_executed_at: string | null;
   created_at: string;
@@ -141,7 +142,7 @@ export default function FlowsPage() {
         body: JSON.stringify({
           name: "Sem título",
           channel,
-          ...(trigger ? newTrigger(trigger) : NO_TRIGGER),
+          triggers: trigger ? [newFlowTrigger(trigger)] : [],
         }),
       });
       if (!res.ok) throw new Error(`Não foi possível criar: ${res.status}`);
@@ -413,16 +414,16 @@ function FlowListRow({
 }
 
 function describeTrigger(flow: FlowRow, t: ReturnType<typeof useTranslations>): string {
-  if (flow.trigger_type === "keyword") {
-    const keywords = Array.isArray(flow.trigger_config.keywords)
-      ? (flow.trigger_config.keywords as string[])
-      : [];
-    if (keywords.length === 0) return t("triggerKeywordNone");
-    return t("triggerKeyword", { keywords: keywords.join(", ") });
+  const [first, ...others] = flowTriggers(flow);
+  if (!first) return "Sem gatilho";
+  const more = others.length > 0 ? ` e mais ${others.length}` : "";
+  // The column is narrow: with several, the name and the count say more.
+  if (first.name || more) return (first.name ?? TRIGGERS[first.type].name) + more;
+  if (first.type === "first_inbound_message") return t("triggerFirstInbound");
+  const { mode, match_type } = first.config;
+  if (first.type === "keyword" && mode !== "intent" && (match_type ?? "contains") === "contains") {
+    const keywords = triggerWords(first.config);
+    return keywords.length === 0 ? t("triggerKeywordNone") : t("triggerKeyword", { keywords: keywords.join(", ") });
   }
-  if (flow.trigger_type === "first_inbound_message") {
-    return t("triggerFirstInbound");
-  }
-  if (flow.trigger_type === "manual") return "Sem gatilho";
-  return `${TRIGGERS[flow.trigger_type].name}: ${triggerDetail(flow.trigger_type, flow.trigger_config)}`;
+  return `${TRIGGERS[first.type].name}: ${triggerDetail(first.type, first.config)}`;
 }

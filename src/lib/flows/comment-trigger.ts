@@ -28,7 +28,7 @@ export function oneTypoApart(a: string, b: string): boolean {
 /** Whether a comment (or a direct message) has one of the words of the trigger. */
 export function matchesCommentWords(
   text: string,
-  cfg: Partial<InstagramCommentTriggerConfig>,
+  cfg: Partial<Pick<InstagramCommentTriggerConfig, "keywords" | "typos">>,
 ): boolean {
   const said = words(text);
   if (said.length === 0) return false;
@@ -52,6 +52,8 @@ export interface CommentInput {
   text: string;
   /** The post, and the original one when the comment was made on its ad. */
   mediaIds: string[];
+  /** Made during a live broadcast. */
+  live?: boolean;
 }
 
 export function matchesCommentTrigger(
@@ -64,10 +66,22 @@ export function matchesCommentTrigger(
   ) {
     return false;
   }
+  return matchesCommentText(comment.text, cfg);
+}
+
+function matchesCommentText(text: string, cfg: Partial<InstagramCommentTriggerConfig>): boolean {
   if (cfg.words === "any") return true;
   // Exact here: "aceitar com erro" is about being wanted, not about being refused.
-  if (matchesCommentWords(comment.text, { keywords: cfg.exclude, typos: false })) return false;
-  return matchesCommentWords(comment.text, cfg);
+  if (matchesCommentWords(text, { keywords: cfg.exclude, typos: false })) return false;
+  return matchesCommentWords(text, cfg);
+}
+
+/** 0 = not for this trigger. A chosen post comes before "any post". */
+export function commentRank(comment: CommentInput, type: string, config: Record<string, unknown>): number {
+  const cfg = config as Partial<InstagramCommentTriggerConfig>;
+  if (comment.live) return type === "instagram_live_comment" && matchesCommentText(comment.text, cfg) ? 1 : 0;
+  if (type !== "instagram_comment" || !matchesCommentTrigger(comment, cfg)) return 0;
+  return cfg.posts === "any" ? 1 : 2;
 }
 
 /** A public answer at random, so the replies do not all look the same. */

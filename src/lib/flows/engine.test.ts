@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   matchReplyId,
-  matchesKeywordTrigger,
   isAutoAdvancing,
   isSuspending,
   isTerminal,
   evaluateConditionPredicate,
 } from "./engine";
+import { matchesKeywordTrigger } from "./start";
 
 describe("matchReplyId", () => {
   it("returns null for nodes without options", () => {

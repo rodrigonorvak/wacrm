@@ -10,13 +10,14 @@ import {
 import { cn } from '@/lib/utils';
 import type { ChatLine } from '@/lib/flows/conversation';
 import { commentConfig, triggerWords, type TriggerState } from '@/lib/flows/triggers';
+import type { KeywordTriggerConfig, StoryReplyTriggerConfig } from '@/lib/flows/types';
 import type { InstagramPosts } from './instagram-posts';
 
-export type PhoneTab = 'post' | 'comments' | 'story' | 'dm';
-const LABEL: Record<PhoneTab, string> = { post: 'Publicação', comments: 'Comentários', story: 'Story', dm: 'Direct' };
+export type PhoneTab = 'post' | 'comments' | 'story' | 'live' | 'dm';
+const LABEL: Record<PhoneTab, string> = { post: 'Publicação', comments: 'Comentários', story: 'Story', live: 'Ao vivo', dm: 'Direct' };
 
 const phoneTabs = (type: TriggerState['trigger_type']): PhoneTab[] =>
-  type === 'instagram_comment' ? ['post', 'comments', 'dm'] : type === 'instagram_story_reply' ? ['story', 'dm'] : ['dm'];
+  type === 'instagram_comment' ? ['post', 'comments', 'dm'] : type === 'instagram_story_reply' ? ['story', 'dm'] : type === 'instagram_live_comment' ? ['live', 'dm'] : ['dm'];
 
 export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }: {
   trigger: TriggerState;
@@ -51,13 +52,21 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }
     : <span className={cn('bg-primary flex shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white', size)}>{name[0].toUpperCase()}</span>;
   const person = <span className="size-6 shrink-0 rounded-full bg-[#6b6b72]" aria-hidden />;
 
-  const firstWords = trigger.trigger_type === 'instagram_comment' ? null : words[0] || 'Mensagem da pessoa';
+  const { stories: which, media: chosenStories, mode, match_type: match } = trigger.trigger_config as StoryReplyTriggerConfig & Partial<KeywordTriggerConfig>;
+  const pickedStory = which === 'chosen' ? account.stories.items.find(({ id }) => id === chosenStories?.at(-1)?.id) : undefined;
+  const type = trigger.trigger_type;
+  const said = mode === 'intent' || match === 'excludes' ? undefined : words[0];
+  // Who comments or opens a link does not write first.
+  const firstWords = type === 'instagram_comment' || type === 'instagram_live_comment' || type === 'instagram_ref_link'
+    ? null : said || 'Mensagem da pessoa';
+  const cameFrom = type === 'instagram_story_reply' ? 'Respondeu ao seu story'
+    : type === 'instagram_ref_link' ? 'Abriu a conversa pelo seu link' : type === 'instagram_ad' ? 'Chegou por um anúncio' : null;
   const postImage = post?.thumbnail
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={post.thumbnail} alt="" className="w-full" />
     : (
       <div className="flex aspect-[4/5] items-center justify-center bg-[#1f1f23] px-8 text-center text-[13px] font-semibold text-white/85">
-        {comment.posts === 'any' ? 'Vale para qualquer publicação ou Reel' : chosenId ? <ImageIcon className="size-7 text-white/50" /> : 'Você ainda não escolheu a publicação'}
+        {comment.posts === 'next' && !chosenId ? 'Vale para a próxima publicação ou Reel' : comment.posts === 'any' ? 'Vale para qualquer publicação ou Reel' : chosenId ? <ImageIcon className="size-7 text-white/50" /> : 'Você ainda não escolheu a publicação'}
       </div>
     );
 
@@ -111,14 +120,37 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }
         )}
 
         {tab === 'story' && (
-          <div className="flow-fade flex min-h-0 flex-1 flex-col text-[11px]">
+          <div className="flow-fade relative isolate flex min-h-0 flex-1 flex-col text-[11px]">
+            {pickedStory?.thumbnail && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={pickedStory.thumbnail} alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-80" />
+            )}
             <div className="flex gap-1 px-1.5" aria-hidden><span className="h-0.5 flex-[2] rounded bg-current" /><span className="h-0.5 flex-1 rounded bg-white/40" /></div>
             <div className="flex items-center gap-2 px-2 py-2.5 font-semibold">{avatar('size-6')}<span className="flex-1">{name}</span><X className="size-4" aria-hidden /></div>
-            <p className="m-auto max-w-[70%] text-center text-sm font-semibold text-balance">A automação vale para qualquer story</p>
+            <p className="m-auto max-w-[70%] text-center text-sm font-semibold text-balance">{which !== 'chosen' ? 'A automação vale para qualquer story' : pickedStory ? '' : chosenStories?.length ? 'O story escolhido já saiu do ar' : 'Você ainda não escolheu o story'}</p>
             <div className="flex items-center gap-2.5 px-3 pb-5">
               <span className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-white/45 px-3.5 text-[13px]">
                 <span className={cn('truncate', !words[0] && 'text-white/50')}>{words[0] || 'Enviar mensagem…'}</span>
               </span>
+              <Heart className="size-5" aria-hidden /><Send className="size-5" aria-hidden />
+            </div>
+          </div>
+        )}
+
+        {tab === 'live' && (
+          <div className="flow-fade flex min-h-0 flex-1 flex-col text-[11px]">
+            <div className="flex items-center gap-2 px-3 py-2.5 font-semibold">
+              {avatar('size-7')}<span className="flex-1 truncate">{name}</span>
+              <span className="bg-primary rounded px-1.5 py-0.5 text-[10px]">AO VIVO</span><X className="size-4" aria-hidden />
+            </div>
+            <div className="mt-auto flex flex-col gap-3 px-3.5 pb-4">
+              <div className="flex items-start gap-2.5">
+                {person}
+                <p className="min-w-0 break-words"><b className="block font-semibold">Pessoa</b>{comment.words === 'any' ? 'Qualquer comentário' : words[0] || 'Escolha a palavra'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 px-3 pb-5">
+              <span className="flex h-10 flex-1 items-center rounded-full border border-white/45 px-3.5 text-[13px] text-white/50">Comentar…</span>
               <Heart className="size-5" aria-hidden /><Send className="size-5" aria-hidden />
             </div>
           </div>
@@ -132,7 +164,7 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }
               <Phone className="size-[17px]" aria-hidden /><Video className="ml-1.5 size-[19px]" aria-hidden />
             </header>
             <div ref={chat} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none] px-3 py-3 text-xs leading-[1.35]">
-              {trigger.trigger_type === 'instagram_story_reply' && <p className="self-end text-[10px] text-white/50">Respondeu ao seu story</p>}
+              {cameFrom && <p className={cn('text-[10px] text-white/50', firstWords ? 'self-end' : 'self-center py-1')}>{cameFrom}</p>}
               {firstWords && <Said text={firstWords} />}
               {lines.map((line, i) => line.from === 'them' ? <Said key={i} text={line.text} /> : line.from === 'note' ? (
                 <p key={i} className="mx-auto py-1 text-[10px] text-white/55">{line.text}</p>

@@ -16,12 +16,22 @@ export interface InstagramMessagingEvent {
     quick_reply?: { payload?: string }
     reply_to?: { mid?: string; story?: { id?: string; url?: string } }
     attachments?: { type?: string; payload?: { url?: string; title?: string } }[]
+    referral?: InstagramReferral
   }
   reaction?: { mid?: string; action?: string; emoji?: string }
-  postback?: { mid?: string; title?: string; payload?: string }
+  postback?: { mid?: string; title?: string; payload?: string; referral?: InstagramReferral }
   read?: { mid?: string }
   message_edit?: { mid?: string; text?: string; num_edit?: number | string }
   comment?: InstagramComment
+  /** Opened an existing conversation by a link of the company. */
+  referral?: InstagramReferral
+}
+
+export interface InstagramReferral {
+  ref?: string
+  source?: string
+  type?: string
+  ad_id?: string
 }
 
 /** A comment on a post, as it comes inside `entry[].changes[]`. */
@@ -32,6 +42,8 @@ export interface InstagramComment {
   parent_id?: string
   from?: { id?: string; username?: string }
   media?: { id?: string; original_media_id?: string }
+  /** Made during a live broadcast. */
+  live?: boolean
 }
 
 export interface IncomingEvent {
@@ -55,6 +67,7 @@ export function eventKey(event: InstagramMessagingEvent): string | null {
     return `postback:${postback.mid ?? `${event.sender?.id}:${event.timestamp}`}`
   }
   if (read?.mid) return `read:${read.mid}`
+  if (event.referral) return `referral:${event.sender?.id}:${event.timestamp}`
   if (edit?.mid) return `edit:${edit.mid}:${edit.num_edit ?? event.timestamp}`
   return null
 }
@@ -69,14 +82,15 @@ export function parseInstagramWebhook(body: unknown): IncomingEvent[] {
     for (const change of Array.isArray(item.changes) ? item.changes : []) {
       // Meta names the id differently depending on the kind of login.
       const id = change?.value?.id ?? change?.value?.comment_id
-      if (change?.field !== 'comments' || typeof id !== 'string') continue
+      const live = change?.field === 'live_comments'
+      if ((!live && change?.field !== 'comments') || typeof id !== 'string') continue
       const { text, parent_id, from, media } = change.value as InstagramComment
       events.push({
         externalAccountId: item.id,
         key: `comment:${id}`.slice(0, 1000),
         payload: {
           timestamp: typeof item.time === 'number' ? item.time * (item.time < 1e12 ? 1000 : 1) : undefined,
-          comment: { id, text, parent_id, from, media },
+          comment: { id, text, parent_id, from, media, ...(live ? { live } : {}) },
         },
       })
     }
@@ -125,6 +139,9 @@ export function messageParts(event: InstagramMessagingEvent): MessagePart[] {
       interactiveReplyId: event.postback.payload ?? null,
     })]
   }
+  if (event.referral && !event.message) {
+    return [part({ text: event.referral.source === 'ADS' ? 'Abriu a conversa por um anúncio' : 'Abriu a conversa pelo seu link' })]
+  }
   const message = event.message
   if (!message) return []
 
@@ -154,6 +171,16 @@ export function messageParts(event: InstagramMessagingEvent): MessagePart[] {
   return parts
 }
 
+/** The id under which the event is saved in the conversation. */
+export const eventMid = (event: InstagramMessagingEvent): string =>
+  event.message?.mid ?? event.postback?.mid ??
+  `${event.postback ? 'postback' : 'referral'}:${event.sender?.id}:${event.timestamp}`
+
+function origin({ message, postback, referral }: InstagramMessagingEvent) {
+  const from = message?.referral ?? postback?.referral ?? referral
+  return from ? { referral: { source: from.source, ref: from.ref, ad_id: from.ad_id } } : {}
+}
+
 /** What a flow should react to, or null when it is not something said to the company. */
 export function flowInput(event: InstagramMessagingEvent): ParsedInbound | null {
   const { message, postback } = event
@@ -162,8 +189,11 @@ export function flowInput(event: InstagramMessagingEvent): ParsedInbound | null 
     if (!id) return null
     return {
       kind: 'interactive_reply', reply_id: id, reply_title: postback.title ?? '',
-      meta_message_id: postback.mid ?? `postback:${event.sender?.id}:${event.timestamp}`,
+      meta_message_id: eventMid(event), ...origin(event),
     }
+  }
+  if (event.referral && !message) {
+    return { kind: 'text', text: '', opened: true, meta_message_id: eventMid(event), ...origin(event) }
   }
   if (!message?.mid) return null
   if (message.quick_reply?.payload) {
@@ -177,7 +207,8 @@ export function flowInput(event: InstagramMessagingEvent): ParsedInbound | null 
   if (!message.text && attachments.length > 0 && attachments.every(({ type }) => type === 'story_mention')) return null
   return {
     kind: 'text', text: message.text ?? '', meta_message_id: message.mid,
-    ...(message.reply_to?.story ? { story_reply: true } : {}),
+    ...(message.reply_to?.story ? { story_reply: true, story_id: message.reply_to.story.id } : {}),
+    ...origin(event),
   }
 }
 

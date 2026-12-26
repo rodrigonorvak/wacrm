@@ -102,7 +102,8 @@ vi.mock("@/lib/instagram/flow-send", () => ({
   sendFlowOptions: vi.fn(),
 }));
 
-import { dispatchInboundToFlows, entryTriggerTexts } from "./engine";
+import { dispatchInboundToFlows } from "./engine";
+import { entryTriggerTexts } from "./start";
 import type { ParsedInbound } from "./types";
 
 const KEYWORD_FLOW = {

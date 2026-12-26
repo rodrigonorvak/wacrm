@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { explainInstagramError, instagramRequest, InstagramApiError } from '@/lib/instagram/api'
-import { listInstagramPosts } from '@/lib/instagram/comments'
+import { listInstagramPosts } from '@/lib/instagram/posts'
 import { loadInstagramConnection, markReconnect } from '@/lib/instagram/connection'
 import { decrypt } from '@/lib/whatsapp/encryption'
 

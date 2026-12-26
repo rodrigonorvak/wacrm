@@ -1,11 +1,11 @@
 /**
- * What can start a flow, as the editor shows it. A flow that starts on
- * comments may also start by direct message with the same words, which
- * appears as a second trigger.
+ * What can start a flow. A flow has a list of triggers and any of them starts
+ * it. `trigger_type` and `trigger_config` keep the first one, and are all there
+ * is in flows saved before migration 121.
  */
-import type { FlowChannel, FlowTriggerType, InstagramCommentTriggerConfig } from "./types";
+import type { FlowChannel, FlowTrigger, FlowTriggerType, InstagramCommentTriggerConfig, TriggerId } from "./types";
 
-export type TriggerId = Exclude<FlowTriggerType, "manual">;
+export type { FlowTrigger, TriggerId };
 
 export interface TriggerState {
   trigger_type: FlowTriggerType;
@@ -13,11 +13,13 @@ export interface TriggerState {
 }
 
 export const CHANNEL_TRIGGERS: Record<FlowChannel, TriggerId[]> = {
-  instagram: ["instagram_comment", "instagram_story_reply", "keyword", "first_inbound_message"],
+  instagram: [
+    "instagram_comment", "instagram_story_reply", "keyword", "instagram_ad",
+    "instagram_live_comment", "instagram_ref_link", "first_inbound_message",
+  ],
   whatsapp: ["keyword", "first_inbound_message"],
 };
-
-export const NO_TRIGGER: TriggerState = { trigger_type: "manual", trigger_config: {} };
+export const MAX_TRIGGERS = 20;
 
 export const triggerWords = (config: Record<string, unknown>): string[] =>
   Array.isArray(config.keywords)
@@ -43,41 +45,91 @@ function defaultCommentConfig(): InstagramCommentTriggerConfig {
   };
 }
 
-export function newTrigger(id: TriggerId): TriggerState {
+const randomId = (length: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => (byte % 36).toString(36)).join("");
+
+function firstConfig(id: TriggerId): Record<string, unknown> {
+  switch (id) {
+    case "instagram_comment":
+      return { ...defaultCommentConfig() };
+    case "instagram_live_comment":
+      return { words: "chosen", keywords: [], typos: true };
+    case "instagram_ref_link":
+      return { ref: `link-${randomId(6)}` };
+    case "instagram_ad":
+      return { ads: "any", ad_ids: [] };
+    case "first_inbound_message":
+      return {};
+    default:
+      return { keywords: [] };
+  }
+}
+
+export const newTrigger = (id: TriggerId): TriggerState => ({ trigger_type: id, trigger_config: firstConfig(id) });
+
+export const newFlowTrigger = (type: TriggerId): FlowTrigger => ({ id: `t${randomId(9)}`, type, config: firstConfig(type) });
+
+/** A copy waits for its own next post and has its own link. */
+export function copyTrigger({ type, config, name }: FlowTrigger): FlowTrigger {
+  const copy = newFlowTrigger(type);
   return {
-    trigger_type: id,
-    trigger_config:
-      id === "instagram_comment"
-        ? { ...defaultCommentConfig() }
-        : id === "first_inbound_message"
-          ? {}
-          : { keywords: [] },
+    ...copy,
+    ...(name ? { name: `${name} (cópia)`.slice(0, MAX_NAME) } : {}),
+    config: {
+      ...structuredClone(config),
+      ...(type === "instagram_ref_link" ? copy.config : {}),
+      ...(config.posts === "next" ? { media: [], since: undefined } : {}),
+    },
   };
 }
 
-export function currentTriggers({ trigger_type: type, trigger_config: config }: TriggerState): TriggerId[] {
-  if (type === "manual") return [];
-  return type === "instagram_comment" && config.also_dm ? [type, "keyword"] : [type];
+/** The triggers of a flow or of a published version, old or new. */
+export function flowTriggers(flow: TriggerState & { triggers?: FlowTrigger[] | null }): FlowTrigger[] {
+  if (flow.triggers?.length) return flow.triggers;
+  return flow.trigger_type === "manual"
+    ? []
+    : [{ id: "1", type: flow.trigger_type, config: flow.trigger_config ?? {} }];
 }
 
-/** Comment and word by direct message live together; any other choice replaces what was there. */
-export function addTrigger(state: TriggerState, id: TriggerId): TriggerState {
-  if (currentTriggers(state).includes(id)) return state;
-  if (state.trigger_type === "instagram_comment" && id === "keyword") {
-    return { ...state, trigger_config: { ...state.trigger_config, also_dm: true } };
-  }
-  const next = newTrigger(id);
-  if (state.trigger_type === "keyword" && id === "instagram_comment") {
-    next.trigger_config = { ...next.trigger_config, keywords: triggerWords(state.trigger_config), also_dm: true };
-  }
-  return next;
+/** The columns that store the list. */
+export const triggerColumns = (triggers: FlowTrigger[]) => ({
+  triggers,
+  trigger_type: triggers[0]?.type ?? ("manual" as FlowTriggerType),
+  trigger_config: triggers[0]?.config ?? {},
+});
+
+const MAX_NAME = 60;
+
+/**
+ * The columns to write for what the editor sent: the list, or the single
+ * trigger of the quick automation. Null when it is not valid, undefined when
+ * nothing about triggers was sent.
+ */
+export function readTriggers(
+  body: { triggers?: unknown; trigger_type?: FlowTriggerType; trigger_config?: Record<string, unknown> },
+  channel: FlowChannel,
+) {
+  if (body.triggers === undefined && body.trigger_type === undefined) return undefined;
+  const list = parseTriggers(
+    body.triggers ?? flowTriggers({ trigger_type: body.trigger_type!, trigger_config: body.trigger_config ?? {} }),
+    channel,
+  );
+  return list && triggerColumns(list);
 }
 
-export function removeTrigger(state: TriggerState, id: TriggerId): TriggerState {
-  if (state.trigger_type === "instagram_comment" && state.trigger_config.also_dm) {
-    return id === "keyword"
-      ? { ...state, trigger_config: { ...state.trigger_config, also_dm: false } }
-      : { trigger_type: "keyword", trigger_config: { keywords: triggerWords(state.trigger_config) } };
+/** Reads what came from outside. Null when it is not a list of triggers of the channel. */
+export function parseTriggers(input: unknown, channel: FlowChannel): FlowTrigger[] | null {
+  if (!Array.isArray(input) || input.length > MAX_TRIGGERS) return null;
+  const seen = new Set<string>();
+  const triggers: FlowTrigger[] = [];
+  for (const item of input) {
+    const { id, type, config, name } = (item ?? {}) as Partial<FlowTrigger>;
+    if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || seen.has(id)) return null;
+    if (!type || !CHANNEL_TRIGGERS[channel].includes(type)) return null;
+    if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+    seen.add(id);
+    const title = typeof name === "string" ? name.trim().slice(0, MAX_NAME) : "";
+    triggers.push({ id, type, config, ...(title ? { name: title } : {}) });
   }
-  return NO_TRIGGER;
+  return triggers;
 }

@@ -7,8 +7,9 @@ import { getInstagramProfile, InstagramApiError } from './api'
 import { markReconnect } from './connection'
 import { INSTAGRAM_COMMENT_MAX_AGE_MS } from './constants'
 import {
-  flowInput, messageParts, partPreview, type IncomingEvent, type InstagramMessagingEvent,
+  eventMid, flowInput, messageParts, partPreview, type IncomingEvent, type InstagramMessagingEvent,
 } from './events'
+import { liveCommentTriggers, resolveNextPosts, waitsForPost } from './live-triggers'
 import { keepInstagramMedia } from './media'
 
 const MAX_ATTEMPTS = 6
@@ -147,16 +148,21 @@ async function runEvent(event: QueuedEvent): Promise<'done' | 'failed' | 'waitin
  * other comments leave nothing in the CRM.
  */
 async function handleComment(connection: Connection, eventId: string, event: InstagramMessagingEvent) {
-  const { id, text, parent_id: parentId, from, media } = event.comment!
+  const { id, text, parent_id: parentId, from, media, live } = event.comment!
   // Answers inside a thread stay out: the company's own are there.
   if (parentId || !from?.id || from.id === connection.external_account_id) return
   if (from.username && from.username === connection.username) return
   if (Date.now() - (event.timestamp || Date.now()) > INSTAGRAM_COMMENT_MAX_AGE_MS) return
   const db = supabaseAdmin()
+  if (!live) {
+    // The comment can arrive before the post was written down as the next one.
+    const waiting = (await liveCommentTriggers(connection.account_id)).filter(waitsForPost)
+    if (waiting.length > 0) await resolveNextPosts(connection.external_account_id, decrypt(connection.access_token_enc), waiting)
+  }
   await dispatchCommentToFlows({
     accountId: connection.account_id,
     userId: connection.connected_by ?? '',
-    comment: { id, text: text ?? '', mediaIds: [media?.id, media?.original_media_id].filter((item): item is string => !!item) },
+    comment: { id, text: text ?? '', live, mediaIds: [media?.id, media?.original_media_id].filter((item): item is string => !!item) },
     openConversation: async () => {
       const opened = await openConversation(connection, from.id!, null, { name: null, username: from.username ?? null })
       return { contactId: opened.contact_id, conversationId: opened.conversation_id }
@@ -168,7 +174,7 @@ async function handleComment(connection: Connection, eventId: string, event: Ins
       if (error) throw error
       const { error: messageError } = await db.from('messages').upsert({
         conversation_id: conversationId, sender_type: 'customer', content_type: 'text', status: 'delivered',
-        content_text: `Comentou na sua publicação: ${text ?? ''}`.trim(),
+        content_text: `Comentou ${live ? 'no seu ao vivo' : 'na sua publicação'}: ${text ?? ''}`.trim(),
         message_id: `comment:${id}`, created_at: eventTime(event),
       }, { onConflict: 'conversation_id,message_id', ignoreDuplicates: true })
       if (messageError) console.error('[instagram] comment not saved:', messageError.message)
@@ -184,7 +190,7 @@ async function handleEvent(connection: Connection, event: InstagramMessagingEven
   if (event.message_edit?.mid) return editMessage(connection, event.message_edit.mid, event.message_edit.text)
   if (event.reaction?.mid) return saveReaction(connection, event)
   if (event.read?.mid) return markRead(connection, event.read.mid)
-  if (!event.message && !event.postback) return
+  if (!event.message && !event.postback && !event.referral) return
 
   // Notices can arrive out of order: a message already taken back is not saved,
   // and one taken back while it was being saved is erased.
@@ -276,7 +282,7 @@ async function saveParts(
   sentAt: string,
 ): Promise<string | null> {
   const db = supabaseAdmin()
-  const mid = event.message?.mid ?? event.postback?.mid ?? `postback:${event.sender?.id}:${event.timestamp}`
+  const mid = eventMid(event)
   const parentMid = event.message?.reply_to?.mid
   const parent = parentMid ? await findMessage(connection, parentMid) : null
   let preview: string | null = null
@@ -322,8 +328,9 @@ async function saveInbound(connection: Connection, event: InstagramMessagingEven
     .select('id', { count: 'exact', head: true })
     .eq('conversation_id', opened.conversation_id)
     .eq('sender_type', 'customer')
-    // Commenting on a post is not writing to the company.
+    // Commenting on a post or opening a link is not writing to the company.
     .not('message_id', 'like', 'comment:%')
+    .not('message_id', 'like', 'referral:%')
   if (countError) throw countError
   const preview = await saveParts(
     connection, event, opened.conversation_id, { sender_type: 'customer', status: 'delivered' }, sentAt,

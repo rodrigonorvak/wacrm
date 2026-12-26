@@ -193,14 +193,15 @@ export async function subscribeAccount(accountId: string, token: string): Promis
       `${encodeURIComponent(accountId)}/subscribed_apps`, token,
       { method: 'POST', query: { subscribed_fields: fields.join(',') } },
     )
-  let data
-  try {
-    data = await subscribe([...SUBSCRIBED_FIELDS, 'comments'])
-  } catch (error) {
-    // Messages must not depend on the access to comments.
+  // Messages must not depend on the access to comments, nor these on the live ones.
+  const refused = (error: unknown) => {
     if (!(error instanceof InstagramApiError) || error.needsReconnect || error.temporary) throw error
-    data = await subscribe(SUBSCRIBED_FIELDS)
+    return null
   }
+  const data =
+    await subscribe([...SUBSCRIBED_FIELDS, 'comments', 'live_comments']).catch(refused) ??
+    await subscribe([...SUBSCRIBED_FIELDS, 'comments']).catch(refused) ??
+    await subscribe(SUBSCRIBED_FIELDS)
   if (data.success === false) throw new InstagramApiError('A Meta não ligou os avisos de mensagem.')
 }
 

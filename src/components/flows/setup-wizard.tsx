@@ -15,10 +15,14 @@ export interface WizardStep {
   body: React.ReactNode;
   /** Shows the matching place on the phone. */
   look: () => void;
+  /** On Continuar: writes down an answer that was only accepted as it came. */
+  leave?: () => void;
 }
 
-export function SetupWizard({ steps, onSaved, issues, bodyClassName, footerClassName }: {
+export function SetupWizard({ steps, fresh, onSaved, issues, bodyClassName, footerClassName }: {
   steps: WizardStep[];
+  /** Just added: goes through the questions even when they have an answer. */
+  fresh?: boolean;
   /** Only for triggers with a single step, which have no summary. */
   onSaved: () => void;
   issues?: React.ReactNode;
@@ -27,7 +31,7 @@ export function SetupWizard({ steps, onSaved, issues, bodyClassName, footerClass
 }) {
   // What is already answered opens on the summary.
   const [at, setAt] = useState<number | null>(() =>
-    steps.length > 1 && steps.every((step) => step.ready) ? null : 0
+    steps.length > 1 && !fresh && steps.every((step) => step.ready) ? null : 0
   );
   const go = (index: number | null) => {
     setAt(index);
@@ -88,6 +92,7 @@ export function SetupWizard({ steps, onSaved, issues, bodyClassName, footerClass
         <Button
           disabled={!step.ready} className="min-w-28"
           onClick={() => {
+            step.leave?.();
             if (!last) go(at + 1);
             else if (steps.length > 1) setAt(null);
             else onSaved();

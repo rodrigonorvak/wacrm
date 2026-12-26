@@ -36,16 +36,23 @@ import {
   WAIT_MAX_DAYS,
   waitDurationMs,
   type ConditionSubject,
+  type AdTriggerConfig,
+  type FlowTrigger,
   type FlowTriggerType,
+  type RefLinkTriggerConfig,
+  type StoryReplyTriggerConfig,
   type InstagramCommentTriggerConfig,
   type WaitNodeConfig,
 } from "./types";
+import { flowTriggers } from "./triggers";
 
 export interface ValidationIssue {
   severity: "error" | "warning";
   scope: "flow" | "trigger" | "node";
   /** Stable node_key the issue is attached to, when scope === 'node'. */
   node_key?: string;
+  /** The trigger the issue is about, when scope === 'trigger'. */
+  trigger_id?: string;
   /** Dotted path to the bad field, e.g. 'buttons.0.title'. */
   field?: string;
   message: string;
@@ -57,6 +64,7 @@ interface FlowInput {
   name: string;
   trigger_type: FlowTriggerType;
   trigger_config: Record<string, unknown>;
+  triggers?: FlowTrigger[];
   entry_node_id: string | null;
 }
 
@@ -84,7 +92,13 @@ export function validateFlowForActivation(
   }
 
   // ---- trigger ----
-  issues.push(...validateTrigger(flow.trigger_type, flow.trigger_config));
+  const triggers = flowTriggers(flow);
+  if (triggers.length === 0) {
+    issues.push({ severity: "error", scope: "trigger", message: "Escolha o que começa o fluxo." });
+  }
+  for (const { id, type, config } of triggers) {
+    issues.push(...validateTrigger(type, config).map((issue) => ({ ...issue, trigger_id: id })));
+  }
 
   // ---- graph integrity ----
   if (!flow.entry_node_id) {
@@ -135,7 +149,7 @@ export function validateFlowForActivation(
     if (channel === "instagram") issues.push(...validateInstagramNode(n));
   }
 
-  if (flow.trigger_type === "instagram_comment" && flow.entry_node_id) {
+  if (triggers.some(({ type }) => type === "instagram_comment" || type === "instagram_live_comment") && flow.entry_node_id) {
     issues.push(...validateAfterComment(flow.entry_node_id, nodes));
   }
 
@@ -169,7 +183,14 @@ function validateTrigger(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
-  if (trigger_type === "keyword") {
+  const error = (field: string, message: string) =>
+    issues.push({ severity: "error", scope: "trigger", field: `trigger_config.${field}`, message });
+
+  if (trigger_type === "keyword" && trigger_config.mode === "intent") {
+    if (typeof trigger_config.intent !== "string" || !trigger_config.intent.trim()) {
+      error("intent", "Descreva o que a pessoa quer quando escreve.");
+    }
+  } else if (trigger_type === "keyword") {
     const keywords = Array.isArray(trigger_config.keywords)
       ? (trigger_config.keywords as unknown[])
       : null;
@@ -199,9 +220,7 @@ function validateTrigger(
   }
   if (trigger_type === "instagram_comment") {
     const cfg = trigger_config as Partial<InstagramCommentTriggerConfig>;
-    const error = (field: string, message: string) =>
-      issues.push({ severity: "error", scope: "trigger", field: `trigger_config.${field}`, message });
-    if (cfg.posts !== "any" && !cfg.media?.length) {
+    if (cfg.posts !== "any" && cfg.posts !== "next" && !cfg.media?.length) {
       error("media", "Escolha a publicação que o fluxo vai acompanhar.");
     }
     const noWords = !cfg.keywords?.some((word) => word.trim());
@@ -211,14 +230,28 @@ function validateTrigger(
       error("keywords", "Para começar também pelo Direct, escreva a palavra que a pessoa vai enviar.");
     }
   }
-  if (trigger_type === "manual") {
-    issues.push({
-      severity: "error",
-      scope: "trigger",
-      message: "Escolha o que começa o fluxo.",
-    });
+  if (trigger_type === "instagram_live_comment") {
+    const cfg = trigger_config as Partial<InstagramCommentTriggerConfig>;
+    if (cfg.words !== "any" && !cfg.keywords?.some((word) => word.trim())) {
+      error("keywords", "Escreva a palavra que a pessoa precisa comentar no ao vivo.");
+    }
   }
-  // first_inbound_message has no config; for a story reply the words are optional.
+  if (trigger_type === "instagram_story_reply") {
+    const cfg = trigger_config as StoryReplyTriggerConfig;
+    if (cfg.stories === "chosen" && !cfg.media?.length) error("media", "Escolha o story que o fluxo vai acompanhar.");
+  }
+  if (trigger_type === "instagram_ref_link") {
+    const { ref } = trigger_config as Partial<RefLinkTriggerConfig>;
+    // Instagram delivers only these characters.
+    if (!ref || !/^[A-Za-z0-9_=-]{1,100}$/.test(ref)) {
+      error("ref", "No código do link, use só letras sem acento, números, hífen ou sublinhado.");
+    }
+  }
+  if (trigger_type === "instagram_ad") {
+    const { ads, ad_ids } = trigger_config as Partial<AdTriggerConfig>;
+    if (ads === "chosen" && !ad_ids?.length) error("ad_ids", "Informe o número do anúncio.");
+  }
+  // first_inbound_message has no config.
 
   return issues;
 }
