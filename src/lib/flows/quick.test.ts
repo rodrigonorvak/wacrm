@@ -77,6 +77,13 @@ describe("comment words", () => {
   it.each(["pronto", "que legal", "", "🔥"])("ignores %s", (text) => {
     expect(matchesCommentWords(text, cfg)).toBe(false);
   });
+  it("leaves alone a comment with a refused word", () => {
+    const refusing = { ...cfg, exclude: ["não quero"] };
+    const says = (text: string) => matchesCommentTrigger({ id: "c", text, mediaIds: [post.id] }, refusing);
+    expect(says("quero o prompt")).toBe(true);
+    expect(says("nao quero prompt")).toBe(false);
+    expect(matchesCommentTrigger({ id: "c", text: "não quero", mediaIds: [post.id] }, { ...refusing, words: "any" })).toBe(true);
+  });
   it("only on the chosen post", () => {
     expect(matchesCommentTrigger({ id: "c", text: "prompt", mediaIds: ["2"] }, cfg)).toBe(false);
   });

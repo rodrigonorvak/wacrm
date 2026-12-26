@@ -64,7 +64,10 @@ export function matchesCommentTrigger(
   ) {
     return false;
   }
-  return cfg.words === "any" || matchesCommentWords(comment.text, cfg);
+  if (cfg.words === "any") return true;
+  // Exact here: "aceitar com erro" is about being wanted, not about being refused.
+  if (matchesCommentWords(comment.text, { keywords: cfg.exclude, typos: false })) return false;
+  return matchesCommentWords(comment.text, cfg);
 }
 
 /** A public answer at random, so the replies do not all look the same. */

@@ -1576,6 +1576,17 @@ html[data-visual="glass"] a.cal-event:hover { background-color: var(--event); co
 [data-channel="instagram"][data-channel] .chat-picked { animation-name: chat-picked-ig; }
 @keyframes chat-picked-ig { to { background-color: var(--primary); color: #ffffff; } }
 
+/* Fluxos: etapas, telefone e painéis. */
+.flow-in { animation: flow-in 200ms ease-out; }
+.flow-fade { animation: flow-fade 200ms ease-out; }
+.flow-dim { animation: flow-dim 200ms ease-out; }
+.flow-sheet { animation: flow-sheet 300ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes flow-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes flow-fade { from { opacity: 0; } }
+@keyframes flow-dim { from { background-color: transparent; } }
+@keyframes flow-sheet { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .flow-in, .flow-fade, .flow-dim, .flow-sheet { animation: none; } }
+
 /* Fluxos: linhas e saídas do quadro. */
 :root { --flow-line: #93a0b3; --flow-yes: #0b9b76; --flow-no: #d63a2f; --flow-warn: #a35a00; --flow-card: #ffffff; --flow-board: #f4f4f5; --flow-block: #f4f4f5; --flow-tabs: #dfdfe3; }
 html[data-visual="glass"], .dark { --flow-line: #8a94ab; --flow-yes: #2cc79c; --flow-no: #ff7a70; --flow-warn: #ffc15e; --flow-card: #251f38; --flow-board: #171226; --flow-block: #30294a; --flow-tabs: #3d3558; }

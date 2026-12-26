@@ -11,13 +11,13 @@ import { conversationOf } from '@/lib/flows/conversation';
 import {
   MAX_OPTIONS, MAX_QUESTIONS, buildQuickFlow, newQuestion, newQuickForm, quickProblems, type QuickForm, type QuickPreset,
 } from '@/lib/flows/quick';
-import type { TriggerId } from '@/lib/flows/triggers';
+import { commentConfig, type TriggerId } from '@/lib/flows/triggers';
 import { validateFlowForActivation } from '@/lib/flows/validate';
 import { INSTAGRAM_FILES } from '@/lib/instagram/constants';
 import { MEDIA_MAX_BYTES, uploadAccountMedia } from '@/lib/storage/upload-media';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Block, FIELD, SetupStep, Toggle } from './comment-setup';
+import { Block, FIELD, SetupStep, Toggle, postsReady } from './comment-setup';
 import { useInstagramPosts } from './instagram-posts';
 import { PhonePreview, type PhoneTab } from './phone-preview';
 import { TriggerSetup } from './triggers';
@@ -32,18 +32,25 @@ const NAMES: Partial<Record<TriggerId, string>> = {
   keyword: 'Palavra no Direct',
 };
 
+/** A message of the form, or the number of a question. */
+type Spot = 'welcome' | 'follow' | 'retry' | 'text' | number;
+
 export function QuickBuilder({ start, preset }: { start: TriggerId; preset: QuickPreset }) {
   const router = useRouter();
   const canCreate = useCan('send-messages');
   const [form, setForm] = useState(() => newQuickForm(start, preset));
   const [name, setName] = useState(NAMES[start] ?? 'Sem título');
   const [tab, setTab] = useState<PhoneTab | null>(null);
+  // The message being edited: the phone scrolls to it.
+  const [at, setAt] = useState<Spot | null>(null);
+  const [shown, setShown] = useState(1);
   const [showProblems, setShowProblems] = useState(false);
   const [busy, setBusy] = useState<'activate' | 'edit' | null>(null);
   // Kept when activation is refused, so trying again does not create another flow.
   const flowId = useRef<string | null>(null);
   const done = useRef(false);
   const touched = useRef(false);
+  const column = useRef<HTMLDivElement>(null);
   const account = useInstagramPosts();
 
   const flow = useMemo(() => buildQuickFlow(form), [form]);
@@ -58,6 +65,10 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
     touched.current = true;
     setForm((current) => ({ ...current, ...patch }));
     setTab(show);
+  };
+  const look = (spot: Spot) => () => {
+    setTab('dm');
+    setAt(spot);
   };
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -77,6 +88,7 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
   async function save(activate: boolean) {
     if (activate && (triggerProblem || Object.keys(problems).length > 0)) {
       setShowProblems(true);
+      setShown(sections);
       requestAnimationFrame(() => document.querySelector('[data-problem]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
     }
@@ -100,6 +112,22 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
     ? <p data-problem role="alert" className="mt-1 text-[13px] text-[var(--flow-no)]">{text}</p>
     : null;
   const { welcome, follow, questions } = form;
+  const triggerSections = start === 'instagram_comment' ? 2 : 1;
+  const sections = triggerSections + 2;
+  const ready = shown < triggerSections
+    ? postsReady(commentConfig(form.trigger_config))
+    : shown === triggerSections ? !triggerProblem : !problems.receive;
+  const next = () => {
+    setShown(shown + 1);
+    if (shown < triggerSections) setTab('comments');
+    else look(shown === triggerSections ? 'welcome' : 'text')();
+    requestAnimationFrame(() => {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      column.current?.querySelector(':scope > section:last-of-type')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    });
+  };
+  const said = at === 'welcome' ? welcome.text : at === 'follow' ? follow.text : at === 'retry' ? follow.retry
+    : at === 'text' ? form.text || form.file?.url : at === null ? undefined : questions[at]?.text;
   const setQuestion = (index: number, patch: Partial<QuickForm['questions'][number]>) =>
     set({ questions: questions.map((question, i) => (i === index ? { ...question, ...patch } : question)) }, 'dm');
 
@@ -125,9 +153,9 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
       </header>
 
       <div className="flex min-h-0 flex-1 max-lg:flex-col">
-        <div className="relative w-[400px] shrink-0 bg-[var(--flow-card)] px-6 pt-6 pb-16 max-lg:w-full max-lg:px-4 lg:overflow-y-auto">
+        <div ref={column} className="relative w-[400px] shrink-0 bg-[var(--flow-card)] px-6 pt-6 pb-16 max-lg:w-full max-lg:px-4 lg:overflow-y-auto">
           <TriggerSetup
-            id={start} value={form} account={account}
+            id={start} value={form} account={account} look={setTab} sections={shown}
             onChange={(patch) => set(
               { trigger_config: { ...form.trigger_config, ...patch } },
               start === 'instagram_comment'
@@ -137,21 +165,23 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
           />
           <div className="-mt-7 mb-9 empty:hidden">{problem(triggerProblem)}</div>
 
-          <SetupStep title="A pessoa vai receber">
-            <Toggle label="uma mensagem de boas-vindas com botão" on={welcome.on} onChange={(on) => set({ welcome: { ...welcome, on } }, 'dm')}>
+          {shown > triggerSections && <SetupStep title="A pessoa vai receber">
+            <Toggle onLook={look('welcome')} label="uma mensagem de boas-vindas com botão" on={welcome.on} onChange={(on) => set({ welcome: { ...welcome, on } }, 'dm')}>
               <LongText label="Mensagem de boas-vindas" value={welcome.text} onChange={(text) => set({ welcome: { ...welcome, text } }, 'dm')} />
               <ButtonText value={welcome.button} onChange={(button) => set({ welcome: { ...welcome, button } }, 'dm')} />
             </Toggle>
-            <Toggle label="um pedido para seguir a página antes de receber" on={follow.on} onChange={(on) => set({ follow: { ...follow, on } }, 'dm')}>
+            <Toggle onLook={look('follow')} label="um pedido para seguir a página antes de receber" on={follow.on} onChange={(on) => set({ follow: { ...follow, on } }, 'dm')}>
               <LongText label="Pedido para seguir" value={follow.text} onChange={(text) => set({ follow: { ...follow, text } }, 'dm')} />
               <ButtonText value={follow.button} onChange={(button) => set({ follow: { ...follow, button } }, 'dm')} />
               <p className="text-muted-foreground mt-2 text-[13px]">Se o Instagram informar que ainda não segue:</p>
-              <LongText label="Mensagem para quem ainda não segue" value={follow.retry} onChange={(retry) => set({ follow: { ...follow, retry } }, 'dm')} />
-              <ButtonText value={follow.retryButton} onChange={(retryButton) => set({ follow: { ...follow, retryButton } }, 'dm')} />
+              <div className="flex flex-col gap-2" onClick={look('retry')} onFocus={look('retry')}>
+                <LongText label="Mensagem para quem ainda não segue" value={follow.retry} onChange={(retry) => set({ follow: { ...follow, retry } }, 'dm')} />
+                <ButtonText value={follow.retryButton} onChange={(retryButton) => set({ follow: { ...follow, retryButton } }, 'dm')} />
+              </div>
               <p className="text-muted-foreground text-xs">Só continua quem segue de verdade. A conferência é feita no Instagram a cada toque.</p>
             </Toggle>
             {questions.map((question, i) => (
-              <Block key={i}>
+              <Block key={i} onLook={look(i)}>
                 <div className="mb-2 flex items-center justify-between text-sm">
                   uma pergunta
                   <button
@@ -185,22 +215,23 @@ export function QuickBuilder({ start, preset }: { start: TriggerId; preset: Quic
             ))}
             {questions.length < MAX_QUESTIONS && <Add onClick={() => set({ questions: [...questions, newQuestion()] }, 'dm')}>Fazer uma pergunta</Add>}
             {problem(problems.receive)}
-          </SetupStep>
+          </SetupStep>}
 
-          <SetupStep title="E então, vai receber">
-            <Block>
+          {shown > triggerSections + 1 && <SetupStep title="E então, vai receber">
+            <Block onLook={look('text')}>
               <p className="mb-2.5 text-sm">uma mensagem com o que você prometeu</p>
               <LongText label="Mensagem final" placeholder="Escreva a mensagem. Pode ter link." value={form.text} onChange={(text) => set({ text }, 'dm')} />
               <div className="mt-2"><FileField file={form.file} onChange={(file) => set({ file }, 'dm')} /></div>
             </Block>
             {problem(problems.deliver)}
-          </SetupStep>
+          </SetupStep>}
+          {shown < sections && <Button onClick={next} disabled={!ready} className="w-full">Próximo</Button>}
         </div>
 
         <div className="relative min-w-0 flex-1 bg-[var(--flow-board)] lg:overflow-y-auto">
           <p className="text-muted-foreground px-6 pt-5 text-sm">Visualização</p>
           <div className="px-4 pt-2 pb-8">
-            <PhonePreview trigger={form} lines={lines} account={account} tab={tab} onTab={setTab} />
+            <PhonePreview at={said} trigger={form} lines={lines} account={account} tab={tab} onTab={setTab} />
           </div>
         </div>
       </div>
@@ -222,7 +253,7 @@ function LongText({ label, value, onChange, rows = 4, placeholder = 'Escreva a m
         className={cn(FIELD, 'field-sizing-content block max-h-72 resize-none py-2.5 leading-snug')}
         style={{ minHeight: `${rows * 1.4 + 1.3}em` }}
       />
-      {MAX_TEXT - value.length < 100 && <p className="text-muted-foreground mt-1 text-right text-xs tabular-nums">{MAX_TEXT - value.length}</p>}
+      <p className="text-muted-foreground mt-1 text-right text-xs tabular-nums">{MAX_TEXT - value.length}</p>
     </div>
   );
 }

@@ -249,6 +249,8 @@ export interface InstagramCommentTriggerConfig {
   media: { id: string; caption: string | null; permalink: string }[];
   words: "any" | "chosen";
   keywords: string[];
+  /** A comment with one of these is left alone. */
+  exclude?: string[];
   /** Accepts one wrong letter per word. On when missing. */
   typos?: boolean;
   /** One of them, at random, answers the comment in public. */

@@ -35,7 +35,7 @@ export function ValidationPanel() {
   const errors = issues.filter((i) => i.severity === "error");
   const warnings = issues.filter((i) => i.severity === "warning");
   return (
-    <section className="absolute bottom-4 left-1/2 z-20 w-max max-w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl bg-[var(--flow-card)] shadow-[0_6px_24px_rgb(15_23_42_/_16%)]">
+    <section className="absolute bottom-4 left-1/2 z-20 w-max max-w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl transition-[margin] duration-300 ease-in-out motion-reduce:transition-none lg:[.panel-open~&]:ml-[200px] bg-[var(--flow-card)] shadow-[0_6px_24px_rgb(15_23_42_/_16%)]">
       {open && (
         <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto px-2 pt-2">
           {issues.map((i, ix) => (

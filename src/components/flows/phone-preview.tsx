@@ -2,7 +2,7 @@
 
 /** The automation as the person sees it on the phone: the post, the comments and the Direct. */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bookmark, Camera, ChevronLeft, CirclePlus, Ellipsis, FileText, Heart, ImageIcon, MessageCircle, MessageSquareMore, Phone, Send, Video, X,
 } from 'lucide-react';
@@ -18,16 +18,27 @@ const LABEL: Record<PhoneTab, string> = { post: 'Publicação', comments: 'Comen
 const phoneTabs = (type: TriggerState['trigger_type']): PhoneTab[] =>
   type === 'instagram_comment' ? ['post', 'comments', 'dm'] : type === 'instagram_story_reply' ? ['story', 'dm'] : ['dm'];
 
-export function PhonePreview({ trigger, lines, account, tab: wanted, onTab }: {
+export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }: {
   trigger: TriggerState;
   lines: ChatLine[];
   account: InstagramPosts;
   tab: PhoneTab | null;
   onTab: (tab: PhoneTab) => void;
+  /** The message being edited, by its text or file address: the Direct scrolls to it. */
+  at?: string;
 }) {
   const tabs = phoneTabs(trigger.trigger_type);
   const tab = wanted && tabs.includes(wanted) ? wanted : tabs[0];
   const [time] = useState(() => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+  const chat = useRef<HTMLDivElement>(null);
+  const atLine = at?.trim() ? lines.findIndex((line) => (line.from === 'file' ? line.url : line.from === 'us' ? line.text.trim() : '') === at.trim()) : -1;
+  useEffect(() => {
+    const box = chat.current;
+    const line = box?.querySelector<HTMLElement>(`[data-line="${atLine}"]`);
+    if (!box || !line) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollTo({ top: line.offsetTop - box.offsetTop - 40, behavior: calm ? 'auto' : 'smooth' });
+  }, [atLine, tab]);
   const name = account.profile.username ?? 'seu_perfil';
   const comment = commentConfig(trigger.trigger_config);
   const words = triggerWords(trigger.trigger_config);
@@ -76,8 +87,8 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab }: {
               {post?.caption && <p className="line-clamp-6 px-3 pb-5 whitespace-pre-line text-white/90"><b className="font-semibold">{name}</b> {post.caption}</p>}
             </div>
             {tab === 'comments' && (
-              <div className="absolute inset-0 flex flex-col justify-end bg-black/55">
-                <div className="flex h-[74%] flex-col rounded-t-2xl bg-[#262629]">
+              <div className="flow-dim absolute inset-0 flex flex-col justify-end bg-black/55">
+                <div className="flow-sheet flex h-[74%] flex-col rounded-t-2xl bg-[#262629]">
                   <span className="mx-auto mt-3 h-[3px] w-6 rounded-full bg-white/45" aria-hidden />
                   <p className="border-b border-white/15 py-3 text-center text-[13px] font-semibold">Comentários</p>
                   <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto [scrollbar-width:none] px-3.5 py-3.5">
@@ -100,7 +111,7 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab }: {
         )}
 
         {tab === 'story' && (
-          <div className="flex min-h-0 flex-1 flex-col text-[11px]">
+          <div className="flow-fade flex min-h-0 flex-1 flex-col text-[11px]">
             <div className="flex gap-1 px-1.5" aria-hidden><span className="h-0.5 flex-[2] rounded bg-current" /><span className="h-0.5 flex-1 rounded bg-white/40" /></div>
             <div className="flex items-center gap-2 px-2 py-2.5 font-semibold">{avatar('size-6')}<span className="flex-1">{name}</span><X className="size-4" aria-hidden /></div>
             <p className="m-auto max-w-[70%] text-center text-sm font-semibold text-balance">A automação vale para qualquer story</p>
@@ -114,19 +125,19 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab }: {
         )}
 
         {tab === 'dm' && (
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flow-fade flex min-h-0 flex-1 flex-col">
             <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2.5 pt-1.5 pb-3">
               <ChevronLeft className="size-5" aria-hidden />{avatar('size-7')}
               <span className="flex-1 truncate text-xs font-semibold">{name}</span>
               <Phone className="size-[17px]" aria-hidden /><Video className="ml-1.5 size-[19px]" aria-hidden />
             </header>
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none] px-3 py-3 text-xs leading-[1.35]">
+            <div ref={chat} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none] px-3 py-3 text-xs leading-[1.35]">
               {trigger.trigger_type === 'instagram_story_reply' && <p className="self-end text-[10px] text-white/50">Respondeu ao seu story</p>}
               {firstWords && <Said text={firstWords} />}
               {lines.map((line, i) => line.from === 'them' ? <Said key={i} text={line.text} /> : line.from === 'note' ? (
                 <p key={i} className="mx-auto py-1 text-[10px] text-white/55">{line.text}</p>
               ) : (
-                <div key={i} className="flex max-w-[88%] items-end gap-1.5">
+                <div key={i} data-line={i} className="flex max-w-[88%] items-end gap-1.5">
                   {avatar('size-5')}
                   {line.from === 'file' ? (
                     line.kind === 'image'

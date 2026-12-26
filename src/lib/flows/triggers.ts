@@ -29,6 +29,8 @@ export const commentConfig = (config: Record<string, unknown>): InstagramComment
   ...config,
 });
 
+export const FIRST_REPLIES = ["Já te mandei no direct", "Pode deixar que vou te mandar no direct"];
+
 function defaultCommentConfig(): InstagramCommentTriggerConfig {
   return {
     posts: "chosen",
@@ -36,7 +38,7 @@ function defaultCommentConfig(): InstagramCommentTriggerConfig {
     words: "chosen",
     keywords: [],
     typos: true,
-    public_replies: ["Já te mandei no direct", "Pode deixar que vou te mandar no direct"],
+    public_replies: FIRST_REPLIES,
     also_dm: false,
   };
 }

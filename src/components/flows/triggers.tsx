@@ -12,9 +12,13 @@ import {
 import type { ValidationIssue } from '@/lib/flows/validate';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChannelMark } from './channel-icons';
-import { Block, CommentSetup, SetupStep, Choice, WordsField } from './comment-setup';
+import {
+  Block, Choice, CommentAlsoDm, CommentPosts, CommentRepliesChoice, CommentSetup, CommentWords, SetupStep, WordsField, postsReady, wordsReady,
+} from './comment-setup';
 import { useInstagramPosts, type InstagramPosts } from './instagram-posts';
-import { useFlowEditor } from './flow-editor-state';
+import { useFlowEditor, type TriggerView } from './flow-editor-state';
+import type { PhoneTab } from './phone-preview';
+import { SetupWizard, type WizardStep } from './setup-wizard';
 import { IssueLine } from './validation-panel';
 
 export const TRIGGERS: Record<TriggerId, { name: string; when: string }> = {
@@ -41,15 +45,17 @@ export function triggerDetail(id: TriggerId, config: Record<string, unknown>): s
 }
 
 /** Adding, removing and opening triggers, shared by the board and the list. */
-export function useTriggers() {
-  const { state, setState, triggerView: view, openTriggers } = useFlowEditor();
+/** `shown`: the board keeps a trigger on screen while its panel slides away. */
+export function useTriggers(shown?: TriggerView) {
+  const { state, setState, triggerView, openTriggers } = useFlowEditor();
+  const view = shown ?? triggerView;
   const active = currentTriggers(state);
   return {
     active,
     // A trigger taken away (undo included) closes its form.
     setup: active.find((id) => id === view && id !== 'first_inbound_message') ?? null,
     setSetup: (id: TriggerId | null) => openTriggers(id ?? 'list'),
-    picking: view === 'pick',
+    picking: triggerView === 'pick',
     setPicking: (open: boolean) => openTriggers(open ? 'pick' : 'list'),
     add: (id: TriggerId) => {
       setState((s) => ({ ...s, ...addTrigger(s, id) }));
@@ -156,33 +162,51 @@ export function TriggerCards({ triggers }: { triggers: Triggers }) {
   );
 }
 
-/** Form of one trigger. */
-export function TriggerSetup({ id, value, onChange, account }: {
+/** All the questions of a trigger on one page. */
+export function TriggerSetup({ id, value, onChange, account, look, sections }: {
   id: TriggerId;
   value: TriggerState;
   onChange: (config: Record<string, unknown>) => void;
   account: InstagramPosts;
+  look: (tab: PhoneTab) => void;
+  /** Open parts of a trigger that has more than one. */
+  sections: number;
 }) {
   const words = triggerWords(value.trigger_config);
-  if (id === 'instagram_comment') return <CommentSetup config={commentConfig(value.trigger_config)} onChange={onChange} account={account} />;
-  if (id === 'instagram_story_reply') return <StorySetup words={words} onChange={(keywords) => onChange({ keywords })} />;
+  if (id === 'instagram_comment') return <CommentSetup config={commentConfig(value.trigger_config)} onChange={onChange} account={account} look={look} sections={sections} />;
+  if (id === 'instagram_story_reply') {
+    return (
+      <SetupStep title={ASK_STORY} onLook={() => look('story')}>
+        <StoryWords words={words} onChange={(keywords) => onChange({ keywords })} />
+      </SetupStep>
+    );
+  }
   return (
-    <SetupStep title="Quando alguém enviar uma mensagem com">
-      <Block>
-        <p className="mb-2.5 text-sm">uma palavra ou expressão específica</p>
-        <WordsField words={words} onChange={(keywords) => onChange({ keywords })} examples={['Quero', 'Link', 'Preço']} />
-        {value.trigger_type === 'instagram_comment' && (
-          <p className="text-muted-foreground mt-2 text-xs">São as mesmas palavras do comentário.</p>
-        )}
-      </Block>
+    <SetupStep title={ASK_WORD} onLook={() => look('dm')}>
+      <MessageWords value={value} onChange={onChange} />
     </SetupStep>
   );
 }
 
-function StorySetup({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
+const ASK_STORY = 'Quando alguém responder a um story com';
+const ASK_WORD = 'Quando alguém enviar uma mensagem com';
+
+function MessageWords({ value, onChange }: { value: TriggerState; onChange: (config: Record<string, unknown>) => void }) {
+  return (
+    <Block>
+      <p className="mb-2.5 text-sm">uma palavra ou expressão específica</p>
+      <WordsField words={triggerWords(value.trigger_config)} onChange={(keywords) => onChange({ keywords })} examples={['Quero', 'Link', 'Preço']} />
+      {value.trigger_type === 'instagram_comment' && (
+        <p className="text-muted-foreground mt-2 text-xs">São as mesmas palavras do comentário.</p>
+      )}
+    </Block>
+  );
+}
+
+function StoryWords({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
   const [chosen, setChosen] = useState(words.length > 0);
   return (
-    <SetupStep title="Quando alguém responder a um story com">
+    <>
       <Choice
         name="story" checked={!chosen} label="qualquer mensagem"
         onSelect={() => {
@@ -193,17 +217,63 @@ function StorySetup({ words, onChange }: { words: string[]; onChange: (words: st
       <Choice name="story" checked={chosen} onSelect={() => setChosen(true)} label="uma palavra ou expressão específica">
         <WordsField words={words} onChange={onChange} examples={['Quero', 'Link', 'Preço']} />
       </Choice>
-    </SetupStep>
+    </>
   );
 }
 
-/** Setup tied to the flow being edited. */
-export function EditorTriggerSetup({ id, account }: { id: TriggerId; account: InstagramPosts }) {
-  const { state, setState } = useFlowEditor();
+/** The trigger of the flow being edited, one question at a time. */
+export function EditorTriggerSetup({ id, account, look, issues, bodyClassName, footerClassName }: {
+  id: TriggerId;
+  account: InstagramPosts;
+  look: (tab: PhoneTab) => void;
+  issues?: ValidationIssue[];
+  bodyClassName?: string;
+  footerClassName?: string;
+}) {
+  const { state, setState, openTriggers } = useFlowEditor();
+  const onChange = (patch: Record<string, unknown>) =>
+    setState((s) => ({ ...s, trigger_config: { ...s.trigger_config, ...patch } }));
+  const words = triggerWords(state.trigger_config);
+  let steps: WizardStep[];
+  if (id === 'instagram_comment') {
+    const config = commentConfig(state.trigger_config);
+    const replies = config.public_replies.filter((reply) => reply.trim()).length;
+    const refused = config.exclude?.length ? ` · ignora: ${config.exclude.join(', ')}` : '';
+    steps = [
+      {
+        title: 'Qual publicação ou Reel?', ready: postsReady(config), look: () => look('post'),
+        value: config.posts === 'any' ? 'Qualquer publicação'
+          : config.media.length > 1 ? `${config.media.length} publicações` : config.media[0]?.caption || (config.media[0] ? '1 publicação' : 'Escolha a publicação'),
+        body: <CommentPosts config={config} onChange={onChange} account={account} />,
+      },
+      {
+        title: 'O que a pessoa precisa comentar?', ready: wordsReady(config), look: () => look('comments'),
+        value: (config.words === 'any' ? 'Qualquer comentário' : words.length ? words.join(', ') + refused : 'Escolha a palavra')
+          + (config.also_dm ? ' · vale também no Direct' : ''),
+        body: <><CommentWords config={config} onChange={onChange} /><CommentAlsoDm config={config} onChange={onChange} /></>,
+      },
+      {
+        title: 'Responder também na publicação?', look: () => look('comments'),
+        ready: config.public_replies.length === 0 || replies > 0,
+        value: replies === 0 ? 'Não, só no Direct' : replies === 1 ? 'Sim, com 1 resposta' : `Sim, com ${replies} respostas sorteadas`,
+        body: <CommentRepliesChoice config={config} onChange={onChange} />,
+      },
+    ];
+  } else if (id === 'instagram_story_reply') {
+    steps = [{
+      title: ASK_STORY, value: '', ready: true, look: () => look('story'),
+      body: <StoryWords words={words} onChange={(keywords) => onChange({ keywords })} />,
+    }];
+  } else {
+    steps = [{
+      title: ASK_WORD, value: '', ready: words.some((word) => word.trim()), look: () => look('dm'),
+      body: <MessageWords value={state} onChange={onChange} />,
+    }];
+  }
   return (
-    <TriggerSetup
-      key={id} id={id} value={state} account={account}
-      onChange={(patch) => setState((s) => ({ ...s, trigger_config: { ...s.trigger_config, ...patch } }))}
+    <SetupWizard
+      key={id} steps={steps} onSaved={() => openTriggers('list')}
+      issues={issues && <TriggerIssues issues={issues} />} bodyClassName={bodyClassName} footerClassName={footerClassName}
     />
   );
 }
@@ -223,8 +293,9 @@ export function TriggerSection({ issues }: { issues: ValidationIssue[] }) {
         )}
         <h2 className="text-base font-semibold">{setup ? TRIGGERS[setup].name : 'Quando…'}</h2>
       </div>
-      {setup ? <EditorTriggerSetup id={setup} account={account} /> : <TriggerCards triggers={triggers} />}
-      <TriggerIssues issues={issues} />
+      {setup
+        ? <EditorTriggerSetup id={setup} account={account} look={() => {}} issues={issues} footerClassName="mt-5" />
+        : <><TriggerCards triggers={triggers} /><TriggerIssues issues={issues} /></>}
       <TriggerPicker triggers={triggers} />
     </section>
   );

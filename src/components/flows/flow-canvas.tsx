@@ -36,7 +36,7 @@
  * list view reads.
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyNodeChanges,
   MarkerType,
@@ -52,10 +52,11 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Maximize, Minus, Plus, Trash2, WandSparkles, X } from 'lucide-react';
+import { Maximize, Minus, Plus, Trash2, WandSparkles } from 'lucide-react';
 
 import { useTranslations } from 'next-intl';
 
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   applyEdgeConnection,
@@ -63,26 +64,16 @@ import {
 } from '@/lib/flows/edges';
 import { autoLayout, shouldAutoLayout } from '@/lib/flows/layout';
 import {
-  NODE_META,
-  channelNodeTypes,
-  groupNodeTypesByCategory,
   nodeColors,
   type BuilderNode,
   type NodeType,
 } from './shared';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { useFlowEditor } from './flow-editor-state';
+import { AddStepButton } from './add-step';
+import { useFlowEditor, type TriggerView } from './flow-editor-state';
 import { FlowNodeCard, NODE_WIDTH, estimateNodeHeight, type NodeData } from './flow-node-card';
 import { FIRST_STEP, FIRST_STEP_HEIGHT, FirstStepCard, type FirstStepData } from './first-step';
-import { TriggerSidePanel } from './trigger-side-panel';
+import { PANEL_WIDTH, PanelHeader, PanelHandle, SidePanel, type PanelControl } from './side-panel';
+import { useTriggerPanel } from './trigger-side-panel';
 import { NodeConfigForm, useUserTags } from './forms/node-config-form';
 
 // dagre needs a height before the browser has measured the card.
@@ -90,7 +81,11 @@ const NODE_HEIGHT = 170;
 const LAYOUT = { direction: 'LR', rankSep: 90, nodeSep: 50 } as const;
 // Below this everything fits on screen and a map only takes up room.
 const MINIMAP_FROM = 9;
-const PANEL_WIDTH = 360;
+
+interface PanelView {
+  trigger?: TriggerView;
+  step?: string;
+}
 
 const NODE_TYPES = { flow: FlowNodeCard, first: FirstStepCard };
 
@@ -126,6 +121,7 @@ function FlowCanvasInner() {
     triggerView,
     openTriggers,
     issues,
+    flow,
   } = useFlowEditor();
   const reactFlow = useReactFlow();
   const builderNodes = state.nodes;
@@ -210,11 +206,11 @@ function FlowCanvasInner() {
       const known = new Map(current.map((n) => [n.id, n]));
       return derivedRfNodes.map((n) => ({
         ...n,
-        selected: known.get(n.id)?.selected,
+        selected: known.has(n.id) ? known.get(n.id)?.selected : n.id === selectedNodeKey,
         measured: known.get(n.id)?.measured,
       }));
     });
-  }, [derivedRfNodes]);
+  }, [derivedRfNodes, selectedNodeKey]);
 
   const rfEdges = useMemo(() => {
     const canvasEdges = deriveCanvasEdges(builderNodes);
@@ -240,13 +236,18 @@ function FlowCanvasInner() {
   const startLeadsTo = builderNodes.find((n) => n.node_key === start?.config.next_node_key);
   const startCard = rfNodes.find((n) => n.id === start?.node_key);
   const firstAt = startCard && { x: startCard.position.x + NODE_WIDTH + 110, y: startCard.position.y };
+  // A new step opens ready to be filled in.
+  const openNew = (key: string) => {
+    openTriggers(null);
+    setSelectedNodeKey(key);
+    setRfNodes((nodes) => nodes.map((n) => ({ ...n, selected: n.id === key })));
+  };
   const pickFirstStep = (type: NodeType) => {
     if (!start || !firstAt) return;
     const key = addNode(type);
     updateNodePosition(key, firstAt.x, firstAt.y);
     updateNodeConfig(start.node_key, { next_node_key: key });
-    openTriggers(null);
-    setSelectedNodeKey(key);
+    openNew(key);
   };
   const offerFirst = Boolean(start && firstAt && !startLeadsTo && builderNodes.length === 1);
   const boardNodes: RfNode[] = offerFirst
@@ -263,6 +264,27 @@ function FlowCanvasInner() {
         style: { stroke: 'var(--flow-line)', strokeWidth: 2 },
       }]
     : rfEdges;
+
+  const addStep = (type: NodeType) => {
+    const key = addNode(type);
+    openNew(key);
+    const board = document.querySelector('.react-flow')?.getBoundingClientRect();
+    if (!board) return;
+    // The middle of what the panel leaves in sight.
+    const panel = board.width > PANEL_WIDTH + NODE_WIDTH ? PANEL_WIDTH : 0;
+    const center = reactFlow.screenToFlowPosition({
+      x: board.left + (board.width + panel) / 2,
+      y: board.top + board.height / 2,
+    });
+    const x = center.x - NODE_WIDTH / 2;
+    let y = center.y - NODE_HEIGHT / 2;
+    // Below whatever is already there.
+    for (const other of [...rfNodes].sort((a, b) => a.position.y - b.position.y)) {
+      const bottom = other.position.y + (other.measured?.height ?? NODE_HEIGHT);
+      if (Math.abs(other.position.x - x) < NODE_WIDTH && other.position.y < y + NODE_HEIGHT && bottom > y) y = bottom + 40;
+    }
+    updateNodePosition(key, x, y);
+  };
 
   const openStep = (key: string) => {
     openTriggers(null);
@@ -318,9 +340,9 @@ function FlowCanvasInner() {
       if (!root) return;
       const left = reactFlow.flowToScreenPosition(node.position).x - root.left;
       const hidden = PANEL_WIDTH + 32 - left;
-      if (hidden <= 0 || root.width < PANEL_WIDTH * 2) return;
+      if (hidden <= 0 || root.width < PANEL_WIDTH + NODE_WIDTH) return;
       const view = reactFlow.getViewport();
-      void reactFlow.setViewport({ ...view, x: view.x + hidden }, { duration: 250 });
+      void reactFlow.setViewport({ ...view, x: view.x + hidden }, { duration: 300 });
     },
     [reactFlow, openTriggers]
   );
@@ -431,13 +453,39 @@ function FlowCanvasInner() {
     requestAnimationFrame(() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 }));
   }, [builderNodes, reactFlow, setState]);
 
-  const panelOpen = triggerView !== null || selectedNode !== null;
+  // Closing only slides the panel away: the handle brings back what was in it.
+  const inPanel: PanelView | null = triggerView
+    ? { trigger: triggerView === 'pick' ? 'list' : triggerView }
+    : selectedNode ? { step: selectedNode.node_key } : null;
+  const [last, setLast] = useState<PanelView>({ trigger: 'list' });
+  if (inPanel && (inPanel.trigger !== last.trigger || inPanel.step !== last.step)) setLast(inPanel);
+  const panelOpen = inPanel !== null;
+  const shownStep = builderNodes.find((n) => n.node_key === last.step) ?? null;
+  const closePanel = () => {
+    setSelectedNodeKey(null);
+    openTriggers(null);
+  };
+  const reopenPanel = () => {
+    if (shownStep) setSelectedNodeKey(shownStep.node_key);
+    else openTriggers(last.trigger ?? 'list');
+  };
+  const panel: PanelControl = { open: panelOpen, onClose: closePanel };
+  const trigger = useTriggerPanel({
+    view: last.trigger ?? 'list', panel, next: startLeadsTo, onOpenStep: openStep,
+    issues: issues.filter((i) => i.scope === 'trigger'),
+  });
+  const addButton = (
+    <AddStepButton
+      channel={flow.channel} hasStart={builderNodes.some((n) => n.node_type === 'start')}
+      onStep={addStep} onTrigger={() => openTriggers('pick')}
+    />
+  );
 
   if (rfNodes.length === 0) {
     return (
       <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 text-sm">
         <p>{t('noNodesYet')}</p>
-        <CanvasAddNodeButton t={t} />
+        {addButton}
       </div>
     );
   }
@@ -455,10 +503,7 @@ function FlowCanvasInner() {
           onNodesChange={handleNodesChange}
           onNodeDragStop={handleNodeDragStop}
           onNodeClick={handleNodeClick}
-          onPaneClick={() => {
-            setSelectedNodeKey(null);
-            openTriggers(null);
-          }}
+          onPaneClick={closePanel}
           onConnect={handleConnect}
           onNodesDelete={handleNodesDelete}
           onEdgesDelete={handleEdgesDelete}
@@ -474,11 +519,11 @@ function FlowCanvasInner() {
           minZoom={0.2}
           maxZoom={1.5}
         >
-          {!panelOpen && (
-            <Panel position="top-center" className="!m-0">
-              <p className="text-muted-foreground rounded-b-md bg-[var(--flow-tabs)]/60 px-4 py-1.5 text-[13px]">Toque no passo para editar</p>
-            </Panel>
-          )}
+          <Panel position="top-center" className="!m-0">
+            <p className={cn('text-muted-foreground rounded-b-md bg-[var(--flow-tabs)]/60 px-4 py-1.5 text-[13px] transition-[translate] duration-300 ease-in-out motion-reduce:transition-none', panelOpen && 'lg:translate-x-[200px]')}>
+              {panelOpen ? 'Edite o passo ao lado' : 'Toque no passo para editar'}
+            </p>
+          </Panel>
           {builderNodes.length >= MINIMAP_FROM && (
             <MiniMap
               pannable
@@ -491,7 +536,7 @@ function FlowCanvasInner() {
             />
           )}
           <Panel position="top-right" className="!m-4">
-            <CanvasAddNodeButton t={t} />
+            {addButton}
           </Panel>
           <Panel position="top-right" className="!m-4 !mt-24 flex flex-col gap-2">
             <ToolButton label={t('arrange')} onClick={handleArrange}>
@@ -513,18 +558,23 @@ function FlowCanvasInner() {
         </ReactFlow>
       </div>
 
-      <TriggerSidePanel issues={issues.filter((i) => i.scope === 'trigger')} next={startLeadsTo} onOpenStep={openStep} />
-      <NodePanel
-        key={selectedNodeKey}
-        node={selectedNode}
-        isEntry={selectedNode?.node_key === entryNodeId}
-        allNodes={builderNodes}
-        onClose={() => setSelectedNodeKey(null)}
-        onUpdateConfig={onSelectedUpdateConfig}
-        onDelete={handleDeleteSelected}
-        onSetEntry={handleSetEntry}
-        t={t}
-      />
+      <SidePanel label={shownStep ? t(`nodes.${shownStep.node_type}.label`) : 'Gatilhos'} {...panel}>
+        {shownStep ? (
+          <NodePanel
+            key={shownStep.node_key}
+            node={shownStep}
+            onClose={closePanel}
+            isEntry={shownStep.node_key === entryNodeId}
+            allNodes={builderNodes}
+            onUpdateConfig={onSelectedUpdateConfig}
+            onDelete={handleDeleteSelected}
+            onSetEntry={handleSetEntry}
+            t={t}
+          />
+        ) : trigger.content}
+      </SidePanel>
+      {trigger.beside}
+      <PanelHandle open={panelOpen} onToggle={panelOpen ? closePanel : reopenPanel} />
     </>
   );
 }
@@ -559,52 +609,27 @@ function ToolButton({
 
 function NodePanel({
   node,
+  onClose,
   isEntry,
   allNodes,
-  onClose,
   onUpdateConfig,
   onDelete,
   onSetEntry,
   t,
 }: {
-  node: BuilderNode | null;
+  node: BuilderNode;
+  onClose: () => void;
   isEntry: boolean;
   allNodes: BuilderNode[];
-  onClose: () => void;
   onUpdateConfig: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
   onSetEntry: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
-  if (!node) return null;
   return (
-    <aside
-      aria-label={t(`nodes.${node.node_type}.label`)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !e.defaultPrevented) onClose();
-      }}
-      className="absolute inset-y-0 bg-[var(--flow-card)] left-0 z-10 flex w-full max-w-[360px] flex-col shadow-[8px_0_28px_rgb(15_23_42_/_10%)]"
-    >
-      <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">
-            {t(`nodes.${node.node_type}.label`)}
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-[13px]">
-            {t(`nodes.${node.node_type}.blurb`)}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('closePanel')}
-          className="text-muted-foreground hover:bg-muted -mt-1 -mr-2 flex size-9 shrink-0 items-center justify-center rounded-full"
-        >
-          <X className="size-[18px]" />
-        </button>
-      </header>
-
-      <div className="@container flex flex-1 flex-col gap-4 overflow-y-auto px-5 pt-1 pb-4 [&_[data-slot=select-trigger]]:w-full">
+    <>
+      <PanelHeader title={t(`nodes.${node.node_type}.label`)} onClose={onClose} style={{ backgroundColor: nodeColors(node.node_type).soft }} />
+      <div className="@container flex flex-1 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-4 [&_[data-slot=select-trigger]]:w-full">
         <NodeConfigForm
           node={node}
           allNodes={allNodes}
@@ -631,99 +656,6 @@ function NodePanel({
           {t('deleteNode')}
         </Button>
       </footer>
-    </aside>
-  );
-}
-
-// ============================================================
-// Floating add-node button — bottom-right of the canvas. Mirrors
-// the list view's AddNodeButton (same dropdown menu, same NodeType
-// list, same icons via NODE_META) but drops the new node into the
-// center of the visible viewport rather than appending to a list.
-// ============================================================
-
-const ADD_NODE_TYPES: NodeType[] = [
-  'start',
-  'send_buttons',
-  'send_list',
-  'send_message',
-  'send_media',
-  'collect_input',
-  'condition',
-  'set_tag',
-  'wait',
-  'handoff',
-  'end',
-];
-
-function CanvasAddNodeButton({ t }: { t: ReturnType<typeof useTranslations> }) {
-  const reactFlow = useReactFlow();
-  const { addNode, updateNodePosition, flow } = useFlowEditor();
-
-  const handleAdd = (type: NodeType) => {
-    const key = addNode(type);
-    // Place the new node at the visible canvas center. The Panel's
-    // own DOM lives inside ReactFlow so we can climb up to find the
-    // .react-flow root and read its bounding rect. If we can't find
-    // it (test envs, etc.), addNode's default (0, 0) is the fallback
-    // and the user can drag the node into view.
-    const root = document.querySelector('.react-flow') as HTMLElement | null;
-    if (!root) return;
-    const rect = root.getBoundingClientRect();
-    const center = reactFlow.screenToFlowPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
-    // NODE_WIDTH / NODE_HEIGHT are the dagre layout defaults; offset
-    // so the card sits visually centered rather than top-left at the
-    // viewport center.
-    updateNodePosition(
-      key,
-      center.x - NODE_WIDTH / 2,
-      center.y - NODE_HEIGHT / 2
-    );
-  };
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className="bg-primary text-primary-foreground hover:bg-primary-hover flex size-14 items-center justify-center rounded-full shadow-[0_8px_20px_rgb(225_0_115_/_30%)] transition-colors"
-        aria-label={t('addNode')}
-      >
-        <Plus className="size-6" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-[260px] p-1.5"
-      >
-        {groupNodeTypesByCategory(channelNodeTypes(ADD_NODE_TYPES, flow.channel)).map((group, i) => (
-          // DropdownMenuGroup (base-ui Menu.Group) is REQUIRED: the
-          // DropdownMenuLabel below is base-ui's Menu.GroupLabel, which
-          // throws at render without a Menu.Group ancestor. A plain <div>
-          // here crashed the page when this menu opened (issue #336).
-          <Fragment key={group.id}>
-            {i > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
-                {t(`categories.${group.id}`)}
-              </DropdownMenuLabel>
-              {group.types.map((t_type) => {
-                const Icon = NODE_META[t_type].icon;
-                return (
-                  <DropdownMenuItem
-                    key={t_type}
-                    onClick={() => handleAdd(t_type)}
-                    className="gap-3 py-2.5 text-sm"
-                  >
-                    <Icon className="size-[18px]" style={{ color: nodeColors(t_type).solid }} />
-                    {t(`nodes.${t_type}.label`)}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuGroup>
-          </Fragment>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    </>
   );
 }
