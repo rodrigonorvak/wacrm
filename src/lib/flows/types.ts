@@ -18,6 +18,8 @@
  * references in JSONB.
  */
 
+import type { MessageNodeConfig } from "./message";
+
 // ============================================================
 // Node configs (discriminated union by node_type)
 // ============================================================
@@ -222,6 +224,7 @@ export type FlowNodeConfig =
   | { node_type: "condition"; config: ConditionNodeConfig }
   | { node_type: "set_tag"; config: SetTagNodeConfig }
   | { node_type: "wait"; config: WaitNodeConfig }
+  | { node_type: "message"; config: MessageNodeConfig }
   | { node_type: "handoff"; config: HandoffNodeConfig }
   | { node_type: "end"; config: EndNodeConfig };
 
@@ -478,6 +481,8 @@ export interface FlowRunRow {
   /** Set while the run is parked in a timed wait. */
   resume_at?: string | null;
   wait_count?: number;
+  /** Where the person is inside a message step (migration 123). */
+  block_state?: string | null;
   last_prompt_message_id: string | null;
   vars: Record<string, unknown>;
   reprompt_count: number;
@@ -487,6 +492,8 @@ export interface FlowRunRow {
   end_reason: string | null;
   /** Not a column: only while the run is starting. */
   comment?: CommentToAnswer;
+  /** Not a column: what was already sent and paused since the last answer. */
+  spent?: { messages: number; seconds: number };
 }
 
 // ============================================================

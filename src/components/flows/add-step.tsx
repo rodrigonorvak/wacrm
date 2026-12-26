@@ -13,7 +13,7 @@ import { ChannelMark } from './channel-icons';
 import { NODE_META, channelNodeTypes, nodeColors, type NodeType } from './shared';
 
 const GROUPS: { label: string; types: NodeType[] }[] = [
-  { label: 'Conteúdo', types: ['send_message', 'send_buttons', 'send_list', 'send_media', 'collect_input'] },
+  { label: 'Conteúdo', types: ['message', 'send_list'] },
   { label: 'Lógica', types: ['set_tag', 'condition', 'wait'] },
   { label: 'Atendimento', types: ['handoff', 'end'] },
 ];
@@ -54,7 +54,7 @@ export function AddStepButton({ channel, hasStart, onStep, onTrigger }: {
               const { icon: Icon } = NODE_META[type];
               return (
                 <button key={type} type="button" className={CARD} onClick={pick(() => onStep(type))}>
-                  {type === 'send_message'
+                  {type === 'message'
                     ? <ChannelMark channel={channel} className="size-6" />
                     : <Icon className="size-5 shrink-0" style={{ color: nodeColors(type).solid }} aria-hidden />}
                   {t(`nodes.${type}.label`)}

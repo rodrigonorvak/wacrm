@@ -75,6 +75,7 @@ import { FIRST_STEP, FIRST_STEP_HEIGHT, FirstStepCard, type FirstStepData } from
 import { PANEL_WIDTH, PanelHeader, PanelHandle, SidePanel, type PanelControl } from './side-panel';
 import { useTriggerPanel } from './trigger-side-panel';
 import { NodeConfigForm, useUserTags } from './forms/node-config-form';
+import { UpgradeStep } from './forms/upgrade-step';
 
 // dagre needs a height before the browser has measured the card.
 const NODE_HEIGHT = 170;
@@ -629,13 +630,14 @@ function NodePanel({
   return (
     <>
       <PanelHeader title={t(`nodes.${node.node_type}.label`)} onClose={onClose} style={{ backgroundColor: nodeColors(node.node_type).soft }} />
-      <div className="@container flex flex-1 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-4 [&_[data-slot=select-trigger]]:w-full">
+      <div className="@container flex flex-1 flex-col gap-4 overflow-y-auto [scrollbar-gutter:stable] px-5 pt-5 pb-4 [&_[data-slot=select-trigger]]:w-full">
         <NodeConfigForm
           node={node}
           allNodes={allNodes}
           showAdvanced={false}
           onUpdateConfig={onUpdateConfig}
         />
+        <UpgradeStep node={node} />
       </div>
 
       <footer className="flex items-center justify-between px-3 py-3">

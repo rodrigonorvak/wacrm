@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/flows/admin-client'
-import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
+import type { InteractiveCardsPayload, SentButton, SentInteractivePayload } from '@/lib/whatsapp/interactive'
 import type { CommentToAnswer } from '@/lib/flows/types'
 import { sendInstagramCommentMessage, sendInstagramMessage, type InstagramOutgoing } from './send'
 
@@ -15,7 +15,7 @@ interface FlowMessage {
 async function deliver(
   { accountId, conversationId, contactId, comment }: FlowMessage,
   outgoing: InstagramOutgoing,
-  row: { content_type: string; content_text: string | null; media_url?: string; interactive_payload?: InteractiveMessagePayload },
+  row: { content_type: string; content_text: string | null; media_url?: string; interactive_payload?: SentInteractivePayload },
   preview: string,
 ): Promise<{ whatsapp_message_id: string }> {
   const messageId = comment && !comment.answered
@@ -49,7 +49,7 @@ export function sendFlowMedia(args: FlowMessage & { kind: string; link: string }
   return deliver(
     args, { messageType: args.kind, mediaUrl: args.link },
     { content_type: args.kind, content_text: null, media_url: args.link },
-    { image: 'Foto', video: 'Vídeo', document: 'Documento' }[args.kind] ?? 'Arquivo',
+    { image: 'Foto', video: 'Vídeo', audio: 'Áudio', document: 'Documento' }[args.kind] ?? 'Arquivo',
   )
 }
 
@@ -68,6 +68,25 @@ export function sendFlowOptions(args: FlowMessage & {
       interactive_payload: { kind: 'buttons', body: text, buttons: args.buttons },
     },
     args.bodyText,
+  )
+}
+
+/** A text with up to three buttons that stay in the conversation. */
+export function sendFlowButtons(args: FlowMessage & { text: string; buttons: SentButton[] }) {
+  const { text, buttons } = args
+  return deliver(
+    args, { messageType: 'template', template: { text, buttons } },
+    { content_type: 'interactive', content_text: text, interactive_payload: { kind: 'buttons', body: text, buttons } },
+    text,
+  )
+}
+
+export function sendFlowCards(args: FlowMessage & { cards: InteractiveCardsPayload['cards'] }) {
+  const { cards } = args
+  return deliver(
+    args, { messageType: 'template', template: { cards } },
+    { content_type: 'interactive', content_text: cards[0]?.title ?? '', interactive_payload: { kind: 'cards', body: '', cards } },
+    cards[0]?.title || 'Cartão',
   )
 }
 

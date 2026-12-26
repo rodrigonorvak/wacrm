@@ -56,6 +56,9 @@ import { matchIntent } from "./intent";
 import { triggerRank } from "./start";
 import { flowTriggers, type FlowTrigger } from "./triggers";
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
+import { matchOption } from "./answers";
+import { buttonsOf, choicesOf, messageOf, waitsForChoice, type QuestionBlock } from "./message";
+import { answerValue, retryText, saveAnswer, sendBlock, sendQuestion } from "./message-run";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
 import { automationStatus } from "@/lib/conversations/automation";
@@ -143,7 +146,8 @@ export function isSuspending(node_type: string): boolean {
   return (
     node_type === "send_buttons" ||
     node_type === "send_list" ||
-    node_type === "collect_input"
+    node_type === "collect_input" ||
+    node_type === "message"
   );
 }
 
@@ -302,14 +306,16 @@ async function canStillSend(
 ): Promise<boolean> {
   const { data, error } = await db
     .from("flow_runs")
-    .select("status")
+    .select("status, block_state")
     .eq("id", run.id)
     .maybeSingle();
   if (error) {
     console.error("[flows] canStillSend error:", error.message);
     return false;
   }
-  return (data as { status: string } | null)?.status === "active";
+  const now = data as Pick<FlowRunRow, "status" | "block_state"> | null;
+  // Another state: the person already tapped a button and went somewhere else.
+  return now?.status === "active" && (now.block_state ?? null) === (run.block_state ?? null);
 }
 
 async function logEvent(
@@ -701,6 +707,7 @@ const SENDS_TO_CUSTOMER = new Set([
   "send_buttons",
   "send_list",
   "collect_input",
+  "message",
 ]);
 
 /** A flow that loops through a wait would otherwise message someone forever. */
@@ -930,34 +937,16 @@ async function advanceFromNodeKey(
     }
     if (node.node_type === "set_tag") {
       const cfg = node.config as unknown as SetTagNodeConfig;
-      try {
-        if (cfg.mode === "add") {
-          await addContactTagAndDispatch({
-            db,
-            accountId: run.account_id,
-            contactId: run.contact_id!,
-            tagId: cfg.tag_id,
-            context: {
-              conversation_id: run.conversation_id ?? undefined,
-              vars: run.vars,
-            },
-          });
-        } else {
-          await removeContactTag(db, {
-            accountId: run.account_id,
-            contactId: run.contact_id!,
-            tagId: cfg.tag_id,
-          });
-        }
-      } catch (err) {
-        // Non-fatal — log + advance. A tag-write failure shouldn't
-        // strand the customer mid-flow.
-        await logEvent(db, run.id, "error", node.node_key, {
-          reason: "set_tag_failed",
-          detail: err instanceof Error ? err.message : String(err),
-        });
-      }
+      await changeTag(db, run, node.node_key, cfg);
       currentKey = cfg.next_node_key;
+      continue;
+    }
+    if (node.node_type === "message") {
+      if (!(await moveBlock(db, run, node.node_key, "sending"))) return { outcome: "advanced" };
+      const sent = await sendMessageBlocks(db, run, node, 0);
+      if (sent !== "next") return { outcome: sent };
+      currentKey = messageOf(node.config).next_node_key;
+      if (!currentKey) return finishRun(db, run, node.node_key);
       continue;
     }
     if (node.node_type === "wait") {
@@ -1028,6 +1017,255 @@ async function advanceFromNodeKey(
   return { outcome: "completed" };
 }
 
+/** A tag that could not be written does not leave the person halfway. */
+async function changeTag(db: AdminClient, run: FlowRunRow, nodeKey: string, cfg: Pick<SetTagNodeConfig, "mode" | "tag_id">): Promise<void> {
+  try {
+    if (cfg.mode === "add") {
+      await addContactTagAndDispatch({
+        db,
+        accountId: run.account_id,
+        contactId: run.contact_id!,
+        tagId: cfg.tag_id,
+        context: {
+          conversation_id: run.conversation_id ?? undefined,
+          vars: run.vars,
+        },
+      });
+    } else {
+      await removeContactTag(db, {
+        accountId: run.account_id,
+        contactId: run.contact_id!,
+        tagId: cfg.tag_id,
+      });
+    }
+  } catch (err) {
+    await logEvent(db, run.id, "error", nodeKey, {
+      reason: "set_tag_failed",
+      detail: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+// ============================================================
+// Message step: several contents in one block (./message.ts).
+//
+// `flow_runs.block_state` says where the person is inside it. Every change
+// asks for the state read before, so two answers at once move the run once,
+// and a tap during a long message stops the rest of it.
+// ============================================================
+
+/** Together with the pauses, keeps one answer well inside the time of the server. */
+const MAX_SENDS_PER_ANSWER = 40;
+const MAX_PAUSE_PER_ANSWER = 20;
+/** Work of the clock shares one minute with everyone's: half of the pauses. */
+const IN_BACKGROUND = () => ({ messages: 0, seconds: 10 });
+/** The server never works this long: whoever was sending died on the way. */
+const SENDING_STALE_MS = 3 * 60_000;
+
+const finishRun = async (db: AdminClient, run: FlowRunRow, nodeKey: string) => {
+  await logEvent(db, run.id, "completed", nodeKey);
+  await endRun(db, run.id, "completed", "end_node");
+  return { outcome: "completed" as const };
+};
+
+/** FALSE when the run is no longer where it was read. */
+async function moveBlock(db: AdminClient, run: FlowRunRow, nodeKey: string, state: "sending" | "choice", patch: Record<string, unknown> = {}): Promise<boolean> {
+  const next = `${state}:${crypto.randomUUID()}`;
+  let query = db
+    .from("flow_runs")
+    .update({ ...patch, current_node_key: nodeKey, block_state: next, reprompt_count: 0, last_advanced_at: new Date().toISOString() })
+    .eq("id", run.id)
+    .eq("status", "active");
+  query = run.current_node_key === null ? query.is("current_node_key", null) : query.eq("current_node_key", run.current_node_key);
+  query = run.block_state ? query.eq("block_state", run.block_state) : query.is("block_state", null);
+  const { data, error } = await query.select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) return false;
+  if (run.block_state?.startsWith("question:")) {
+    // Answered: its deadline no longer matters.
+    await db.from("flow_jobs").update({ status: "canceled", finished_at: new Date().toISOString() })
+      .eq("flow_run_id", run.id).eq("status", "pending");
+  }
+  Object.assign(run, patch, { current_node_key: nodeKey, block_state: next, reprompt_count: 0 });
+  return true;
+}
+
+/** Sends from one content on, until it has to wait. "next": nothing left to wait for. */
+async function sendMessageBlocks(
+  db: AdminClient, run: FlowRunRow, node: FlowGraphNode, from: number,
+): Promise<"next" | "advanced" | "completed"> {
+  const config = messageOf(node.config);
+  const spent = (run.spent ??= { messages: 0, seconds: 0 });
+  try {
+    for (const [index, block] of config.blocks.entries()) {
+      if (index < from) continue;
+      if (block.kind === "delay") {
+        const seconds = Math.min(Number(block.seconds) || 0, MAX_PAUSE_PER_ANSWER - spent.seconds);
+        spent.seconds += Math.max(0, seconds);
+        if (seconds > 0) await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+        continue;
+      }
+      if (!(await canStillSend(db, run))) return "advanced";
+      if (spent.messages >= MAX_SENDS_PER_ANSWER) throw new Error("too_many_messages");
+      if (block.kind === "question") {
+        // Waits before asking: the answer can arrive before the send returns.
+        const state = `question:${block.id}:${crypto.randomUUID()}`;
+        const until = new Date(Date.now() + (waitDurationMs(block.timeout ?? {}) ?? 30 * 60_000)).toISOString();
+        const { data: waiting, error } = await db.rpc("schedule_flow_question", {
+          p_run_id: run.id, p_node_key: node.node_key, p_expected: run.block_state, p_state: state, p_run_at: until,
+        });
+        if (error) throw new Error(error.message);
+        if (waiting !== true) return "advanced";
+        run.block_state = state;
+      }
+      const last = index === config.blocks.length - 1;
+      const sent = await sendBlock(db, run, block, last ? config.quick_replies : []);
+      spent.messages += 1;
+      if (sent) {
+        await logEvent(db, run.id, "message_sent", node.node_key, {
+          node_type: "message", content: block.kind, whatsapp_message_id: sent.whatsapp_message_id,
+        });
+      }
+      if (block.kind === "question") {
+        await rememberPrompt(db, run, sent?.whatsapp_message_id);
+        return "advanced";
+      }
+      if (last && waitsForChoice(config)) await rememberPrompt(db, run, sent?.whatsapp_message_id);
+    }
+  } catch (err) {
+    await logEvent(db, run.id, "error", node.node_key, {
+      reason: "send_message_failed",
+      detail: err instanceof Error ? err.message : String(err),
+    });
+    await endRun(db, run.id, "failed", "send_message_failed");
+    return "completed";
+  }
+  if (!waitsForChoice(config)) return (await canStillSend(db, run)) ? "next" : "advanced";
+  await moveBlock(db, run, node.node_key, "choice");
+  return "advanced";
+}
+
+/** So the conversation can quote what the person is answering. */
+async function rememberPrompt(db: AdminClient, run: FlowRunRow, messageId: string | undefined): Promise<void> {
+  if (!messageId) return;
+  const { data } = await db.from("messages").select("id").eq("message_id", messageId).limit(1);
+  await db.from("flow_runs").update({ last_prompt_message_id: (data as { id: string }[] | null)?.[0]?.id ?? null }).eq("id", run.id);
+}
+
+/** Null: the message was not for this step, and the usual policy decides. */
+async function answerMessageStep(
+  db: AdminClient, run: FlowRunRow, node: FlowGraphNode, message: ParsedInbound, nodes: Map<string, FlowGraphNode>,
+): Promise<DispatchInboundResult | null> {
+  const config = messageOf(node.config);
+  const text = message.kind === "text" ? message.text : message.reply_title;
+  const tapped = message.kind === "interactive_reply" ? message.reply_id : undefined;
+  const result = (outcome: DispatchInboundResult["outcome"]) => ({ consumed: true, flow_run_id: run.id, outcome });
+  const go = async (next: string) =>
+    result(next ? (await advanceFromNodeKey(db, run, next, nodes)).outcome : (await finishRun(db, run, node.node_key)).outcome);
+
+  const [state, blockId] = (run.block_state ?? "").split(":");
+  const at = state === "question" ? config.blocks.findIndex(({ id, kind }) => id === blockId && kind === "question") : -1;
+  const question = at >= 0 ? (config.blocks[at] as QuestionBlock) : null;
+
+  // A button above keeps working while the message goes on or a question waits.
+  const choice = tapped || !question ? matchOption(choicesOf(config), { id: tapped, text }) : undefined;
+  if (choice) {
+    if (!(await moveBlock(db, run, node.node_key, "sending"))) return result("duplicate_inbound_ignored");
+    return go(choice.next_node_key);
+  }
+  if (state === "sending") return { consumed: false, flow_run_id: run.id, outcome: "waiting" };
+  if (!question) return null;
+
+  const option = question.answer === "choice" ? matchOption(question.options, { id: tapped, text }) : undefined;
+  const value = question.answer === "choice"
+    ? option?.title ?? null
+    : tapped ? null : await answerValue(db, run, question, text, message.meta_message_id);
+  if (value !== null) {
+    const vars = question.var_key ? { ...run.vars, [question.var_key]: value } : run.vars;
+    if (!(await moveBlock(db, run, node.node_key, "sending", { vars }))) return result("duplicate_inbound_ignored");
+    await logEvent(db, run.id, "node_entered", node.node_key, { captured_key: question.var_key || question.id, captured_length: value.length });
+    try {
+      await saveAnswer(db, run, question, value);
+    } catch (err) {
+      await logEvent(db, run.id, "error", node.node_key, {
+        reason: "answer_not_saved", detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    for (const action of question.actions ?? []) await changeTag(db, run, node.node_key, action);
+    const sent = await sendMessageBlocks(db, run, node, at + 1);
+    return sent === "next" ? go(config.next_node_key) : result(sent);
+  }
+
+  const { data: counted, error } = await db.from("flow_runs").update({ reprompt_count: run.reprompt_count + 1 })
+    .eq("id", run.id).eq("status", "active").eq("block_state", run.block_state!).eq("reprompt_count", run.reprompt_count).select("id");
+  if (error) throw new Error(error.message);
+  if (!counted?.length) return result("duplicate_inbound_ignored");
+  const retry = run.reprompt_count < question.retries;
+  await logEvent(db, run.id, "fallback_fired", node.node_key, { action: retry ? "reprompt" : "invalid_answers", reprompt_count: run.reprompt_count + 1 });
+  if (retry) {
+    try {
+      if (await canStillSend(db, run)) await sendQuestion(db, run, question, retryText(question));
+    } catch (err) {
+      await logEvent(db, run.id, "error", node.node_key, {
+        reason: "reprompt_send_failed", detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return result("fallback_fired");
+  }
+  if (!(await moveBlock(db, run, node.node_key, "sending"))) return result("duplicate_inbound_ignored");
+  if (question.no_answer_next) return go(question.no_answer_next);
+  await handToTeam(db, run, node.node_key, "invalid_answers");
+  return result("handed_off");
+}
+
+/** Sends again the last content the person can tap. */
+async function repeatChoices(db: AdminClient, run: FlowRunRow, node: FlowGraphNode): Promise<void> {
+  const { blocks, quick_replies } = messageOf(node.config);
+  const block = quick_replies.length > 0
+    ? blocks.at(-1)
+    : blocks.findLast((item) => buttonsOf(item).some(({ action }) => action === "step"));
+  if (!block || block.kind === "delay" || !(await canStillSend(db, run))) return;
+  try {
+    const sent = await sendBlock(db, run, block, quick_replies);
+    await rememberPrompt(db, run, sent?.whatsapp_message_id);
+  } catch (err) {
+    await logEvent(db, run.id, "error", node.node_key, {
+      reason: "reprompt_send_failed", detail: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/** The deadline of a question passed. Same rules of resumeWaitingRun about trying again. */
+export async function endUnansweredQuestion(
+  db: AdminClient,
+  job: { flow_run_id: string; node_key: string; run_at: string; block_state: string },
+): Promise<"resumed" | "skipped"> {
+  const { data, error } = await db.from("flow_runs").select("*").eq("id", job.flow_run_id).maybeSingle();
+  if (error) throw new Error(error.message);
+  const run = data as FlowRunRow | null;
+  if (!run || run.status !== "active" || run.current_node_key !== job.node_key || run.block_state !== job.block_state) return "skipped";
+  const nodes = await loadRunNodes(db, run);
+  const lastInbound = await lastCustomerMessageAt(db, run.conversation_id);
+  if (!(await moveBlock(db, run, job.node_key, "sending"))) return "skipped";
+  run.spent = IN_BACKGROUND();
+  try {
+    const question = messageOf(nodes.get(job.node_key)?.config ?? {}).blocks.find(({ id }) => id === job.block_state.split(":")[1]);
+    const next = question?.kind === "question" ? question.no_answer_next : "";
+    await logEvent(db, run.id, "timeout", job.node_key, { reason: "no_answer" });
+    if (!next || Date.now() - new Date(job.run_at).getTime() > MAX_LATE_MS) {
+      await endRun(db, run.id, "timed_out", "no_answer");
+      return "resumed";
+    }
+    await advanceFromNodeKey(db, run, next, nodes, lastInbound !== null && Date.now() - lastInbound < REPLY_WINDOW_MS);
+  } catch (err) {
+    await logEvent(db, run.id, "error", job.node_key, {
+      reason: "resume_failed", detail: err instanceof Error ? err.message : String(err),
+    });
+    await endRun(db, run.id, "failed", "resume_failed");
+  }
+  return "resumed";
+}
+
 /**
  * Optimistic UPDATE — only advance current_node_key when it matches
  * the value we read at the top of dispatch. If another webhook beat
@@ -1046,6 +1284,7 @@ async function advanceCurrentNodeKey(
     .from("flow_runs")
     .update({
       current_node_key: newKey,
+      block_state: null,
       last_advanced_at: new Date().toISOString(),
     })
     .eq("id", runId)
@@ -1086,11 +1325,17 @@ export async function dispatchInboundToFlows(
       return { consumed: false, outcome: "human_in_charge" };
     }
 
-    const activeRun = await loadActiveRunForContact(
+    let activeRun = await loadActiveRunForContact(
       db,
       input.accountId,
       input.contactId,
     );
+    const sending = activeRun?.block_state?.startsWith("sending:");
+    if (activeRun && sending && Date.now() - new Date(activeRun.last_advanced_at).getTime() > SENDING_STALE_MS) {
+      await logEvent(db, activeRun.id, "error", activeRun.current_node_key, { reason: "interrupted" });
+      await endRun(db, activeRun.id, "failed", "interrupted");
+      activeRun = null;
+    }
 
     // The person is in a flow of another channel: this message is not its answer.
     if (
@@ -1119,6 +1364,10 @@ export async function dispatchInboundToFlows(
       }
       // Opening the conversation by a link is not an answer.
       if (input.message.kind === "text" && input.message.opened) {
+        return { consumed: false, flow_run_id: activeRun.id, outcome: "waiting" };
+      }
+      // Written while the message was still going out: nothing was asked yet.
+      if (sending && input.message.kind === "text") {
         return { consumed: false, flow_run_id: activeRun.id, outcome: "waiting" };
       }
       // One SELECT for the whole flow's nodes — advance loop is now
@@ -1354,6 +1603,11 @@ async function handleReplyForActiveRun(
     return { consumed: true, flow_run_id: run.id, outcome: "no_match" };
   }
 
+  if (currentNode.node_type === "message") {
+    const answered = await answerMessageStep(db, run, currentNode, message, nodes);
+    if (answered) return answered;
+  }
+
   // Two ways a reply can advance:
   //   1. Interactive button/list tap on a send_buttons/send_list node.
   //   2. Text reply on a collect_input node — capture into vars.
@@ -1451,6 +1705,8 @@ async function handleReplyForActiveRun(
       await sendButtonsAndSuspend(db, run, currentNode);
     } else if (currentNode.node_type === "send_list") {
       await sendListAndSuspend(db, run, currentNode);
+    } else if (currentNode.node_type === "message") {
+      await repeatChoices(db, run, currentNode);
     } else if (currentNode.node_type === "collect_input") {
       // Customer typed something we couldn't accept (empty after trim,
       // or var_key missing — rare). Re-send the prompt so they try again.
@@ -1519,6 +1775,7 @@ async function startNewRun(
     return { consumed: false, outcome: "no_match" };
   }
   const run: FlowRunRow = { ...(inserted as FlowRunRow), comment };
+  if (input.message.meta_message_id.startsWith("event:")) run.spent = IN_BACKGROUND();
   await logEvent(db, run.id, "started", flow.entry_node_id, {
     flow_id: flow.id,
     trigger_type: flow.trigger_type,
@@ -1600,6 +1857,7 @@ export async function resumeWaitingRun(
   if (claimError) throw new Error(claimError.message);
   if (!claimed?.length) return "skipped";
   run.resume_at = null;
+  run.spent = IN_BACKGROUND();
 
   try {
     const now = Date.now();

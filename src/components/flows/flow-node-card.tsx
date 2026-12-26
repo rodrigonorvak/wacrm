@@ -6,12 +6,15 @@
  */
 
 import { Handle, NodeToolbar, Position, type NodeProps, type Node } from '@xyflow/react';
-import { Copy, FileText, ImageIcon, Mic, Trash2, Video, Zap } from 'lucide-react';
+import { Clock, Copy, ExternalLink, FileText, ImageIcon, MessageCircleQuestion, Mic, Trash2, Video, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
+import { showFields } from '@/lib/flows/answers';
 import { outgoingSlots } from '@/lib/flows/edges';
+import { ANSWERS, buttonsOf, messageOf, waitsForChoice, type MessageBlock, type MessageButton } from '@/lib/flows/message';
 import { ChannelMark } from './channel-icons';
+import { clicksText } from './forms/message-buttons';
 import { useFlowEditor } from './flow-editor-state';
 import { NewTriggerButton, TRIGGERS, TriggerMark, triggerDetail } from './triggers';
 import { NODE_META, nodeColors, summarizeNode, type BuilderNode } from './shared';
@@ -31,11 +34,16 @@ export const NODE_WIDTH = 280;
 export function estimateNodeHeight(node: BuilderNode): number {
   if (node.node_type === 'end') return 60;
   if (node.node_type === 'handoff') return 110;
+  if (node.node_type === 'message') {
+    const { blocks } = messageOf(node.config);
+    return 90 + blocks.reduce((sum, block) => sum + (block.kind === 'delay' ? 40 : 80) + buttonsOf(block).length * 42, 0);
+  }
   const rows = node.node_type === 'send_message' ? 1 : outgoingSlots(node).length;
   return 150 + rows * 38;
 }
 
 const MESSAGE_TYPES = new Set([
+  'message',
   'send_message',
   'send_buttons',
   'send_list',
@@ -102,6 +110,79 @@ function Bubble({ text, empty }: { text: string; empty: string }) {
   return <p className="line-clamp-5 text-[13px] leading-snug break-words whitespace-pre-line">{text}</p>;
 }
 
+/** What each content of a message looks like on the board. */
+function Content({ block, on }: { block: MessageBlock; on: (id: string) => boolean }) {
+  const { linkClicks } = useFlowEditor();
+  const buttons = (list: MessageButton[]) => list.map((button) => {
+    const clicks = linkClicks.get(button.id);
+    return (
+      <div key={button.id} className="bg-[var(--flow-card)] relative mt-1.5 rounded-lg px-3 py-2 text-center text-[13px] font-medium">
+        <span className="flex items-center justify-center gap-1.5">
+          <span className={cn('truncate', !button.title.trim() && 'text-muted-foreground font-normal')}>{button.title.trim() || 'Botão sem texto'}</span>
+          {button.action === 'url' && <ExternalLink className="text-muted-foreground size-3.5 shrink-0" aria-label="Abre um site" />}
+        </span>
+        {button.action === 'url'
+          ? !!clicks && <span className="text-muted-foreground block text-xs font-normal">{clicksText(clicks)}</span>
+          : <Exit id={`button:${button.id}`} connected={on(`button:${button.id}`)} className="!-right-7" />}
+      </div>
+    );
+  });
+  switch (block.kind) {
+    case 'text':
+      if (!block.text.trim() && block.buttons.length === 0) return <Empty>Escreva a mensagem</Empty>;
+      return (
+        <div className="bg-muted rounded-xl px-3 py-2.5">
+          <Bubble text={showFields(block.text)} empty="Escreva a mensagem" />
+          {buttons(block.buttons)}
+        </div>
+      );
+    case 'question':
+      return (
+        <div className="bg-muted rounded-xl px-3 py-2.5">
+          <Bubble text={showFields(block.text)} empty="Escreva a pergunta" />
+          <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
+            <MessageCircleQuestion className="size-3.5 shrink-0" aria-hidden />
+            <span className="line-clamp-2">{block.answer === 'choice' ? block.options.map(({ title }) => title.trim()).filter(Boolean).join(', ') || 'Escreva as opções' : `Espera: ${ANSWERS[block.answer]?.label.toLowerCase()}`}</span>
+          </p>
+          <div className="text-muted-foreground relative -mr-3 mt-1.5 pr-3 text-right text-[13px]">
+            Se não responder
+            <Exit id={`none:${block.id}`} connected={on(`none:${block.id}`)} color="var(--flow-warn)" className="!-right-4" />
+          </div>
+        </div>
+      );
+    case 'delay':
+      return <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-xs"><Clock className="size-3.5" aria-hidden /> {block.seconds} {block.seconds === 1 ? 'segundo' : 'segundos'}</p>;
+    case 'card': case 'gallery':
+      return (
+        <>
+          {block.text?.trim() && <div className="bg-muted rounded-xl px-3 py-2.5"><Bubble text={showFields(block.text)} empty="" /></div>}
+          {block.cards.map((card) => (
+            <div key={card.id} className="bg-muted rounded-xl px-3 py-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {card.image && <img src={card.image} alt="" draggable={false} className="mb-2 aspect-video w-full rounded-lg object-cover" />}
+              <p className={cn('truncate text-[13px] font-medium', !card.title.trim() && 'text-muted-foreground')}>{showFields(card.title).trim() || 'Cartão sem título'}</p>
+              {card.subtitle.trim() && <p className="text-muted-foreground line-clamp-2 text-xs">{showFields(card.subtitle)}</p>}
+              {buttons(card.buttons)}
+            </div>
+          ))}
+        </>
+      );
+    default: {
+      const Icon = MEDIA_ICON[block.kind];
+      if (!block.url) return <Empty>Escolha {{ image: 'a imagem', video: 'o vídeo', audio: 'o áudio', document: 'o arquivo' }[block.kind]}</Empty>;
+      return (
+        <div className="bg-muted overflow-hidden rounded-xl">
+          {block.kind === 'image'
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={block.url} alt="" draggable={false} className="max-h-36 w-full object-cover" />
+            : <p className="flex items-center gap-2 px-3 py-2.5 text-[13px]"><Icon className="size-4 shrink-0" aria-hidden /><span className="truncate">{block.filename || 'Arquivo'}</span></p>}
+          {block.caption?.trim() && <p className="line-clamp-3 px-3 pt-1 pb-2.5 text-[13px]">{showFields(block.caption)}</p>}
+        </div>
+      );
+    }
+  }
+}
+
 function Body({ data }: { data: NodeData }) {
   const { node, connected, tagName } = data;
   const t = useTranslations('Flows.builder.card');
@@ -141,6 +222,22 @@ function Body({ data }: { data: NodeData }) {
           ))}
           <NewTriggerButton onClick={() => openTriggers('pick')} />
           <ExitRow id="next" label={t('then')} connected={on('next')} />
+        </>
+      );
+    }
+    case 'message': {
+      const config = messageOf(cfg);
+      return (
+        <>
+          {config.blocks.length === 0 && <Empty>Adicione um conteúdo</Empty>}
+          {config.blocks.map((block) => <Content key={block.id} block={block} on={on} />)}
+          {config.quick_replies.map((reply) => (
+            <div key={reply.id} className="relative -mr-4 flex justify-end pr-4">
+              <span className={cn('border-input max-w-full truncate rounded-full border px-3 py-1 text-[13px]', !reply.title.trim() && 'text-muted-foreground')}>{reply.title.trim() || 'Resposta sem texto'}</span>
+              <Exit id={`button:${reply.id}`} connected={on(`button:${reply.id}`)} />
+            </div>
+          ))}
+          {!waitsForChoice(config) && next}
         </>
       );
     }

@@ -51,9 +51,11 @@ import {
   type NodeType,
 } from './shared';
 import { NodeConfigForm } from './forms/node-config-form';
+import { UpgradeStep } from './forms/upgrade-step';
 import { NodeKeySelect } from './forms/fields';
 import { IssueLine } from './validation-panel';
 import { TriggerSection } from './triggers';
+import { ChannelMark } from './channel-icons';
 import { useFlowEditor, type BuilderState } from './flow-editor-state';
 
 // ============================================================
@@ -271,6 +273,7 @@ function NodeCard({
   t: ReturnType<typeof useTranslations>;
 }) {
   const c = nodeColors(node.node_type);
+  const { flow } = useFlowEditor();
   const Icon = NODE_META[node.node_type].icon;
   const hasError = issues.some((i) => i.severity === 'error');
   const tSummary = useTranslations('Flows.summary');
@@ -289,7 +292,9 @@ function NodeCard({
         onClick={onToggle}
         className="flex w-full items-center gap-3 px-5 py-4 text-left"
       >
-        <Icon className="size-5 shrink-0" style={{ color: c.solid }} aria-hidden />
+        {node.node_type === 'message'
+          ? <ChannelMark channel={flow.channel} className="size-6" />
+          : <Icon className="size-5 shrink-0" style={{ color: c.solid }} aria-hidden />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold">
@@ -384,6 +389,7 @@ function NodeConfigWithAdvanced({
         showAdvanced={showAdvanced}
         onUpdateConfig={onUpdateConfig}
       />
+      <UpgradeStep node={node} />
       <div className="border-border border-t pt-3">
         <button
           type="button"
@@ -431,11 +437,8 @@ function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: Retur
   const { flow } = useFlowEditor();
   const types: NodeType[] = [
     'start',
-    'send_buttons',
+    'message',
     'send_list',
-    'send_message',
-    'send_media',
-    'collect_input',
     'condition',
     'set_tag',
     'wait',

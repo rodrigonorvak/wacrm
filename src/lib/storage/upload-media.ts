@@ -83,6 +83,12 @@ export interface UploadAccountMediaResult {
   path: string;
 }
 
+/** Browsers name some audios in ways WhatsApp and Instagram refuse. */
+const TYPE_BY_EXTENSION: Record<string, string> = {
+  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", amr: "audio/amr", wav: "audio/wav", mov: "video/quicktime", avi: "video/x-msvideo",
+};
+const uploadType = (file: File) => TYPE_BY_EXTENSION[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
+
 /**
  * Upload a file to an account-scoped Storage bucket and return its public
  * URL. Throws with a user-facing message on auth / account-resolution /
@@ -121,7 +127,7 @@ export async function uploadAccountMedia(
   const { error: upErr } = await supabase.storage.from(bucket).upload(path, file, {
     cacheControl: "3600",
     upsert: false,
-    contentType: file.type,
+    contentType: uploadType(file),
   });
   if (upErr) throw new Error(upErr.message);
 

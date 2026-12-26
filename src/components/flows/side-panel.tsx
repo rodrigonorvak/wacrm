@@ -21,7 +21,8 @@ export function SidePanel({ open, onClose, label, children }: PanelControl & { l
       aria-label={label}
       inert={!open}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !e.defaultPrevented) onClose();
+        // A window opened from the panel closes only itself.
+        if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) onClose();
       }}
       className={cn(
         'absolute inset-y-0 left-0 z-10 flex w-full max-w-[400px] flex-col bg-[var(--flow-card)] shadow-[8px_0_28px_rgb(15_23_42_/_10%)] transition-[translate,visibility]',

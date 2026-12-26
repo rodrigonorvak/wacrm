@@ -20,9 +20,11 @@
  *   - `button:<reply_id>` for send_buttons rows
  *   - `row:<reply_id>`    for send_list rows
  *   - `true` / `false`    for condition branches
+ *   - `none:<content id>` for a question of a message nobody answered
  */
 
 import type { BuilderNode } from "@/components/flows/shared";
+import { connectSlot, messageSlots, unlinkMessage } from "./message";
 
 export interface CanvasEdge {
   /** Stable per-edge id — required by React-Flow. */
@@ -44,6 +46,16 @@ export function deriveCanvasEdges(nodes: BuilderNode[]): CanvasEdge[] {
   for (const node of nodes) {
     const cfg = node.config;
     switch (node.node_type) {
+      case "message":
+        for (const { id, label, target } of messageSlots(cfg)) {
+          if (!target || !knownKeys.has(target)) continue;
+          edges.push({
+            id: `${node.node_key}--${id}--${target}`, source: node.node_key, target, sourceHandle: id,
+            ...(id === "next" ? {} : { label }),
+          });
+        }
+        break;
+
       case "start":
       case "send_message":
       case "send_media":
@@ -175,6 +187,9 @@ export interface OutgoingSlot {
 export function outgoingSlots(node: BuilderNode): OutgoingSlot[] {
   const cfg = node.config;
   switch (node.node_type) {
+    case "message":
+      return messageSlots(cfg).map(({ id, label }) => ({ id, label }));
+
     case "start":
     case "send_message":
     case "send_media":
@@ -250,6 +265,9 @@ export function applyEdgeConnection(
   targetKey: string,
 ): Record<string, unknown> | null {
   switch (node.node_type) {
+    case "message":
+      return connectSlot(node.config, sourceHandle, targetKey);
+
     case "start":
     case "send_message":
     case "send_media":
@@ -345,6 +363,9 @@ function patchedConfigWithoutKey(
 ): Record<string, unknown> | null {
   const cfg = node.config;
   switch (node.node_type) {
+    case "message":
+      return unlinkMessage(cfg, deletedKey);
+
     case "start":
     case "send_message":
     case "send_media":

@@ -10,8 +10,8 @@ import { useFlowEditor } from './flow-editor-state';
 import { NODE_META, channelNodeTypes, groupNodeTypesByCategory, nodeColors, type NodeType } from './shared';
 
 export const FIRST_STEP = '__primeiro_passo';
-export const FIRST_STEP_HEIGHT = 440;
-const OPTIONS: NodeType[] = ['send_message', 'send_buttons', 'send_list', 'send_media', 'collect_input', 'condition', 'set_tag', 'wait', 'handoff'];
+export const FIRST_STEP_HEIGHT = 340;
+const OPTIONS: NodeType[] = ['message', 'send_list', 'condition', 'set_tag', 'wait', 'handoff'];
 
 export type FirstStepData = { onPick: (type: NodeType) => void } & Record<string, unknown>;
 

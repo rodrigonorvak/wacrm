@@ -52,6 +52,7 @@ import { INSTAGRAM_FILES, INSTAGRAM_MAX_OPTIONS } from "@/lib/instagram/constant
 import { useFlowEditor } from "../flow-editor-state";
 import { slugify, type BuilderNode } from "../shared";
 import { NextNodeRow, NodeKeySelect, TextRow } from "./fields";
+import { MessageForm } from "./message-form";
 
 interface NodeConfigFormProps {
   node: BuilderNode;
@@ -79,6 +80,9 @@ export function NodeConfigForm({
           label={t("advancesTo")}
         />
       );
+
+    case "message":
+      return <MessageForm node={node} />;
 
     case "send_message":
       return (

@@ -31,6 +31,9 @@ import {
   Workflow,
 } from 'lucide-react';
 
+import { showFields } from '@/lib/flows/answers';
+import { messageSummary } from '@/lib/flows/message';
+
 
 // ============================================================
 // Node-type union — single source of truth for every place the UI
@@ -42,6 +45,7 @@ import {
 
 export type NodeType =
   | 'start'
+  | 'message'
   | 'send_message'
   | 'send_buttons'
   | 'send_list'
@@ -103,6 +107,13 @@ export const NODE_META: Record<
     color: 'text-foreground',
     blurb: 'Ponto inicial do fluxo',
     category: 'flow',
+  },
+  message: {
+    label: 'Mensagem',
+    icon: MessageCircle,
+    color: 'text-foreground',
+    blurb: 'Texto, botões, imagem, áudio, cartões e perguntas',
+    category: 'messaging',
   },
   send_message: {
     label: 'Enviar mensagem',
@@ -219,6 +230,7 @@ const MESSAGE = { l: 0.64, c: 0.15, h: 155 };
 // time and endings.
 const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
   start: MAGENTA,
+  message: MESSAGE,
   send_message: MESSAGE,
   send_buttons: MESSAGE,
   send_list: MESSAGE,
@@ -299,6 +311,8 @@ export function summarizeNode(
     case 'start':
     case 'end':
       return null;
+    case 'message':
+      return truncate(showFields(messageSummary(cfg))) || null;
     case 'send_message': {
       const text = typeof cfg.text === 'string' ? cfg.text : '';
       return text.length > 0 ? truncate(text) : null;

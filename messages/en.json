@@ -1997,6 +1997,10 @@
           "label": "Start",
           "blurb": "Entry point of the flow"
         },
+        "message": {
+          "label": "Message",
+          "blurb": "Text, buttons, image, audio, cards and questions"
+        },
         "send_message": {
           "label": "Send message",
           "blurb": "Sends a text message"

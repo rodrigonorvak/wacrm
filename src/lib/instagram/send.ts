@@ -22,11 +22,47 @@ export interface InstagramOutgoing {
   mediaUrl?: string | null
   /** Options the person can tap, under a text. */
   quickReplies?: { id: string; title: string }[]
+  /** For messageType "template": a text with buttons, or cards side by side. */
+  template?: InstagramTemplate
+}
+
+/** `url` opens a site; without it the tap comes back with the id. */
+export interface InstagramButton { id: string; title: string; url?: string }
+export type InstagramTemplate =
+  | { text: string; buttons: InstagramButton[] }
+  | { cards: { title: string; subtitle?: string; image?: string; buttons: InstagramButton[] }[] }
+
+const templateButtons = (buttons: InstagramButton[]) => buttons.map(({ id, title, url }) =>
+  url ? { type: 'web_url', url, title } : { type: 'postback', title, payload: id })
+
+function buildTemplate(template: InstagramTemplate) {
+  if ('text' in template) {
+    return { template_type: 'button', text: template.text, buttons: templateButtons(template.buttons) }
+  }
+  return {
+    template_type: 'generic',
+    elements: template.cards.map(({ title, subtitle, image, buttons }) => ({
+      title,
+      ...(subtitle?.trim() ? { subtitle } : {}),
+      ...(image ? { image_url: image } : {}),
+      ...(buttons.length ? { buttons: templateButtons(buttons) } : {}),
+    })),
+  }
+}
+
+/** The same message for who cannot receive buttons: the person types the option or opens the link. */
+function templateAsText({ text, buttons }: Extract<InstagramTemplate, { text: string }>) {
+  const links = buttons.filter(({ url }) => url).map(({ title, url }) => `${title}: ${url}`)
+  const options = buttons.filter(({ url }) => !url).map(({ title }) => `"${title}"`)
+  return [text, ...links, options.length ? `Responda ${options.join(' ou ')}` : ''].filter(Boolean).join('\n\n')
 }
 
 /** Refuses here what Instagram would refuse, with a reason people understand. */
 export function buildInstagramMessage(params: InstagramOutgoing): Record<string, unknown> {
   const { messageType, contentText, mediaUrl } = params
+  if (messageType === 'template' && params.template) {
+    return { attachment: { type: 'template', payload: buildTemplate(params.template) } }
+  }
   if (messageType === 'text') {
     if (!contentText?.trim()) throw new InstagramSendError('bad_request', 'Escreva o texto da mensagem', 400)
     if (textBytes(contentText) > INSTAGRAM_TEXT_BYTES) {
@@ -115,7 +151,8 @@ async function refused(connectionId: string, error: unknown): Promise<never> {
 export async function sendInstagramCommentMessage(
   accountId: string, contactId: string, commentId: string, params: InstagramOutgoing,
 ): Promise<string> {
-  if (params.messageType !== 'text') {
+  const buttons = params.messageType === 'template' && params.template && 'text' in params.template ? params.template : null
+  if (params.messageType !== 'text' && !buttons) {
     throw new InstagramSendError('unsupported', 'A primeira mensagem depois do comentário precisa ser de texto.', 400)
   }
   const { connection, identity } = await openIdentity(accountId, contactId)
@@ -127,9 +164,10 @@ export async function sendInstagramCommentMessage(
   try {
     sent = await send(buildInstagramMessage(params)).catch((error) => {
       // Meta documents only text here. Without the options the person can type one.
-      const again = params.quickReplies?.length && error instanceof InstagramApiError &&
+      const again = (params.quickReplies?.length || buttons) && error instanceof InstagramApiError &&
         !error.temporary && !error.needsReconnect
       if (!again) throw error
+      if (buttons) return send(buildInstagramMessage({ messageType: 'text', contentText: templateAsText(buttons) }))
       const options = params.quickReplies!.map(({ title }) => `"${title}"`).join(' ou ')
       return send(buildInstagramMessage({ messageType: 'text', contentText: `${params.contentText}\n\nResponda ${options}` }))
     })

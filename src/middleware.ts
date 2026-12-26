@@ -19,6 +19,8 @@ const CRM_PAGES = [
 
 export async function middleware(request: NextRequest) {
   if (isPublicFormPath(request.nextUrl.pathname)) return NextResponse.next()
+  // Buttons of the flows: whoever receives the message opens the site.
+  if (request.nextUrl.pathname.startsWith('/l/')) return NextResponse.next()
   // Contract form, client password and team invite pages: public, token-protected.
   if (/^\/(?:convite|contrato(?:\/(?:acesso|assinar))?)\/[A-Za-z0-9_-]{20,64}\/?$/.test(request.nextUrl.pathname)) return NextResponse.next()
 
@@ -257,7 +259,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protected pages - redirect to login if not authenticated
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings', '/forms', '/more', '/change-password']
+  const protectedPaths = [...CRM_PAGES, '/change-password']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './admin-client'
-import { resumeWaitingRun } from './engine'
+import { endUnansweredQuestion, resumeWaitingRun } from './engine'
 import { resolveFallbackPolicy } from './fallback'
 
 type AdminClient = ReturnType<typeof supabaseAdmin>
@@ -10,6 +10,8 @@ interface FlowJob {
   node_key: string
   run_at: string
   attempts: number
+  /** The deadline of a question, not a wait. */
+  block_state?: string | null
 }
 
 const BATCH = 10
@@ -38,7 +40,9 @@ async function processJob(
   job: FlowJob,
 ): Promise<'resumed' | 'skipped' | 'failed'> {
   try {
-    const outcome = await resumeWaitingRun(db, job)
+    const outcome = job.block_state
+      ? await endUnansweredQuestion(db, { ...job, block_state: job.block_state })
+      : await resumeWaitingRun(db, job)
     await finishJob(db, job.id, {
       status: outcome === 'resumed' ? 'done' : 'canceled',
       finished_at: new Date().toISOString(),
@@ -107,7 +111,7 @@ export async function sweepStaleRuns(db: AdminClient): Promise<number> {
   const { data: runs, error } = await db
     .from('flow_runs')
     .select(
-      'id, last_advanced_at, flows ( fallback_policy ), flow_versions ( fallback_policy )',
+      'id, last_advanced_at, block_state, flows ( fallback_policy ), flow_versions ( fallback_policy )',
     )
     .eq('status', 'active')
     .is('resume_at', null)
@@ -118,9 +122,12 @@ export async function sweepStaleRuns(db: AdminClient): Promise<number> {
   for (const run of (runs ?? []) as unknown as {
     id: string
     last_advanced_at: string
+    block_state: string | null
     flows: PolicyEmbed
     flow_versions: PolicyEmbed
   }[]) {
+    // A question has its own deadline.
+    if (run.block_state?.startsWith('question:')) continue
     const source = [run.flow_versions, run.flows].flat().find(Boolean)
     const policy = resolveFallbackPolicy(
       (source?.fallback_policy ?? null) as Parameters<typeof resolveFallbackPolicy>[0],

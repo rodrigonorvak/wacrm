@@ -1,5 +1,7 @@
 import {
+  sendCarousel,
   sendInteractiveButtons,
+  sendLinkButton,
   sendInteractiveList,
   sendMediaMessage,
   sendTextMessage,
@@ -7,7 +9,7 @@ import {
   type InteractiveListSection,
   type MediaKind,
 } from '@/lib/whatsapp/meta-api'
-import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
+import type { InteractiveCardsPayload, SentInteractivePayload } from '@/lib/whatsapp/interactive'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   sanitizePhoneForMeta,
@@ -248,6 +250,7 @@ export async function engineSendMedia(
     sender_type: 'bot',
     content_type: args.kind,
     content_text: args.caption ?? null,
+    media_url: args.link,
     message_id: waMessageId,
     status: 'sent',
   })
@@ -275,6 +278,8 @@ interface SendInteractiveButtonsEngineArgs {
   bodyText: string
   buttons: InteractiveButton[]
   headerText?: string
+  /** Picture on top, in the place of the header. */
+  imageUrl?: string
   footerText?: string
 }
 
@@ -317,9 +322,43 @@ export async function engineSendInteractiveList(
   return sendInteractiveViaMeta({ ...args, kind: 'list' })
 }
 
+interface SendLinkEngineArgs {
+  accountId: string
+  userId: string
+  conversationId: string
+  contactId: string
+  bodyText: string
+  button: InteractiveButton & { url: string }
+  imageUrl?: string
+}
+
+/** A text, with or without a picture, and one button that opens a site. */
+export async function engineSendLink(args: SendLinkEngineArgs): Promise<{ whatsapp_message_id: string }> {
+  return sendInteractiveViaMeta({ ...args, kind: 'link' })
+}
+
+interface SendCardsEngineArgs {
+  accountId: string
+  userId: string
+  conversationId: string
+  contactId: string
+  bodyText: string
+  cards: InteractiveCardsPayload['cards']
+}
+
+export async function engineSendCards(args: SendCardsEngineArgs): Promise<{ whatsapp_message_id: string }> {
+  return sendInteractiveViaMeta({ ...args, kind: 'cards' })
+}
+
 type SendInput =
+  | (SendLinkEngineArgs & { kind: 'link' })
+  | (SendCardsEngineArgs & { kind: 'cards' })
   | (SendInteractiveButtonsEngineArgs & { kind: 'buttons' })
   | (SendInteractiveListEngineArgs & { kind: 'list' })
+
+/** WhatsApp has no title and description on a card: the first line stands out. */
+export const cardText = (title: string, subtitle?: string) =>
+  subtitle?.trim() ? `*${title.trim()}*\n${subtitle.trim()}` : title.trim()
 
 async function sendInteractiveViaMeta(
   input: SendInput,
@@ -356,6 +395,30 @@ async function sendInteractiveViaMeta(
   const accessToken = decrypt(config.access_token)
 
   const attempt = async (phone: string): Promise<string> => {
+    if (input.kind === 'link') {
+      const { title, url } = input.button
+      const r = await sendLinkButton({
+        phoneNumberId: config.phone_number_id,
+        accessToken,
+        to: phone,
+        button: { body: input.bodyText, label: title, url, imageUrl: input.imageUrl },
+      })
+      return r.messageId
+    }
+    if (input.kind === 'cards') {
+      const r = await sendCarousel({
+        phoneNumberId: config.phone_number_id,
+        accessToken,
+        to: phone,
+        bodyText: input.bodyText,
+        cards: input.cards.map(({ title, subtitle, image, buttons }) => ({
+          imageUrl: image ?? '',
+          body: cardText(title, subtitle),
+          buttons,
+        })),
+      })
+      return r.messageId
+    }
     if (input.kind === 'buttons') {
       const r = await sendInteractiveButtons({
         phoneNumberId: config.phone_number_id,
@@ -364,6 +427,7 @@ async function sendInteractiveViaMeta(
         bodyText: input.bodyText,
         buttons: input.buttons,
         headerText: input.headerText,
+        imageUrl: input.imageUrl,
         footerText: input.footerText,
       })
       return r.messageId
@@ -417,12 +481,17 @@ async function sendInteractiveViaMeta(
   // when their reply arrives. We DO persist the structured payload so
   // the inbox thread re-renders the buttons/rows the bot sent (round-
   // trip), matching the composer + automation send paths.
-  const interactivePayload: InteractiveMessagePayload =
-    input.kind === 'buttons'
+  const interactivePayload: SentInteractivePayload =
+    input.kind === 'link'
+      ? { kind: 'buttons', body: input.bodyText, image: input.imageUrl, buttons: [input.button] }
+      : input.kind === 'cards'
+      ? { kind: 'cards', body: input.bodyText, cards: input.cards }
+      : input.kind === 'buttons'
       ? {
           kind: 'buttons',
           body: input.bodyText,
           header: input.headerText,
+          ...(input.imageUrl ? { image: input.imageUrl } : {}),
           footer: input.footerText,
           buttons: input.buttons,
         }

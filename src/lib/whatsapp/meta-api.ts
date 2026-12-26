@@ -789,6 +789,8 @@ export interface SendInteractiveButtonsArgs {
   bodyText: string
   /** Optional plain-text header (≤ 60 chars). */
   headerText?: string
+  /** Optional public picture on top, in the place of the text header. */
+  imageUrl?: string
   /** Optional grey footer line under the buttons (≤ 60 chars). */
   footerText?: string
   /** 1–3 buttons. Validated against Meta's limits before sending. */
@@ -856,12 +858,67 @@ export async function sendLinkButton(args: {
   return { messageId: data.messages[0].id }
 }
 
+export interface CarouselCard {
+  imageUrl: string
+  /** ≤ 160 chars. */
+  body: string
+  /** The same number and kind in every card: one with `url`, or up to three without. */
+  buttons: (InteractiveButton & { url?: string })[]
+}
+
+/** 2 to 10 cards side by side. Needs no template inside the 24h window. */
+export async function sendCarousel(args: {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  bodyText: string
+  cards: CarouselCard[]
+}): Promise<MetaSendResult> {
+  validateInteractiveBody(args.bodyText)
+  const response = await fetch(`${META_API_BASE}/${args.phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${args.accessToken}`,
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: args.to,
+      type: 'interactive',
+      interactive: {
+        type: 'carousel',
+        body: { text: args.bodyText },
+        action: {
+          cards: args.cards.map((card, card_index) => {
+            const link = card.buttons.find((button) => button.url)
+            return {
+              card_index,
+              type: 'cta_url',
+              header: { type: 'image', image: { link: card.imageUrl } },
+              body: { text: card.body },
+              action: link
+                ? { name: 'cta_url', parameters: { display_text: link.title, url: link.url } }
+                : { buttons: card.buttons.map(({ id, title }) => ({ type: 'quick_reply', quick_reply: { id, title } })) },
+            }
+          }),
+        },
+      },
+    }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Erro da Meta: ${response.status}`)
+  }
+  const data = await response.json()
+  return { messageId: data.messages[0].id }
+}
+
 export async function sendInteractiveButtons(
   args: SendInteractiveButtonsArgs
 ): Promise<MetaSendResult> {
   const {
     phoneNumberId, accessToken, to,
-    bodyText, headerText, footerText, buttons, contextMessageId,
+    bodyText, headerText, imageUrl, footerText, buttons, contextMessageId,
   } = args
   validateInteractiveBody(bodyText)
   validateInteractiveHeaderFooter(headerText, footerText)
@@ -898,7 +955,8 @@ export async function sendInteractiveButtons(
       })),
     },
   }
-  if (headerText) interactive.header = { type: 'text', text: headerText }
+  if (imageUrl) interactive.header = { type: 'image', image: { link: imageUrl } }
+  else if (headerText) interactive.header = { type: 'text', text: headerText }
   if (footerText) interactive.footer = { text: footerText }
 
   const body: Record<string, unknown> = {

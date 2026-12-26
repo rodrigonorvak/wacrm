@@ -94,6 +94,15 @@ describe('middleware — refreshed auth cookies survive redirects', () => {
     expect(res.cookies.get(ROTATED.name)?.value).toBe('cleared');
   });
 
+  it('asks for the login on every page of the CRM, but not on the link of a flow button', async () => {
+    for (const page of ['/flows', '/flows/abc', '/agents', '/calendar', '/change-password']) {
+      const res = await middleware(new NextRequest(`https://app.test${page}`));
+      expect(res.headers.get('location'), page).toContain('/login');
+    }
+    const link = await middleware(new NextRequest('https://app.test/l/0a1b2c3d4e5f'));
+    expect(link.headers.get('location')).toBeNull();
+  });
+
   it('redirects a signed-in user with an invite token to /join/<token>', async () => {
     mockUser = { id: 'user-1' };
     refreshedCookies = [ROTATED];

@@ -17,8 +17,8 @@ export async function GET() {
   const headers = { 'Cache-Control': 'no-store' }
   try {
     const startedAt = Date.now()
-    const jobs = await processDueFlowJobs(db, 25_000)
-    const events = await processContactEvents(db, Math.max(5_000, 40_000 - (Date.now() - startedAt))).catch((error) => {
+    const jobs = await processDueFlowJobs(db, 15_000)
+    const events = await processContactEvents(db, Math.max(5_000, 30_000 - (Date.now() - startedAt))).catch((error) => {
       console.error('[flows/jobs] contact events:', error instanceof Error ? error.message : error)
       return null
     })

@@ -172,17 +172,42 @@ export function PhonePreview({ trigger, lines, account, tab: wanted, onTab, at }
               ) : (
                 <div key={i} data-line={i} className="flex max-w-[88%] items-end gap-1.5">
                   {avatar('size-5')}
-                  {line.from === 'file' ? (
+                  {line.from === 'cards' ? (
+                    <div className="flex min-w-0 snap-x gap-2 overflow-x-auto [scrollbar-width:none]">
+                      {line.cards.map((card, j) => (
+                        <div key={j} className={cn('shrink-0 snap-start overflow-hidden rounded-2xl bg-[#2a2a2e]', line.cards.length > 1 ? 'w-[168px]' : 'w-[200px]')}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {card.image && <img src={card.image} alt="" className="aspect-video w-full object-cover" />}
+                          <div className="p-2.5">
+                            <p className={cn('font-semibold break-words', !card.title.trim() && 'text-white/50')}>{card.title.trim() || 'Título do cartão'}</p>
+                            {card.subtitle.trim() && <p className="mt-0.5 break-words text-white/70">{card.subtitle}</p>}
+                            {card.buttons.map((button, k) => (
+                              <span key={k} className="mt-1.5 block rounded-lg bg-white/10 px-3 py-1.5 text-center font-semibold break-words">{button || 'Botão'}</span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : line.from === 'file' ? (
                     line.kind === 'image'
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={line.url} alt="" className="max-w-[180px] rounded-2xl" />
+                      : line.kind === 'video' ? <video src={line.url} controls preload="metadata" className="max-h-56 max-w-[180px] rounded-2xl" />
+                      : line.kind === 'audio' ? <audio src={line.url} controls preload="metadata" className="h-9 w-[200px]" />
                       : <span className="flex min-w-0 items-center gap-2 rounded-2xl bg-[#2a2a2e] px-3 py-2.5"><FileText className="size-4 shrink-0" aria-hidden /><span className="truncate">{line.name}</span></span>
                   ) : (
-                    <div className="min-w-0 rounded-2xl rounded-bl-md bg-[#2a2a2e] p-2.5">
+                    <div className="min-w-0">
+                    <div className="rounded-2xl rounded-bl-md bg-[#2a2a2e] p-2.5">
                       <p className={cn('break-words whitespace-pre-line', !line.text.trim() && 'text-white/50')}>{line.text.trim() || 'Escreva a mensagem'}</p>
                       {line.buttons?.map((button, j) => (
                         <span key={j} className="mt-1.5 block rounded-lg bg-white/10 px-3 py-1.5 text-center font-semibold break-words">{button || 'Botão'}</span>
                       ))}
+                    </div>
+                    {!!line.replies?.length && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {line.replies.map((reply, j) => <span key={j} className="rounded-full border border-white/30 px-2.5 py-1 font-semibold">{reply || 'Resposta'}</span>)}
+                      </div>
+                    )}
                     </div>
                   )}
                 </div>

@@ -54,6 +54,8 @@ import { flowTriggers, triggerColumns, type FlowTrigger } from "@/lib/flows/trig
 import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
 import { useContactOptions, type ContactOptions } from "./contact-options";
+import { useLinkClicks } from "./link-clicks";
+import { newBlock, withFreshIds } from "@/lib/flows/message";
 import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -143,6 +145,8 @@ export interface FlowEditorContextValue {
 
   /** Tags and custom fields to choose from. */
   contactOptions: ContactOptions;
+  /** Clicks on the buttons that open a site, by button. */
+  linkClicks: Map<string, number>;
 }
 
 /** The id of the trigger being set up, the window to add one, or the list. */
@@ -163,6 +167,8 @@ export function defaultConfigFor(type: NodeType): Record<string, unknown> {
   switch (type) {
     case "start":
       return { next_node_key: "" };
+    case "message":
+      return { blocks: [newBlock("text")], quick_replies: [], next_node_key: "" };
     case "send_message":
       return { text: "", next_node_key: "" };
     case "send_buttons":
@@ -271,6 +277,7 @@ export function FlowEditorProvider({
   const router = useRouter();
   const t = useTranslations("Flows.editorState");
   const contactOptions = useContactOptions(initialFlow.account_id);
+  const linkClicks = useLinkClicks(initialFlow.id);
 
   const [state, setStateRaw] = useState<BuilderState>(() => ({
     name: initialFlow.name,
@@ -706,6 +713,7 @@ export function FlowEditorProvider({
           const patch = applyEdgeConnection(copy, slot.id, "");
           if (patch) copy = { ...copy, config: { ...copy.config, ...patch } };
         }
+        if (copy.node_type === "message") copy = { ...copy, config: withFreshIds(copy.config) };
         return { ...s, nodes: [...s.nodes, copy] };
       });
     },
@@ -746,9 +754,11 @@ export function FlowEditorProvider({
       triggerView,
       openTriggers,
       contactOptions,
+      linkClicks,
     }),
     [
       contactOptions,
+      linkClicks,
       initialFlow,
       state,
       setState,

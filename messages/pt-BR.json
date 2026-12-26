@@ -2200,6 +2200,10 @@
           "label": "Início",
           "blurb": "Ponto inicial do fluxo"
         },
+        "message": {
+          "label": "Mensagem",
+          "blurb": "Texto, botões, imagem, áudio, cartões e perguntas"
+        },
         "send_message": {
           "label": "Enviar mensagem",
           "blurb": "Envia uma mensagem de texto"

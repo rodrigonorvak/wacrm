@@ -72,6 +72,21 @@ export type InteractiveMessagePayload =
   | InteractiveButtonsPayload
   | InteractiveListPayload
 
+/** Cards as the CRM saves them after sending, only to show in the conversation. */
+export interface InteractiveCardsPayload {
+  kind: 'cards'
+  body: string
+  cards: { title: string; subtitle?: string; image?: string; buttons: SentButton[] }[]
+}
+/** `url`: opened a site instead of answering. */
+export type SentButton = InteractiveButton & { url?: string }
+
+/** What a sent message can have. The composer only builds InteractiveMessagePayload. */
+export type SentInteractivePayload =
+  | (Omit<InteractiveButtonsPayload, 'buttons'> & { image?: string; buttons: SentButton[] })
+  | InteractiveListPayload
+  | InteractiveCardsPayload
+
 export type InteractiveValidation =
   | { ok: true }
   | { ok: false; error: string }

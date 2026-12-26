@@ -46,6 +46,7 @@ import {
   type InstagramCommentTriggerConfig,
   type WaitNodeConfig,
 } from "./types";
+import { messageOf, messageProblems, messageSlots, waitsForChoice, type MessageBlock } from "./message";
 import { conditionReady, conditionsOf, dateReady, isContactTrigger } from "./contact-trigger";
 import { flowTriggers } from "./triggers";
 
@@ -155,6 +156,8 @@ export function validateFlowForActivation(
   if (triggers.some(({ type }) => type === "instagram_comment" || type === "instagram_live_comment") && flow.entry_node_id) {
     issues.push(...validateAfterComment(flow.entry_node_id, nodes));
   }
+
+  issues.push(...validateEndlessMessages(nodes));
 
   // Reachability — every non-orphan node must be reachable from the
   // entry. Done after per-node validation so we don't double-report
@@ -289,9 +292,22 @@ function validateAfterComment(entry: string, nodes: NodeInput[]): ValidationIssu
       found.set(key, "O Instagram só informa quem segue depois que a pessoa responde. Coloque antes uma mensagem com botão.");
       return;
     }
-    const sends = ["send_message", "send_media", "send_buttons", "send_list", "collect_input"].includes(type);
+    const sends = ["message", "send_message", "send_media", "send_buttons", "send_list", "collect_input"].includes(type);
     if (sends && spent) {
       found.set(key, "Depois de um comentário, o Instagram só libera uma mensagem até a pessoa responder. Use botões ou uma pergunta na mensagem anterior.");
+      return;
+    }
+    if (type === "message") {
+      const { blocks } = messageOf(config);
+      const answer = blocks.findIndex((block) => block.kind === "question" || asks(block));
+      const upTo = (answer < 0 ? blocks : blocks.slice(0, answer + 1)).filter(({ kind }) => kind !== "delay");
+      if (upTo.some(({ kind }) => kind !== "text" && kind !== "question")) {
+        found.set(key, "A primeira mensagem depois do comentário precisa ser um texto ou uma pergunta. Envie o resto depois que a pessoa responder.");
+      } else if (upTo.length > 1 || (answer >= 0 && blocks[answer].kind === "text" && answer < blocks.length - 1)) {
+        found.set(key, "Depois de um comentário, o Instagram só libera uma mensagem até a pessoa responder. Deixe um só texto com botão ou pergunta e mande o resto no passo seguinte.");
+      }
+      if (answer >= 0 || waitsForChoice(messageOf(config))) return;
+      for (const { target } of messageSlots(config)) if (target) walk(target, true);
       return;
     }
     if (type === "send_media") {
@@ -304,6 +320,37 @@ function validateAfterComment(entry: string, nodes: NodeInput[]): ValidationIssu
   };
   walk(entry, false);
   return [...found].map(([node_key, message]) => ({ severity: "error", scope: "node", node_key, message }));
+}
+
+/** Has a button that leads to a step. */
+const asks = (block: MessageBlock) => block.kind === "text" && (block.buttons ?? []).some(({ action }) => action === "step");
+
+/** Messages in a circle with nothing to wait for would flood the person. */
+function validateEndlessMessages(nodes: NodeInput[]): ValidationIssue[] {
+  const byKey = new Map(nodes.map((node) => [node.node_key, node]));
+  const goesOn = (node: NodeInput): string[] => {
+    if (["start", "send_message", "send_media", "set_tag", "condition"].includes(node.node_type)) return outgoingEdges(node);
+    if (node.node_type !== "message") return [];
+    const config = messageOf(node.config);
+    return config.next_node_key && !waitsForChoice(config) && !config.blocks.some(({ kind }) => kind === "question") ? [config.next_node_key] : [];
+  };
+  return nodes.filter((node) => {
+    if (node.node_type !== "message") return false;
+    const seen = new Set<string>();
+    const queue = goesOn(node);
+    while (queue.length > 0) {
+      const key = queue.pop()!;
+      if (key === node.node_key) return true;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const next = byKey.get(key);
+      if (next) queue.push(...goesOn(next));
+    }
+    return false;
+  }).map(({ node_key }) => ({
+    severity: "error", scope: "node", node_key, field: "next_node_key",
+    message: "Esta mensagem volta para ela mesma sem esperar a pessoa. Coloque um botão, uma pergunta ou o bloco Esperar no caminho.",
+  }));
 }
 
 // ============================================================
@@ -363,6 +410,12 @@ function validateNode(
   const issues: ValidationIssue[] = [];
 
   switch (node.node_type) {
+    case "message":
+      for (const problem of messageProblems(node.config, channel, knownKeys)) {
+        issues.push({ scope: "node", node_key: node.node_key, ...problem });
+      }
+      break;
+
     case "start": {
       const cfg = node.config as { next_node_key?: string };
       if (!cfg.next_node_key) {
@@ -978,6 +1031,8 @@ export function reachableFromEntry(
 
 function outgoingEdges(node: NodeInput): string[] {
   switch (node.node_type) {
+    case "message":
+      return messageSlots(node.config).map(({ target }) => target).filter(Boolean);
     case "start":
     case "send_message":
     case "send_media":
