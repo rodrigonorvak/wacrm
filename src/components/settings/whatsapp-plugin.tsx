@@ -43,6 +43,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [mirror, setMirror] = useState<boolean | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [problems, setProblems] = useState<string[] | null>(null);
   const pending = useRef<{
@@ -75,11 +76,20 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
     let alive = true;
     void createClient()
       .from('whatsapp_config')
-      .select('mirror_inbound_media')
+      .select('mirror_inbound_media, history_progress, history_error')
       .eq('account_id', accountId)
       .maybeSingle()
       .then(({ data }) => {
-        if (alive && data) setMirror(data.mirror_inbound_media !== false);
+        if (!alive || !data) return;
+        setMirror(data.mirror_inbound_media !== false);
+        setHistory(
+          data.history_error ??
+            (data.history_progress === null
+              ? null
+              : data.history_progress < 100
+                ? `Importando: ${data.history_progress}%. Pode levar algumas horas.`
+                : 'Importadas para a Caixa de Entrada.'),
+        );
       });
     return () => {
       alive = false;
@@ -321,6 +331,7 @@ export function WhatsAppPlugin({ onBack, onChanged }: { onBack: () => void; onCh
                   />
                 }
               />}
+              {history && <SettingsRow title="Conversas antigas do celular" description={history} />}
               <SettingsRow
                 title="Verificar a conexão"
                 description="Confere com a Meta se as mensagens estão chegando ao CRM."

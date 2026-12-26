@@ -50,8 +50,13 @@ export async function findExistingContact(
 
   if (error || !data) return null;
 
+  // The same number first: two people from different cities can share the
+  // last 8 digits.
+  const candidates = data as ExistingContact[];
   return (
-    (data as ExistingContact[]).find((c) => phonesMatch(c.phone, phone)) ?? null
+    candidates.find((c) => normalizePhone(c.phone) === normalized) ??
+    candidates.find((c) => phonesMatch(c.phone, phone)) ??
+    null
   );
 }
 

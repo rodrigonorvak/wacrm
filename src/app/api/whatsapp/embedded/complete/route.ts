@@ -148,6 +148,8 @@ export async function POST(request: Request) {
       connection_type: 'embedded',
       coexistence,
       platform_app_id: app.id,
+      history_progress: null,
+      history_error: null,
       updated_at: now,
     }
 
