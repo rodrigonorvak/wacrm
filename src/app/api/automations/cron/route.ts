@@ -1,5 +1,5 @@
 import { serverError } from '@/lib/auth/account'
-import { timingSafeEqual } from 'node:crypto'
+import { isCronRequest } from '@/lib/auth/cron'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { resumePendingExecution } from '@/lib/automations/engine'
@@ -9,9 +9,8 @@ import { sweepAllLeadSilence } from '@/lib/automations/lead-silence'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
- * on a schedule (Vercel Cron / external pinger) — requires a shared
- * secret via Vercel's `Authorization: Bearer` header or the existing
- * `x-cron-secret` header.
+ * on a schedule (the database scheduler, migration 116, or an external
+ * pinger) — see `isCronRequest` for the accepted secrets.
  *
  * The claim step (status = 'running') serves as a simple lock so
  * overlapping invocations don't double-process rows. Best-effort
@@ -19,23 +18,7 @@ import { sweepAllLeadSilence } from '@/lib/automations/lead-silence'
  * two-step UPDATE-by-id.
  */
 export async function GET(request: Request) {
-  const expectedSecrets = [process.env.CRON_SECRET, process.env.AUTOMATION_CRON_SECRET]
-    .filter((secret): secret is string => Boolean(secret))
-  if (expectedSecrets.length === 0) {
-    return NextResponse.json({ error: 'cron not configured' }, { status: 503 })
-  }
-  const authorization = request.headers.get('authorization') ?? ''
-  const bearerSecret = /^Bearer\s+(.+)$/i.exec(authorization)?.[1]
-  const suppliedSecrets = [bearerSecret, request.headers.get('x-cron-secret')]
-    .filter((secret): secret is string => Boolean(secret))
-  const authorized = suppliedSecrets.some((supplied) =>
-    expectedSecrets.some((expected) => {
-      const suppliedBuf = Buffer.from(supplied)
-      const expectedBuf = Buffer.from(expected)
-      return suppliedBuf.length === expectedBuf.length && timingSafeEqual(suppliedBuf, expectedBuf)
-    }),
-  )
-  if (!authorized) {
+  if (!(await isCronRequest(request, supabaseAdmin))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

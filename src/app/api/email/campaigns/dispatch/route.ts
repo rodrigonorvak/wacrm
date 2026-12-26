@@ -1,7 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { toErrorResponse } from '@/lib/auth/account';
 import { resolveInviteBaseUrl } from '@/lib/auth/invite-base-url';
+import { isCronRequest } from '@/lib/auth/cron';
 import { requireEmailSenderAdmin } from '@/lib/email-senders/access';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { appendEmailOpenTrackingPixel } from '@/lib/email-campaigns/open-tracking';
@@ -29,6 +29,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 120;
 
 const BATCH_SIZE = 2;
+const RUN_BUDGET_MS = 40_000;
 
 interface DeliveryJob {
   delivery_id: string;
@@ -70,31 +71,6 @@ interface PreparedCampaign {
   design?: EmailDesignSettings;
 }
 
-function getCronSecrets(): string[] {
-  return [process.env.CRON_SECRET, process.env.AUTOMATION_CRON_SECRET].filter(
-    (secret): secret is string => Boolean(secret)
-  );
-}
-
-function isAuthorized(request: Request, secrets: string[]): boolean {
-  const authorization = request.headers.get('authorization') ?? '';
-  const bearerSecret = /^Bearer\s+(.+)$/i.exec(authorization)?.[1];
-  const supplied = [bearerSecret, request.headers.get('x-cron-secret')].filter(
-    (secret): secret is string => Boolean(secret)
-  );
-
-  return supplied.some((candidate) =>
-    secrets.some((expected) => {
-      const candidateBuffer = Buffer.from(candidate);
-      const expectedBuffer = Buffer.from(expected);
-      return (
-        candidateBuffer.length === expectedBuffer.length &&
-        timingSafeEqual(candidateBuffer, expectedBuffer)
-      );
-    })
-  );
-}
-
 function safeSmtpErrorCode(error: unknown): string {
   if (
     typeof error === 'object' &&
@@ -132,15 +108,24 @@ async function recordDelivery(
   return true;
 }
 
+// The scheduler calls every minute, so one call keeps sending until the queue
+// is empty or its time is up. Each campaign is still leased to one call.
 export async function GET(request: Request) {
-  const secrets = getCronSecrets();
-  if (secrets.length === 0) {
-    return NextResponse.json({ error: 'cron not configured' }, { status: 503 });
-  }
-  if (!isAuthorized(request, secrets)) {
+  if (!(await isCronRequest(request, supabaseAdmin))) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
-  return processDeliveryBatch(request);
+  const stopAt = Date.now() + RUN_BUDGET_MS;
+  const total = { processed: 0, sent: 0, skipped: 0, failed: 0, recovered: 0 };
+  do {
+    const response = await processDeliveryBatch(request);
+    if (!response.ok) return response;
+    const batch = (await response.json()) as Partial<typeof total>;
+    for (const key of Object.keys(total) as (keyof typeof total)[]) {
+      total[key] += batch[key] ?? 0;
+    }
+    if (!batch.processed) break;
+  } while (Date.now() < stopAt);
+  return NextResponse.json(total);
 }
 
 // Lets a signed-in admin flush due deliveries without an external cron.
