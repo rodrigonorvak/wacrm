@@ -101,6 +101,8 @@ export function loginUrl(app: MetaAppRow, redirectUri: string, state: string): s
     config_id: app.instagram_config_id ?? '',
     redirect_uri: redirectUri,
     response_type: 'code',
+    // Meta's own link for this kind of access has it.
+    override_default_response_type: 'true',
     prompt: 'login',
     state,
   })
