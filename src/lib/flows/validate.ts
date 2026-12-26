@@ -32,21 +32,20 @@ import {
   INSTAGRAM_TEXT_BYTES,
   textBytes,
 } from "@/lib/instagram/constants";
-import {
-  WAIT_MAX_DAYS,
-  waitDurationMs,
-  type ConditionSubject,
-  type AdTriggerConfig,
-  type ContactDateTriggerConfig,
-  type TagTriggerConfig,
-  type FlowTrigger,
-  type FlowTriggerType,
-  type RefLinkTriggerConfig,
-  type StoryReplyTriggerConfig,
-  type InstagramCommentTriggerConfig,
-  type WaitNodeConfig,
+import type {
+  ConditionSubject,
+  AdTriggerConfig,
+  ContactDateTriggerConfig,
+  TagTriggerConfig,
+  FlowTrigger,
+  FlowTriggerType,
+  RefLinkTriggerConfig,
+  StoryReplyTriggerConfig,
+  InstagramCommentTriggerConfig,
 } from "./types";
 import { messageOf, messageProblems, messageSlots, waitsForChoice, type MessageBlock } from "./message";
+import { actionProblems } from "./actions";
+import { asksInstagram, logicProblems, logicSlots, stepConditions } from "./logic";
 import { conditionReady, conditionsOf, dateReady, isContactTrigger } from "./contact-trigger";
 import { flowTriggers } from "./triggers";
 
@@ -165,7 +164,7 @@ export function validateFlowForActivation(
   if (flow.entry_node_id && keys.has(flow.entry_node_id)) {
     const reached = reachableFromEntry(flow.entry_node_id, nodes);
     for (const n of nodes) {
-      if (!reached.has(n.node_key)) {
+      if (n.node_type !== "note" && !reached.has(n.node_key)) {
         issues.push({
           severity: "warning",
           scope: "node",
@@ -288,11 +287,11 @@ function validateAfterComment(entry: string, nodes: NodeInput[]): ValidationIssu
     if (!node || seen.has(`${key}|${spent}`)) return;
     seen.add(`${key}|${spent}`);
     const { node_type: type, config } = node;
-    if (type === "condition" && (config as { subject?: string }).subject === "instagram_follows") {
-      found.set(key, "O Instagram só informa quem segue depois que a pessoa responde. Coloque antes uma mensagem com botão.");
+    if (type === "condition" && stepConditions(config).conditions.some(asksInstagram)) {
+      found.set(key, "O Instagram só informa dados do perfil depois que a pessoa responde. Coloque antes uma mensagem com botão.");
       return;
     }
-    const sends = ["message", "send_message", "send_media", "send_buttons", "send_list", "collect_input"].includes(type);
+    const sends = ["message", "send_message", "send_media", "send_buttons", "send_list", "collect_input", "ai"].includes(type);
     if (sends && spent) {
       found.set(key, "Depois de um comentário, o Instagram só libera uma mensagem até a pessoa responder. Use botões ou uma pergunta na mensagem anterior.");
       return;
@@ -315,7 +314,7 @@ function validateAfterComment(entry: string, nodes: NodeInput[]): ValidationIssu
       return;
     }
     // The answer opens the conversation: from here on everything is allowed.
-    if (["send_buttons", "send_list", "collect_input"].includes(type)) return;
+    if (["send_buttons", "send_list", "collect_input", "ai"].includes(type)) return;
     for (const next of outgoingEdges(node)) walk(next, spent || sends || type === "wait");
   };
   walk(entry, false);
@@ -329,7 +328,7 @@ const asks = (block: MessageBlock) => block.kind === "text" && (block.buttons ??
 function validateEndlessMessages(nodes: NodeInput[]): ValidationIssue[] {
   const byKey = new Map(nodes.map((node) => [node.node_key, node]));
   const goesOn = (node: NodeInput): string[] => {
-    if (["start", "send_message", "send_media", "set_tag", "condition"].includes(node.node_type)) return outgoingEdges(node);
+    if (["start", "send_message", "send_media", "set_tag", "actions", "randomizer", "condition"].includes(node.node_type)) return outgoingEdges(node);
     if (node.node_type !== "message") return [];
     const config = messageOf(node.config);
     return config.next_node_key && !waitsForChoice(config) && !config.blocks.some(({ kind }) => kind === "question") ? [config.next_node_key] : [];
@@ -349,7 +348,7 @@ function validateEndlessMessages(nodes: NodeInput[]): ValidationIssue[] {
     return false;
   }).map(({ node_key }) => ({
     severity: "error", scope: "node", node_key, field: "next_node_key",
-    message: "Esta mensagem volta para ela mesma sem esperar a pessoa. Coloque um botão, uma pergunta ou o bloco Esperar no caminho.",
+    message: "Esta mensagem volta para ela mesma sem esperar a pessoa. Coloque um botão, uma pergunta ou o bloco Atraso no caminho.",
   }));
 }
 
@@ -816,6 +815,12 @@ function validateNode(
     }
 
     case "condition": {
+      if (Array.isArray(node.config.conditions)) {
+        for (const problem of logicProblems("condition", node.config, channel, knownKeys)) {
+          issues.push({ scope: "node", node_key: node.node_key, ...problem });
+        }
+        break;
+      }
       const cfg = node.config as {
         subject?: ConditionSubject;
         subject_key?: string;
@@ -944,46 +949,21 @@ function validateNode(
       break;
     }
 
-    case "wait": {
-      const cfg = node.config as Partial<WaitNodeConfig>;
-      const ms = waitDurationMs(cfg);
-      if (ms === null) {
-        issues.push({
-          severity: "error",
-          scope: "node",
-          node_key: node.node_key,
-          field: "amount",
-          message: `Informe um tempo de espera entre 1 minuto e ${WAIT_MAX_DAYS} dias.`,
-        });
-      } else if (ms >= 24 * 3_600_000) {
-        issues.push({
-          severity: "warning",
-          scope: "node",
-          node_key: node.node_key,
-          field: "amount",
-          message:
-            "O canal só aceita mensagens do fluxo até 24 horas depois da última mensagem do cliente. Com esta espera, elas só saem se ele escrever de novo.",
-        });
-      }
-      if (!cfg.next_node_key) {
-        issues.push({
-          severity: "error",
-          scope: "node",
-          node_key: node.node_key,
-          field: "next_node_key",
-          message: "Escolha a próxima etapa depois da espera.",
-        });
-      } else if (!knownKeys.has(cfg.next_node_key)) {
-        issues.push({
-          severity: "error",
-          scope: "node",
-          node_key: node.node_key,
-          field: "next_node_key",
-          message: `A espera aponta para uma etapa que não existe: "${cfg.next_node_key}".`,
-        });
+    case "randomizer":
+    case "wait":
+    case "start_flow":
+    case "ai":
+    case "note":
+      for (const problem of logicProblems(node.node_type, node.config, channel, knownKeys)) {
+        issues.push({ scope: "node", node_key: node.node_key, ...problem });
       }
       break;
-    }
+
+    case "actions":
+      for (const problem of actionProblems(node.config, channel, knownKeys)) {
+        issues.push({ scope: "node", node_key: node.node_key, ...problem });
+      }
+      break;
 
     case "handoff":
     case "end":
@@ -1033,11 +1013,15 @@ function outgoingEdges(node: NodeInput): string[] {
   switch (node.node_type) {
     case "message":
       return messageSlots(node.config).map(({ target }) => target).filter(Boolean);
+    case "randomizer":
+    case "ai":
+      return logicSlots(node.node_type, node.config).map(({ target }) => target).filter(Boolean);
     case "start":
     case "send_message":
     case "send_media":
     case "collect_input":
     case "set_tag":
+    case "actions":
     case "wait": {
       const cfg = node.config as { next_node_key?: string };
       return cfg.next_node_key ? [cfg.next_node_key] : [];

@@ -63,6 +63,7 @@ import {
   deriveCanvasEdges,
 } from '@/lib/flows/edges';
 import { autoLayout, shouldAutoLayout } from '@/lib/flows/layout';
+import { NOTE_SIZE, noteOf } from '@/lib/flows/logic';
 import {
   nodeColors,
   type BuilderNode,
@@ -70,7 +71,7 @@ import {
 } from './shared';
 import { AddStepButton } from './add-step';
 import { useFlowEditor, type TriggerView } from './flow-editor-state';
-import { FlowNodeCard, NODE_WIDTH, estimateNodeHeight, type NodeData } from './flow-node-card';
+import { FlowNodeCard, NoteCard, NODE_WIDTH, estimateNodeHeight, type NodeData } from './flow-node-card';
 import { FIRST_STEP, FIRST_STEP_HEIGHT, FirstStepCard, type FirstStepData } from './first-step';
 import { PANEL_WIDTH, PanelHeader, PanelHandle, SidePanel, type PanelControl } from './side-panel';
 import { useTriggerPanel } from './trigger-side-panel';
@@ -82,13 +83,15 @@ const NODE_HEIGHT = 170;
 const LAYOUT = { direction: 'LR', rankSep: 90, nodeSep: 50 } as const;
 // Below this everything fits on screen and a map only takes up room.
 const MINIMAP_FROM = 9;
+/** Notes stay where the person left them, apart from the flow. */
+const isStep = (node: BuilderNode) => node.node_type !== 'note';
 
 interface PanelView {
   trigger?: TriggerView;
   step?: string;
 }
 
-const NODE_TYPES = { flow: FlowNodeCard, first: FirstStepCard };
+const NODE_TYPES = { flow: FlowNodeCard, note: NoteCard, first: FirstStepCard };
 
 // ============================================================
 // Root canvas
@@ -145,7 +148,7 @@ function FlowCanvasInner() {
 
     return shouldAutoLayout(builderNodes)
       ? autoLayout(
-          builderNodes.map((n) => ({
+          builderNodes.filter(isStep).map((n) => ({
             id: n.node_key,
             width: NODE_WIDTH,
             height: estimateNodeHeight(n),
@@ -179,7 +182,7 @@ function FlowCanvasInner() {
       const fallback = autoLayoutPositions?.get(n.node_key);
       return {
         id: n.node_key,
-        type: 'flow',
+        type: isStep(n) ? 'flow' : 'note',
         deletable: !(n.node_type === 'start' && n.node_key === entryNodeId),
         position: {
           x: fallback?.x ?? n.position_x ?? 0,
@@ -250,7 +253,7 @@ function FlowCanvasInner() {
     updateNodeConfig(start.node_key, { next_node_key: key });
     openNew(key);
   };
-  const offerFirst = Boolean(start && firstAt && !startLeadsTo && builderNodes.length === 1);
+  const offerFirst = Boolean(start && firstAt && !startLeadsTo && builderNodes.filter(isStep).length === 1);
   const boardNodes: RfNode[] = offerFirst
     ? [...rfNodes, {
         id: FIRST_STEP, type: 'first', position: firstAt!, draggable: false, selectable: false, deletable: false,
@@ -285,6 +288,9 @@ function FlowCanvasInner() {
       if (Math.abs(other.position.x - x) < NODE_WIDTH && other.position.y < y + NODE_HEIGHT && bottom > y) y = bottom + 40;
     }
     updateNodePosition(key, x, y);
+    // Pushed down by the other steps: slide the board so it opens in sight.
+    const view = reactFlow.getViewport();
+    if (view.y + y * view.zoom > board.height * 0.55) void reactFlow.setViewport({ ...view, y: 120 - y * view.zoom }, { duration: 300 });
   };
 
   const openStep = (key: string) => {
@@ -436,7 +442,7 @@ function FlowCanvasInner() {
 
   const handleArrange = useCallback(() => {
     const positions = autoLayout(
-      builderNodes.map((n) => ({
+      builderNodes.filter(isStep).map((n) => ({
         id: n.node_key,
         width: NODE_WIDTH,
         height: reactFlow.getNode(n.node_key)?.measured?.height ?? estimateNodeHeight(n),
@@ -444,6 +450,18 @@ function FlowCanvasInner() {
       deriveCanvasEdges(builderNodes).map((e) => ({ source: e.source, target: e.target })),
       LAYOUT
     );
+    // A note the steps landed on goes to a row above them; the others stay where they were put.
+    const steps = builderNodes.filter(isStep).map((n) => ({ ...positions.get(n.node_key)!, height: reactFlow.getNode(n.node_key)?.measured?.height ?? estimateNodeHeight(n) }));
+    const top = Math.min(...steps.map(({ y }) => y));
+    let left = Math.min(...steps.map(({ x }) => x));
+    for (const note of builderNodes.filter((n) => !isStep(n))) {
+      const { width, height } = NOTE_SIZE[noteOf(note.config).size];
+      const x = note.position_x ?? 0;
+      const y = note.position_y ?? 0;
+      if (!steps.some((step) => x < step.x + NODE_WIDTH && x + width > step.x && y < step.y + step.height && y + height > step.y)) continue;
+      positions.set(note.node_key, { x: left, y: top - height - 40 });
+      left += width + 40;
+    }
     setState((s) => ({
       ...s,
       nodes: s.nodes.map((n) => {
@@ -565,7 +583,7 @@ function FlowCanvasInner() {
             key={shownStep.node_key}
             node={shownStep}
             onClose={closePanel}
-            isEntry={shownStep.node_key === entryNodeId}
+            isEntry={shownStep.node_key === entryNodeId || !isStep(shownStep)}
             allNodes={builderNodes}
             onUpdateConfig={onSelectedUpdateConfig}
             onDelete={handleDeleteSelected}

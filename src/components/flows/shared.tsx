@@ -17,6 +17,7 @@
  */
 
 import {
+  Bot,
   Clock,
   Flag,
   GitFork,
@@ -26,13 +27,18 @@ import {
   MessageCircle,
   Paperclip,
   PlayCircle,
+  Shuffle,
+  StickyNote,
   Tag,
   UserPlus,
   Workflow,
 } from 'lucide-react';
 
 import { showFields } from '@/lib/flows/answers';
+import { ACTIONS, actionsOf } from '@/lib/flows/actions';
+import { aiStepOf, noteOf, randomizerOf, stepConditions, pathName } from '@/lib/flows/logic';
 import { messageSummary } from '@/lib/flows/message';
+import { waitText } from './logic-text';
 
 
 // ============================================================
@@ -54,6 +60,11 @@ export type NodeType =
   | 'condition'
   | 'set_tag'
   | 'wait'
+  | 'actions'
+  | 'randomizer'
+  | 'start_flow'
+  | 'ai'
+  | 'note'
   | 'handoff'
   | 'end';
 
@@ -82,13 +93,15 @@ export interface BuilderNode {
 // the canvas, so `start` is just the entry point under Flow control.
 // ------------------------------------------------------------
 
-export type NodeCategory = 'messaging' | 'logic' | 'flow';
+export type NodeCategory = 'messaging' | 'ai' | 'logic' | 'flow' | 'extra';
 
 /** Category labels + the order they render in the add-step menu. */
 export const NODE_CATEGORIES: { id: NodeCategory; label: string }[] = [
   { id: 'messaging', label: 'Mensagens' },
-  { id: 'logic', label: 'Lógica e dados' },
-  { id: 'flow', label: 'Controle do fluxo' },
+  { id: 'ai', label: 'IA' },
+  { id: 'logic', label: 'Lógica' },
+  { id: 'flow', label: 'Atendimento' },
+  { id: 'extra', label: 'Extras' },
 ];
 
 export const NODE_META: Record<
@@ -151,7 +164,7 @@ export const NODE_META: Record<
     category: 'logic',
   },
   condition: {
-    label: 'Se / senão',
+    label: 'Condição',
     icon: GitFork,
     color: 'text-foreground',
     blurb: 'Cria caminhos com base em uma regra',
@@ -165,11 +178,46 @@ export const NODE_META: Record<
     category: 'logic',
   },
   wait: {
-    label: 'Esperar',
+    label: 'Atraso inteligente',
     icon: Clock,
     color: 'text-foreground',
     blurb: 'Aguarda um tempo e continua sozinho',
     category: 'logic',
+  },
+  actions: {
+    label: 'Ações',
+    icon: ListChecks,
+    color: 'text-foreground',
+    blurb: 'Muda o contato, o funil e a conversa',
+    category: 'logic',
+  },
+  randomizer: {
+    label: 'Randomizador',
+    icon: Shuffle,
+    color: 'text-foreground',
+    blurb: 'Divide as pessoas entre caminhos',
+    category: 'logic',
+  },
+  start_flow: {
+    label: 'Iniciar automação',
+    icon: Workflow,
+    color: 'text-foreground',
+    blurb: 'Encerra este fluxo e começa outro',
+    category: 'messaging',
+  },
+  ai: {
+    label: 'Etapa de IA',
+    icon: Bot,
+    color: 'text-foreground',
+    blurb: 'A IA da empresa conversa até cumprir um objetivo',
+    category: 'ai',
+  },
+  note: {
+    label: 'Comentário',
+    icon: StickyNote,
+    color: 'text-foreground',
+    blurb: 'Anotação no quadro, que o cliente não vê',
+    category: 'extra',
   },
   handoff: {
     label: 'Encaminhar para atendente',
@@ -241,6 +289,11 @@ const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
   handoff: MAGENTA,
   wait: { l: 0.74, c: 0.15, h: 70 },
   end: { l: 0.55, c: 0.01, h: 260 },
+  actions: MAGENTA,
+  start_flow: MAGENTA,
+  ai: MESSAGE,
+  randomizer: { l: 0.62, c: 0.11, h: 205 },
+  note: { l: 0.74, c: 0.15, h: 70 },
 };
 
 export interface NodeColors {
@@ -373,6 +426,11 @@ export function summarizeNode(
       return prompt.length > 0 ? truncate(prompt) : null;
     }
     case 'condition': {
+      if (Array.isArray(cfg.conditions)) {
+        const { conditions, match } = stepConditions(cfg);
+        return conditions.length === 0 ? null
+          : conditions.length === 1 ? '1 condição' : `${match === 'any' ? 'Qualquer uma' : 'Todas'} de ${conditions.length} condições`;
+      }
       if (cfg.subject === 'instagram_follows') return 'Segue o perfil no Instagram';
       const subjectKey =
         typeof cfg.subject_key === 'string' ? cfg.subject_key : '';
@@ -416,12 +474,18 @@ export function summarizeNode(
         ? t ? t('tagPicked', { mode, tag: tagId.slice(0, 8) }) : `${mode} tag ${tagId.slice(0, 8)}…`
         : t ? t('tagNone', { mode }) : `${mode} tag (none picked)`;
     }
-    case 'wait': {
-      const amount = typeof cfg.amount === 'number' ? cfg.amount : 0;
-      const unit = typeof cfg.unit === 'string' ? cfg.unit : 'minutes';
-      if (amount < 1) return null;
-      return t ? t(`wait_${unit}`, { count: amount }) : `${amount} ${unit}`;
-    }
+    case 'wait':
+      return waitText(cfg);
+    case 'actions':
+      return truncate(actionsOf(cfg).actions.map(({ kind }) => ACTIONS[kind]?.label).join(', ')) || null;
+    case 'randomizer':
+      return randomizerOf(cfg).paths.map(({ percent }, i) => `${pathName(i)} ${percent}%`).join(' · ');
+    case 'start_flow':
+      return null;
+    case 'ai':
+      return truncate(aiStepOf(cfg).goal) || null;
+    case 'note':
+      return truncate(noteOf(cfg).text) || null;
     case 'handoff': {
       const note = typeof cfg.note === 'string' ? cfg.note : '';
       return note.length > 0 ? truncate(note) : null;

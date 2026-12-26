@@ -108,7 +108,7 @@ export function NodeKeySelect({
 }) {
   const t = useTranslations("Flows.builder.form");
   const title = useNodeTitle();
-  const options = nodes.filter((n) => n.node_key !== excludeKey);
+  const options = nodes.filter((n) => n.node_key !== excludeKey && n.node_type !== "note");
   return (
     <Select
       value={value ?? "__none__"}

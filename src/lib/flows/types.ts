@@ -18,6 +18,8 @@
  * references in JSONB.
  */
 
+import type { ActionsNodeConfig } from "./actions";
+import type { AiStepConfig, ConditionsConfig, NoteConfig, RandomizerConfig } from "./logic";
 import type { MessageNodeConfig } from "./message";
 
 // ============================================================
@@ -176,31 +178,43 @@ export interface SetTagNodeConfig {
   next_node_key: string;
 }
 
-export type WaitUnit = "minutes" | "hours" | "days";
+export type WaitUnit = "seconds" | "minutes" | "hours" | "days";
 
-/** Parks the run and continues by itself after the given time. */
+/** Parks the run and continues by itself after the given time, or on a date. */
 export interface WaitNodeConfig {
   amount: number;
   unit: WaitUnit;
+  /** A length of time when missing. */
+  mode?: "duration" | "date";
+  /** Brasília time. A custom field can bring its own time. */
+  date?: { source: "fixed" | "custom_field"; day: string; time: string; field_id: string };
+  /** Continues only inside these hours. 0 = Sunday. */
+  hours?: { from: string; to: string; days: number[] } | null;
   next_node_key: string;
+}
+
+/** Ends this flow and starts another one of the same channel. */
+export interface StartFlowNodeConfig {
+  flow_id: string;
 }
 
 export const WAIT_MAX_DAYS = 30;
 
 const WAIT_UNIT_MS: Record<WaitUnit, number> = {
+  seconds: 1000,
   minutes: 60_000,
   hours: 3_600_000,
   days: 86_400_000,
 };
 
 /** Length of a wait in ms, or null when the config is not usable. */
-export function waitDurationMs(cfg: Partial<WaitNodeConfig>): number | null {
+export function waitDurationMs(cfg: Partial<Pick<WaitNodeConfig, "amount" | "unit">>, maxDays = WAIT_MAX_DAYS): number | null {
   const unit = cfg.unit ? WAIT_UNIT_MS[cfg.unit] : undefined;
   if (!unit || !Number.isInteger(cfg.amount) || (cfg.amount as number) < 1) {
     return null;
   }
   const ms = (cfg.amount as number) * unit;
-  return ms <= WAIT_MAX_DAYS * WAIT_UNIT_MS.days ? ms : null;
+  return ms <= maxDays * WAIT_UNIT_MS.days ? ms : null;
 }
 
 // Terminal nodes carry no config — they just stop the run.
@@ -221,10 +235,16 @@ export type FlowNodeConfig =
   | { node_type: "send_list"; config: SendListNodeConfig }
   | { node_type: "send_media"; config: SendMediaNodeConfig }
   | { node_type: "collect_input"; config: CollectInputNodeConfig }
-  | { node_type: "condition"; config: ConditionNodeConfig }
+  | { node_type: "condition"; config: ConditionNodeConfig | ConditionsConfig }
   | { node_type: "set_tag"; config: SetTagNodeConfig }
   | { node_type: "wait"; config: WaitNodeConfig }
   | { node_type: "message"; config: MessageNodeConfig }
+  | { node_type: "actions"; config: ActionsNodeConfig }
+  | { node_type: "randomizer"; config: RandomizerConfig }
+  | { node_type: "start_flow"; config: StartFlowNodeConfig }
+  | { node_type: "ai"; config: AiStepConfig }
+  /** Only seen in the editor: nothing leads to it. */
+  | { node_type: "note"; config: NoteConfig }
   | { node_type: "handoff"; config: HandoffNodeConfig }
   | { node_type: "end"; config: EndNodeConfig };
 
@@ -481,6 +501,8 @@ export interface FlowRunRow {
   /** Set while the run is parked in a timed wait. */
   resume_at?: string | null;
   wait_count?: number;
+  /** Flows that started this one in a row without the person writing (migration 124). */
+  hops?: number;
   /** Where the person is inside a message step (migration 123). */
   block_state?: string | null;
   last_prompt_message_id: string | null;

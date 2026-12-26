@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './admin-client'
-import { endUnansweredQuestion, resumeWaitingRun } from './engine'
+import { endUnansweredQuestion, resumeWaitingRun, RunBusyError } from './engine'
 import { resolveFallbackPolicy } from './fallback'
 
 type AdminClient = ReturnType<typeof supabaseAdmin>
@@ -49,6 +49,13 @@ async function processJob(
     })
     return outcome
   } catch (err) {
+    if (err instanceof RunBusyError) {
+      // Backdated: taken again in about 5 minutes, without counting as a failure.
+      await finishJob(db, job.id, {
+        status: 'running', attempts: job.attempts - 1, locked_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      })
+      return 'skipped'
+    }
     // Nothing was sent yet (see resumeWaitingRun), so trying again is safe.
     const message = err instanceof Error ? err.message : String(err)
     console.error('[flows/jobs] resume failed:', message)

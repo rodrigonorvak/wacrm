@@ -2,6 +2,7 @@
 
 /** Where an exit leads: a step created right here, or one that already exists. */
 
+import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -13,7 +14,7 @@ import { useFlowEditor } from '../flow-editor-state';
 import { useNodeTitle } from '../node-text';
 import { NODE_META, channelNodeTypes, nodeColors, type NodeType } from '../shared';
 
-const NEW: NodeType[] = ['message', 'set_tag', 'condition', 'wait', 'handoff', 'end'];
+const NEW: NodeType[] = ['message', 'start_flow', 'ai', 'actions', 'condition', 'randomizer', 'wait', 'handoff', 'end'];
 const ROW = 'hover:bg-[var(--flow-block)] flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors';
 
 function StepIcon({ type }: { type: NodeType }) {
@@ -64,7 +65,7 @@ export function StepTarget({ from, slot, value, children, className }: {
       </div>
     );
   }
-  const others = state.nodes.filter((node) => node.node_type !== 'start' && node.node_key !== from);
+  const others = state.nodes.filter((node) => node.node_type !== 'start' && node.node_type !== 'note' && node.node_key !== from);
   return (
     <div className={className}>
       {children}
@@ -89,3 +90,15 @@ export function StepTarget({ from, slot, value, children, className }: {
 }
 
 export const TARGET_ROW = ROW;
+
+/** The same, closed while nothing was chosen: for steps with several exits. */
+export function ExitTarget({ text = 'Escolher o que acontece', ...props }: { from: string; slot: string; value: string; text?: string }) {
+  const { state } = useFlowEditor();
+  const [open, setOpen] = useState(false);
+  if (open || state.nodes.some((node) => node.node_key === props.value)) return <StepTarget {...props} />;
+  return (
+    <button type="button" onClick={() => setOpen(true)} className="border-input text-primary hover:border-primary flex min-h-10 w-full items-center justify-center rounded-md border border-dashed bg-[var(--flow-card)] px-3 text-sm transition-colors">
+      {text}
+    </button>
+  );
+}

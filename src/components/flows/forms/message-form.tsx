@@ -17,13 +17,13 @@ import {
 import type { WaitUnit } from '@/lib/flows/types';
 import { INSTAGRAM_MAX_OPTIONS } from '@/lib/instagram/constants';
 import { MEDIA_MAX_BYTES_BY_KIND, uploadAccountMedia } from '@/lib/storage/upload-media';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FIELD } from '../comment-setup';
 import { useFlowEditor } from '../flow-editor-state';
 import type { BuilderNode } from '../shared';
 import { ADD, MessageButtons, QuickReplies } from './message-buttons';
 import { MessageText } from './message-text';
-import { StepTarget } from './step-target';
+import { Choose, Label, Problems, TOOL } from './parts';
+import { ExitTarget, StepTarget } from './step-target';
 
 export const CONTENT: Record<BlockKind, { label: string; icon: LucideIcon }> = {
   text: { label: 'Texto', icon: Type },
@@ -37,24 +37,6 @@ export const CONTENT: Record<BlockKind, { label: string; icon: LucideIcon }> = {
   delay: { label: 'Atraso', icon: Clock },
 };
 const KINDS = Object.keys(CONTENT) as BlockKind[];
-
-/** Choices that are few and short. */
-function Choose<T extends string>({ label, value, options, onChange, className }: {
-  label: string; value: T; options: [T, string][]; onChange: (value: T) => void; className?: string;
-}) {
-  return (
-    <div className={cn('min-w-0 flex-1', className)}>
-      <Select value={value} onValueChange={(next) => onChange(next as T)}>
-        <SelectTrigger size="sm" aria-label={label} className="border-input w-full data-[size=sm]:h-10 data-[size=sm]:rounded-md bg-[var(--flow-card)]">
-          <SelectValue>{(key: string) => options.find(([id]) => id === key)?.[1] ?? 'Item apagado'}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>{options.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-1.5 text-[13px]">{children}</p>;
 
 function useUpload(kind: FileKind, onDone: (url: string, name: string) => void) {
   const { flow } = useFlowEditor();
@@ -272,7 +254,7 @@ function QuestionEditor({ block, step, onChange }: EditorProps<QuestionBlock>) {
           />
           <Choose label="Unidade do prazo" value={block.timeout.unit} options={UNITS} onChange={(unit) => onChange({ timeout: { ...block.timeout, unit } })} />
         </div>
-        <NoAnswer block={block} step={step} />
+        <ExitTarget from={step} slot={`none:${block.id}`} value={block.no_answer_next} />
       </div>
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="text-primary flex min-h-9 items-center gap-1 self-start text-sm">
         Mais opções <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} aria-hidden />
@@ -327,14 +309,6 @@ function QuestionEditor({ block, step, onChange }: EditorProps<QuestionBlock>) {
   );
 }
 
-function NoAnswer({ block, step }: { block: QuestionBlock; step: string }) {
-  const { state } = useFlowEditor();
-  const [open, setOpen] = useState(false);
-  const exists = state.nodes.some((node) => node.node_key === block.no_answer_next);
-  if (exists || open) return <StepTarget from={step} slot={`none:${block.id}`} value={block.no_answer_next} />;
-  return <button type="button" className={ADD} onClick={() => setOpen(true)}>Escolher o que acontece</button>;
-}
-
 function BlockEditor({ block, step, onChange }: EditorProps<MessageBlock>) {
   const props = { step, onChange: onChange as never };
   switch (block.kind) {
@@ -345,8 +319,6 @@ function BlockEditor({ block, step, onChange }: EditorProps<MessageBlock>) {
     default: return <FileEditor block={block} {...props} />;
   }
 }
-
-const TOOL = 'text-muted-foreground hover:text-foreground flex size-8 items-center justify-center rounded-md hover:bg-[var(--flow-card)] disabled:opacity-30 [&_svg]:size-4';
 
 export function MessageForm({ node }: { node: BuilderNode }) {
   const { flow, issues, setState } = useFlowEditor();
@@ -447,9 +419,3 @@ export function MessageForm({ node }: { node: BuilderNode }) {
     </div>
   );
 }
-
-const Problems = ({ list }: { list: { message: string }[] }) => list.length === 0 ? null : (
-  <ul className="mt-2 flex flex-col gap-1 text-xs leading-relaxed text-[var(--flow-no)]">
-    {[...new Set(list.map(({ message }) => message))].map((message) => <li key={message}>{message}</li>)}
-  </ul>
-);

@@ -20,10 +20,13 @@
  *   - `button:<reply_id>` for send_buttons rows
  *   - `row:<reply_id>`    for send_list rows
  *   - `true` / `false`    for condition branches
+ *   - `path:<path id>`    for the variations of a randomizer
+ *   - `done` / `failed`   for the AI step
  *   - `none:<content id>` for a question of a message nobody answered
  */
 
 import type { BuilderNode } from "@/components/flows/shared";
+import { connectLogicSlot, logicSlots } from "./logic";
 import { connectSlot, messageSlots, unlinkMessage } from "./message";
 
 export interface CanvasEdge {
@@ -47,7 +50,9 @@ export function deriveCanvasEdges(nodes: BuilderNode[]): CanvasEdge[] {
     const cfg = node.config;
     switch (node.node_type) {
       case "message":
-        for (const { id, label, target } of messageSlots(cfg)) {
+      case "randomizer":
+      case "ai":
+        for (const { id, label, target } of node.node_type === "message" ? messageSlots(cfg) : logicSlots(node.node_type, cfg)) {
           if (!target || !knownKeys.has(target)) continue;
           edges.push({
             id: `${node.node_key}--${id}--${target}`, source: node.node_key, target, sourceHandle: id,
@@ -61,6 +66,7 @@ export function deriveCanvasEdges(nodes: BuilderNode[]): CanvasEdge[] {
       case "send_media":
       case "collect_input":
       case "set_tag":
+      case "actions":
       case "wait": {
         const next = (cfg as { next_node_key?: string }).next_node_key;
         if (next && knownKeys.has(next)) {
@@ -153,6 +159,8 @@ export function deriveCanvasEdges(nodes: BuilderNode[]): CanvasEdge[] {
 
       case "handoff":
       case "end":
+      case "start_flow":
+      case "note":
         // Terminal nodes — no outgoing edges.
         break;
     }
@@ -190,11 +198,16 @@ export function outgoingSlots(node: BuilderNode): OutgoingSlot[] {
     case "message":
       return messageSlots(cfg).map(({ id, label }) => ({ id, label }));
 
+    case "randomizer":
+    case "ai":
+      return logicSlots(node.node_type, cfg).map(({ id, label }) => ({ id, label }));
+
     case "start":
     case "send_message":
     case "send_media":
     case "collect_input":
     case "set_tag":
+    case "actions":
     case "wait":
       return [{ id: "next", label: "Próxima" }];
 
@@ -245,6 +258,8 @@ export function outgoingSlots(node: BuilderNode): OutgoingSlot[] {
 
     case "handoff":
     case "end":
+    case "start_flow":
+    case "note":
       return [];
   }
 }
@@ -268,11 +283,16 @@ export function applyEdgeConnection(
     case "message":
       return connectSlot(node.config, sourceHandle, targetKey);
 
+    case "randomizer":
+    case "ai":
+      return connectLogicSlot(node.node_type, node.config, sourceHandle, targetKey);
+
     case "start":
     case "send_message":
     case "send_media":
     case "collect_input":
     case "set_tag":
+    case "actions":
     case "wait":
       if (sourceHandle === "next") return { next_node_key: targetKey };
       return null;
@@ -333,6 +353,8 @@ export function applyEdgeConnection(
 
     case "handoff":
     case "end":
+    case "start_flow":
+    case "note":
       return null;
   }
 }
@@ -366,11 +388,19 @@ function patchedConfigWithoutKey(
     case "message":
       return unlinkMessage(cfg, deletedKey);
 
+    case "randomizer":
+    case "ai": {
+      const gone = logicSlots(node.node_type, cfg).filter(({ target }) => target === deletedKey);
+      if (gone.length === 0) return null;
+      return gone.reduce((next, { id }) => ({ ...next, ...connectLogicSlot(node.node_type, next, id, "") }), cfg);
+    }
+
     case "start":
     case "send_message":
     case "send_media":
     case "collect_input":
     case "set_tag":
+    case "actions":
     case "wait": {
       const next = (cfg as { next_node_key?: string }).next_node_key;
       if (next !== deletedKey) return null;
@@ -431,6 +461,8 @@ function patchedConfigWithoutKey(
 
     case "handoff":
     case "end":
+    case "start_flow":
+    case "note":
       return null;
   }
 }

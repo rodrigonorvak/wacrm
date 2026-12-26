@@ -20,7 +20,7 @@ type Sent = { whatsapp_message_id: string };
 
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://crm.malybo.com.br").replace(/\/+$/, "");
 
-async function loadPersonalData(db: AdminClient, run: FlowRunRow): Promise<PersonalData | null> {
+export async function loadPersonalData(db: AdminClient, run: FlowRunRow): Promise<PersonalData | null> {
   const [contact, values] = await Promise.all([
     db.from("contacts").select("name, phone, email, company").eq("id", run.contact_id!).eq("account_id", run.account_id).maybeSingle(),
     db.from("contact_custom_values").select("value, custom_fields!inner(field_name, account_id)")
@@ -164,11 +164,28 @@ export async function answerValue(
 export async function saveAnswer(db: AdminClient, run: FlowRunRow, block: QuestionBlock, value: string): Promise<void> {
   const { save_to } = block;
   if (!save_to?.key) return;
+  let saved = value;
+  if (save_to.type === "system" && save_to.key === "name" && block.answer === "last_name") {
+    const { data } = await db.from("contacts").select("name").eq("id", run.contact_id!).eq("account_id", run.account_id).maybeSingle();
+    const first = (data as { name: string | null } | null)?.name?.trim().split(/\s+/)[0];
+    saved = first ? `${first} ${value}` : value;
+  }
+  return saveField(db, run, save_to, saved);
+}
+
+/** An empty value clears the field. */
+export async function saveField(db: AdminClient, run: FlowRunRow, save_to: { type: string; key: string }, value: string): Promise<void> {
   if (save_to.type === "custom") {
     const { data: field, error } = await db.from("custom_fields").select("id")
       .eq("id", save_to.key).eq("account_id", run.account_id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!field) throw new Error("field_not_found");
+    if (!value) {
+      const { error: clearError } = await db.from("contact_custom_values").delete()
+        .eq("contact_id", run.contact_id!).eq("custom_field_id", save_to.key);
+      if (clearError) throw new Error(clearError.message);
+      return;
+    }
     const { error: saveError } = await db.from("contact_custom_values").upsert(
       { contact_id: run.contact_id!, custom_field_id: save_to.key, value }, { onConflict: "contact_id,custom_field_id" },
     );
@@ -176,7 +193,7 @@ export async function saveAnswer(db: AdminClient, run: FlowRunRow, block: Questi
     return;
   }
   if (!["name", "phone", "email", "company"].includes(save_to.key)) throw new Error("field_not_found");
-  let saved = value;
+  if (save_to.key === "name" && !value) throw new Error("name_cannot_be_empty");
   if (save_to.key === "phone") {
     // The phone of who talks on WhatsApp is the address of the conversation.
     const { data, error } = await db.from("conversations").select("id")
@@ -184,12 +201,7 @@ export async function saveAnswer(db: AdminClient, run: FlowRunRow, block: Questi
     if (error) throw new Error(error.message);
     if (data?.length) throw new Error("phone_in_use_by_whatsapp");
   }
-  if (save_to.key === "name" && block.answer === "last_name") {
-    const { data } = await db.from("contacts").select("name").eq("id", run.contact_id!).eq("account_id", run.account_id).maybeSingle();
-    const first = (data as { name: string | null } | null)?.name?.trim().split(/\s+/)[0];
-    saved = first ? `${first} ${value}` : value;
-  }
-  const { error } = await db.from("contacts").update({ [save_to.key]: saved })
+  const { error } = await db.from("contacts").update({ [save_to.key]: value || null })
     .eq("id", run.contact_id!).eq("account_id", run.account_id);
   if (error) throw new Error(error.message);
 }

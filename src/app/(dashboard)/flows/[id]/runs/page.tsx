@@ -21,6 +21,7 @@ import { ptBR } from "date-fns/locale";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
+import { ACTIONS, type ActionKind } from "@/lib/flows/actions";
 import { useNodeTitle } from "@/components/flows/node-text";
 import { cn } from "@/lib/utils";
 
@@ -331,6 +332,16 @@ function RunCard({
 
 const REASONS: Record<string, string> = {
   reply_window_closed: "a pessoa não escreveu nas últimas 24 horas",
+  restarted: "a pessoa começou este fluxo de novo",
+  moved_to_flow: "foi para outra automação",
+  flow_not_active: "a outra automação está parada",
+  flow_loop: "uma automação chamava a outra sem parar",
+  bot_paused: "automações pausadas nesta conversa",
+  ai_off: "a IA da empresa está desligada",
+  ai_failed: "a IA não respondeu",
+  ai_reply_limit: "a IA chegou ao limite de respostas",
+  action_failed: "uma ação não foi feita",
+  resumed_too_late: "a espera passou muito da hora",
 };
 
 const EVENT_NAMES = new Set([
@@ -348,7 +359,12 @@ function EventLine({
   t: ReturnType<typeof useTranslations>;
 }) {
   const reason = ev.payload.reason ?? ev.payload.error;
-  const detail = REASONS[String(reason)] ?? reason;
+  const { action, random_path: path, ai_result: result } = ev.payload;
+  const what = typeof action === "string" ? ACTIONS[action as ActionKind]?.label
+    : typeof path === "string" ? `caminho ${path}`
+    : result === "done" ? "a IA conseguiu" : result === "failed" ? "a IA não conseguiu" : undefined;
+  const why = REASONS[String(reason)] ?? reason;
+  const detail = [what, why].filter(Boolean).join(": ") || null;
   return (
     <div className="flex items-baseline gap-3 py-1 text-[13px]">
       <span className="w-16 shrink-0 tabular-nums text-muted-foreground">

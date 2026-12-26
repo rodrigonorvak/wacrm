@@ -6,7 +6,9 @@ import { useId, useRef, useState } from 'react';
 import { Braces, Smile } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { actionsOf } from '@/lib/flows/actions';
 import { PERSONAL } from '@/lib/flows/answers';
+import { aiStepOf } from '@/lib/flows/logic';
 import { messageOf } from '@/lib/flows/message';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -18,12 +20,18 @@ import { useFlowEditor } from '../flow-editor-state';
 const EMOJIS = '😀 😃 😄 😁 😅 😂 🙂 😉 😊 😍 🥰 😘 😎 🤩 🥳 🤗 🤔 😮 😢 😭 🙏 👏 👍 👎 👋 🤝 💪 👇 👉 👆 ❤️ 💛 💚 💙 💜 🔥 ✨ ⭐ 🎉 🎁 🎓 📚 ✏️ 📝 📅 ⏰ 📍 📞 💬 📲 💻 📎 ✅ ❌ ⚠️ ❓ 💡 🚀 🏆 💰'.split(' ');
 const TOOL = 'text-muted-foreground hover:text-foreground hover:bg-[var(--flow-block)] flex size-8 items-center justify-center rounded-md transition-colors';
 
-/** Names given to the answers of this flow. */
-function useAnswerNames(): string[] {
+/** Names given to what this flow finds out: answers, what the AI learned and what other systems returned. */
+export function useAnswerNames(): string[] {
   const { state } = useFlowEditor();
-  const names = state.nodes.flatMap(({ node_type, config }) =>
-    node_type === 'collect_input' ? [String(config.var_key ?? '')]
-      : node_type === 'message' ? messageOf(config).blocks.map((block) => (block.kind === 'question' ? block.var_key : '')) : []);
+  const names = state.nodes.flatMap(({ node_type, config }) => {
+    switch (node_type) {
+      case 'collect_input': return [String(config.var_key ?? '')];
+      case 'message': return messageOf(config).blocks.map((block) => (block.kind === 'question' ? block.var_key : ''));
+      case 'ai': return aiStepOf(config).collect.map((item) => item.var_key ?? '');
+      case 'actions': return actionsOf(config).actions.flatMap((action) => (action.kind === 'webhook' ? action.save.map(({ var_key }) => var_key) : []));
+      default: return [];
+    }
+  });
   return [...new Set(names.filter(Boolean))];
 }
 

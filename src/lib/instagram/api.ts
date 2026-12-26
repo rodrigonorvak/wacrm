@@ -231,6 +231,11 @@ export async function getInstagramFollows(userId: string, token: string): Promis
   return data.is_user_follow_business
 }
 
+/** Only the fields asked for: Meta refuses the whole question when one of them is missing. */
+export async function getInstagramProfileFacts(userId: string, token: string, fields: string[]): Promise<Record<string, unknown>> {
+  return instagramRequest<Record<string, unknown>>(encodeURIComponent(userId), token, { query: { fields: fields.join(',') } })
+}
+
 export async function replyToInstagramComment(commentId: string, token: string, message: string): Promise<void> {
   await instagramRequest(`${encodeURIComponent(commentId)}/replies`, token, { method: 'POST', body: { message } })
 }

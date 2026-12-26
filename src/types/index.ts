@@ -202,7 +202,8 @@ export type NotificationType =
   | 'deal_reminder'
   | 'lead_awaiting'
   | 'platform_message'
-  | 'follow_up_due';
+  | 'follow_up_due'
+  | 'flow_notice';
 
 export interface Notification {
   id: string;

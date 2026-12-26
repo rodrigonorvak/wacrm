@@ -2191,9 +2191,11 @@
         "buttonsHelpInstagram": "Botões (1 a 13); cada botão leva a uma etapa diferente. Aparecem no celular, abaixo da mensagem."
       },
       "categories": {
-        "messaging": "Mensagens",
-        "logic": "Lógica e dados",
-        "flow": "Controle do fluxo"
+        "messaging": "Conteúdo",
+        "logic": "Lógica",
+        "flow": "Atendimento",
+        "ai": "IA",
+        "extra": "Extras"
       },
       "nodes": {
         "start": {
@@ -2225,7 +2227,7 @@
           "blurb": "Faz uma pergunta e salva a resposta"
         },
         "condition": {
-          "label": "Se / senão",
+          "label": "Condição",
           "blurb": "Cria caminhos com base em uma regra"
         },
         "set_tag": {
@@ -2233,7 +2235,7 @@
           "blurb": "Adiciona ou remove uma etiqueta do contato"
         },
         "wait": {
-          "label": "Esperar",
+          "label": "Atraso inteligente",
           "blurb": "Aguarda um tempo e continua sozinho"
         },
         "handoff": {
@@ -2243,6 +2245,26 @@
         "end": {
           "label": "Fim",
           "blurb": "Encerra o fluxo"
+        },
+        "actions": {
+          "label": "Ações",
+          "blurb": "Muda o contato, o funil e a conversa"
+        },
+        "randomizer": {
+          "label": "Randomizador",
+          "blurb": "Divide as pessoas entre caminhos"
+        },
+        "start_flow": {
+          "label": "Iniciar automação",
+          "blurb": "Encerra este fluxo e começa outro"
+        },
+        "ai": {
+          "label": "Etapa de IA",
+          "blurb": "A IA da empresa conversa até cumprir um objetivo"
+        },
+        "note": {
+          "label": "Comentário",
+          "blurb": "Anotação no quadro, que o cliente não vê"
         }
       },
       "duplicateNode": "Duplicar etapa",

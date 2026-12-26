@@ -12,9 +12,13 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { showFields } from '@/lib/flows/answers';
 import { outgoingSlots } from '@/lib/flows/edges';
+import { actionsOf, stopsFlow } from '@/lib/flows/actions';
+import { aiStepOf, noteOf, NOTE_SIZE, pathName, randomizerOf, stepConditions } from '@/lib/flows/logic';
 import { ANSWERS, buttonsOf, messageOf, waitsForChoice, type MessageBlock, type MessageButton } from '@/lib/flows/message';
 import { ChannelMark } from './channel-icons';
 import { clicksText } from './forms/message-buttons';
+import { ACTION_ICON } from './forms/actions-form';
+import { actionText, conditionText, GONE } from './logic-text';
 import { useFlowEditor } from './flow-editor-state';
 import { NewTriggerButton, TRIGGERS, TriggerMark, triggerDetail } from './triggers';
 import { NODE_META, nodeColors, summarizeNode, type BuilderNode } from './shared';
@@ -34,6 +38,8 @@ export const NODE_WIDTH = 280;
 export function estimateNodeHeight(node: BuilderNode): number {
   if (node.node_type === 'end') return 60;
   if (node.node_type === 'handoff') return 110;
+  if (node.node_type === 'actions') return 130 + actionsOf(node.config).actions.length * 26;
+  if (node.node_type === 'start_flow') return 110;
   if (node.node_type === 'message') {
     const { blocks } = messageOf(node.config);
     return 90 + blocks.reduce((sum, block) => sum + (block.kind === 'delay' ? 40 : 80) + buttonsOf(block).length * 42, 0);
@@ -189,6 +195,8 @@ function Body({ data }: { data: NodeData }) {
   const tSummary = useTranslations('Flows.summary');
   const { state, flow, triggerView, openTriggers, contactOptions } = useFlowEditor();
   const cfg = node.config;
+  // While the lists load there is no name to show, which is not the same as deleted.
+  const nameOf = (id: unknown) => contactOptions.nameOf(id) ?? (contactOptions.loading ? '…' : GONE);
   const slots = outgoingSlots(node);
   const on = (id: string) => connected.includes(id);
   const next = <ExitRow id="next" label={t('next')} connected={on('next')} />;
@@ -305,20 +313,77 @@ function Body({ data }: { data: NodeData }) {
         </>
       );
     }
-    case 'condition':
+    case 'condition': {
+      const { match, conditions } = stepConditions(cfg);
       return (
         <>
-          {summarizeNode(node, tSummary) ? (
-            <p className="text-[13px] leading-snug">{summarizeNode(node, tSummary)}</p>
-          ) : (
-            <Empty>{t('emptyCondition')}</Empty>
-          )}
+          {conditions.length > 1 && <p className="text-muted-foreground text-xs">{match === 'any' ? 'Basta uma ser verdade' : 'Todas precisam ser verdade'}</p>}
+          {conditions.length === 0 && <Empty>{t('emptyCondition')}</Empty>}
+          {conditions.map((condition, i) => (
+            <p key={i} className="rounded-lg bg-[var(--flow-block)] px-3 py-2 text-[13px] leading-snug break-words">{conditionText(condition, nameOf)}</p>
+          ))}
           <div>
             <ExitRow id="true" label={t('yes')} connected={on('true')} color="var(--flow-yes)" />
             <ExitRow id="false" label={t('no')} connected={on('false')} color="var(--flow-no)" />
           </div>
         </>
       );
+    }
+    case 'actions': {
+      const config = actionsOf(cfg);
+      return (
+        <>
+          {config.actions.length === 0 && <Empty>Escolha uma ação</Empty>}
+          {config.actions.map((action) => {
+            const Icon = ACTION_ICON[action.kind];
+            return (
+              <p key={action.id} className="flex gap-2 text-[13px] leading-snug">
+                {Icon && <Icon className="text-muted-foreground mt-px size-4 shrink-0" aria-hidden />}
+                <span className="line-clamp-2 min-w-0 break-words">{actionText(action, nameOf)}</span>
+              </p>
+            );
+          })}
+          {!stopsFlow(config) && next}
+        </>
+      );
+    }
+    case 'randomizer': {
+      const { paths, every_time } = randomizerOf(cfg);
+      return (
+        <>
+          {paths.map(({ id, percent }, i) => (
+            <div key={id} className="relative -mr-4 pr-4">
+              <div className="relative flex justify-between overflow-hidden rounded-lg bg-[var(--flow-block)] px-3 py-2 text-[13px]">
+                <span className="absolute inset-y-0 left-0" style={{ width: `${percent}%`, background: nodeColors('randomizer').soft }} aria-hidden />
+                <span className="relative font-medium">{pathName(i)}</span>
+                <span className="relative tabular-nums">{percent}%</span>
+              </div>
+              <Exit id={`path:${id}`} connected={on(`path:${id}`)} />
+            </div>
+          ))}
+          {every_time && <p className="text-muted-foreground text-xs">Sorteia a cada vez</p>}
+        </>
+      );
+    }
+    case 'start_flow': {
+      const id = str(cfg.flow_id);
+      const name = nameOf(id);
+      return id ? <p className="text-[13px] font-medium break-words">{name}</p> : <Empty>Escolha a automação</Empty>;
+    }
+    case 'ai': {
+      const { goal, collect } = aiStepOf(cfg);
+      const wanted = collect.map(({ label }) => label.trim()).filter(Boolean).join(', ');
+      return (
+        <>
+          {goal.trim() ? <p className="line-clamp-4 text-[13px] leading-snug break-words">{goal}</p> : <Empty>Escreva o objetivo</Empty>}
+          {wanted && <p className="text-muted-foreground line-clamp-2 text-xs">Descobre: {wanted}</p>}
+          <div>
+            <ExitRow id="done" label="Conseguiu" connected={on('done')} color="var(--flow-yes)" />
+            <ExitRow id="failed" label="Não conseguiu" connected={on('failed')} color="var(--flow-no)" />
+          </div>
+        </>
+      );
+    }
     case 'set_tag':
       return (
         <>
@@ -353,6 +418,28 @@ function Body({ data }: { data: NodeData }) {
     default:
       return null;
   }
+}
+
+/** A note for the team, apart from the flow: nothing connects to it. */
+export function NoteCard({ data, selected }: NodeProps<Node<NodeData>>) {
+  const { removeNode, duplicateNode } = useFlowEditor();
+  const { text, size, font } = noteOf(data.node.config);
+  const { width, height } = NOTE_SIZE[size];
+  const TOOL = 'flex size-9 items-center justify-center rounded-lg';
+  return (
+    <div
+      style={{ width, minHeight: height, background: nodeColors('note').soft }}
+      className={cn('text-foreground rounded-xl px-4 py-3.5 text-left transition-shadow', selected && 'ring-primary ring-2', data.isFlashed && 'ring-2 ring-amber-500')}
+    >
+      <NodeToolbar isVisible={selected} position={Position.Top} align="end" offset={8}>
+        <div className="flex rounded-xl bg-[var(--flow-card)] p-1 shadow-[0_4px_16px_rgb(15_23_42_/_16%)]">
+          <button type="button" onClick={() => duplicateNode(data.node.node_key)} aria-label="Duplicar" title="Duplicar" className={cn(TOOL, 'hover:bg-muted')}><Copy className="size-[18px]" /></button>
+          <button type="button" onClick={() => removeNode(data.node.node_key)} aria-label="Excluir" title="Excluir" className={cn(TOOL, 'hover:bg-destructive/10 text-[var(--flow-no)]')}><Trash2 className="size-[18px]" /></button>
+        </div>
+      </NodeToolbar>
+      <p className={cn('break-words whitespace-pre-line', font === 'large' ? 'text-xl leading-snug font-medium' : 'text-sm leading-relaxed', !text.trim() && 'text-muted-foreground')}>{text.trim() ? text : 'Escreva um comentário'}</p>
+    </div>
+  );
 }
 
 export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {

@@ -12,6 +12,7 @@ const POP_TYPES = new Set<NotificationType>([
   "lead_awaiting",
   "platform_message",
   "follow_up_due",
+  "flow_notice",
 ]);
 const MAX_VISIBLE = 4;
 
@@ -100,7 +101,7 @@ export function NotificationRise() {
       router.push(`/pipelines/${notice.deal_id}${pipeline}`);
       return;
     }
-    router.push("/notifications");
+    router.push(notice.type === "flow_notice" && notice.conversation_id ? `/inbox?c=${notice.conversation_id}` : "/notifications");
   }
 
   if (items.length === 0 || typeof document === "undefined") return null;

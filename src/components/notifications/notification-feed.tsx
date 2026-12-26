@@ -2,7 +2,7 @@
 
 import { PageBar, PageBarTabs } from "@/components/layout/page-bar";
 import { useState } from "react";
-import { AlarmClock, ArrowRight, Bell, CalendarClock, Check, Megaphone, MessageCircle, UserPlus } from "lucide-react";
+import { AlarmClock, ArrowRight, Bell, CalendarClock, Check, Megaphone, MessageCircle, UserPlus, Workflow } from "lucide-react";
 import type { Notification } from "@/types";
 import { toDateKey } from "@/lib/schedule-date";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ const TYPES: Record<Notification["type"], { icon: typeof Bell; kind: Kind; color
   follow_up_due: { icon: CalendarClock, kind: "leads", color: "#d97706", action: "Ver lead" },
   deal_reminder: { icon: AlarmClock, kind: "leads", color: "#2f6bff", action: "Ver lead" },
   conversation_assigned: { icon: UserPlus, kind: "team", color: "#7a4dff", action: "Abrir conversa" },
+  flow_notice: { icon: Workflow, kind: "team", color: "#7a4dff", action: "Abrir conversa" },
   platform_message: { icon: Megaphone, kind: "malybo", color: "#e10073", action: "Abrir" },
 };
 const FALLBACK = { icon: Bell, kind: "malybo" as Kind, color: "#64748b", action: "Abrir" };

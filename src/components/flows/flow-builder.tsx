@@ -330,7 +330,7 @@ function NodeCard({
           />
           <div className="border-border mt-4 flex items-center justify-between border-t pt-3">
             <div className="flex items-center gap-2">
-              {!isEntry && (
+              {!isEntry && node.node_type !== 'note' && (
                 <Button variant="ghost" size="sm" onClick={onSetEntry}>
                   {t('setAsEntry')}
                 </Button>
@@ -439,11 +439,15 @@ function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: Retur
     'start',
     'message',
     'send_list',
+    'start_flow',
+    'ai',
+    'actions',
     'condition',
-    'set_tag',
+    'randomizer',
     'wait',
     'handoff',
     'end',
+    'note',
   ];
   return (
     <DropdownMenu>

@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 
+import { upgradeTagStep } from '@/lib/flows/actions';
 import { upgradeToMessage } from '@/lib/flows/message';
 import { useFlowEditor } from '../flow-editor-state';
 import type { BuilderNode } from '../shared';
@@ -12,6 +13,13 @@ import { ADD } from './message-buttons';
 export function UpgradeStep({ node }: { node: BuilderNode }) {
   const { flow, updateNode } = useFlowEditor();
   const [refused, setRefused] = useState(false);
+  if (node.node_type === 'set_tag') {
+    return (
+      <button type="button" className={ADD} onClick={() => updateNode(node.node_key, { node_type: 'actions', config: upgradeTagStep(node.config) as unknown as Record<string, unknown> })}>
+        Juntar outras ações neste passo
+      </button>
+    );
+  }
   if (!['send_message', 'send_buttons', 'send_media', 'collect_input'].includes(node.node_type)) return null;
   return (
     <div>

@@ -10,16 +10,19 @@ import { cn } from '@/lib/utils';
 import type { FlowChannel } from '@/lib/flows/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ChannelMark } from './channel-icons';
+import { ConnectChannel } from './connect-channel';
 import { NODE_META, channelNodeTypes, nodeColors, type NodeType } from './shared';
 
 const GROUPS: { label: string; types: NodeType[] }[] = [
-  { label: 'Conteúdo', types: ['message', 'send_list'] },
-  { label: 'Lógica', types: ['set_tag', 'condition', 'wait'] },
+  { label: 'Conteúdo', types: ['message', 'send_list', 'start_flow'] },
+  { label: 'IA', types: ['ai'] },
+  { label: 'Lógica', types: ['actions', 'condition', 'randomizer', 'wait'] },
   { label: 'Atendimento', types: ['handoff', 'end'] },
+  { label: 'Extras', types: ['note'] },
 ];
 
 const CARD =
-  'border-input hover:border-primary hover:text-primary focus-visible:border-primary flex min-h-14 items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 text-left text-sm leading-snug outline-none transition-colors duration-150';
+  'border-input hover:border-primary hover:text-primary focus-visible:border-primary flex min-h-12 items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-left text-sm leading-snug outline-none transition-colors duration-150';
 
 export function AddStepButton({ channel, hasStart, onStep, onTrigger }: {
   channel?: FlowChannel;
@@ -29,11 +32,13 @@ export function AddStepButton({ channel, hasStart, onStep, onTrigger }: {
 }) {
   const t = useTranslations('Flows.builder');
   const [open, setOpen] = useState(false);
+  const [channels, setChannels] = useState(false);
   const pick = (action: () => void) => () => {
     setOpen(false);
     action();
   };
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={t('addNode')} title={t('addNode')}
@@ -41,7 +46,7 @@ export function AddStepButton({ channel, hasStart, onStep, onTrigger }: {
       >
         <Plus className={cn('size-7 transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-45')} />
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={12} className="max-h-[min(38rem,var(--available-height))] w-[420px] max-w-[calc(100vw-2rem)] gap-5 overflow-y-auto rounded-xl p-5">
+      <PopoverContent align="end" sideOffset={12} className="max-h-[min(42rem,var(--available-height))] w-[420px] max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-xl p-5">
         <Group label="Passo inicial">
           <button type="button" className={CARD} onClick={pick(hasStart ? onTrigger : () => onStep('start'))}>
             <Zap className="size-5 shrink-0" style={{ color: nodeColors('start').solid }} aria-hidden />
@@ -61,10 +66,17 @@ export function AddStepButton({ channel, hasStart, onStep, onTrigger }: {
                 </button>
               );
             })}
+            {types.includes('message') && (
+              <button type="button" className={CARD} onClick={pick(() => setChannels(true))}>
+                <Plus className="text-muted-foreground size-5 shrink-0" aria-hidden /> Canal
+              </button>
+            )}
           </Group>
         ))}
       </PopoverContent>
     </Popover>
+    <ConnectChannel open={channels} onOpenChange={setChannels} />
+    </>
   );
 }
 

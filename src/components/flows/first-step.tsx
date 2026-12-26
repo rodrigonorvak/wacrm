@@ -10,8 +10,8 @@ import { useFlowEditor } from './flow-editor-state';
 import { NODE_META, channelNodeTypes, groupNodeTypesByCategory, nodeColors, type NodeType } from './shared';
 
 export const FIRST_STEP = '__primeiro_passo';
-export const FIRST_STEP_HEIGHT = 340;
-const OPTIONS: NodeType[] = ['message', 'send_list', 'condition', 'set_tag', 'wait', 'handoff'];
+export const FIRST_STEP_HEIGHT = 500;
+const OPTIONS: NodeType[] = ['message', 'send_list', 'start_flow', 'ai', 'actions', 'condition', 'randomizer', 'wait', 'handoff'];
 
 export type FirstStepData = { onPick: (type: NodeType) => void } & Record<string, unknown>;
 
@@ -32,7 +32,7 @@ export function FirstStepCard({ data }: NodeProps<Node<FirstStepData>>) {
                 key={type} type="button" onClick={() => data.onPick(type)}
                 className="nodrag -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--flow-card)]"
               >
-                {group.id === 'messaging' ? <ChannelMark channel={flow.channel} className="size-7" /> : (
+                {type === 'message' || type === 'send_list' ? <ChannelMark channel={flow.channel} className="size-7" /> : (
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--flow-card)]">
                     <Icon className="size-4" style={{ color: nodeColors(type).solid }} aria-hidden />
                   </span>

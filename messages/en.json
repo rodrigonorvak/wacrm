@@ -1990,7 +1990,9 @@
       "categories": {
         "messaging": "Messaging",
         "logic": "Logic & data",
-        "flow": "Flow control"
+        "flow": "Flow control",
+        "ai": "AI",
+        "extra": "Extras"
       },
       "nodes": {
         "start": {
@@ -2040,6 +2042,26 @@
         "end": {
           "label": "End",
           "blurb": "Ends the flow"
+        },
+        "actions": {
+          "label": "Actions",
+          "blurb": "Changes the contact, the pipeline and the conversation"
+        },
+        "randomizer": {
+          "label": "Randomizer",
+          "blurb": "Splits people between paths"
+        },
+        "start_flow": {
+          "label": "Start automation",
+          "blurb": "Ends this flow and starts another"
+        },
+        "ai": {
+          "label": "AI step",
+          "blurb": "The company AI talks until it reaches a goal"
+        },
+        "note": {
+          "label": "Comment",
+          "blurb": "A note on the board the customer never sees"
         }
       },
       "duplicateNode": "Duplicate step",

@@ -1990,7 +1990,9 @@
       "categories": {
         "messaging": "메시징",
         "logic": "로직 & 데이터",
-        "flow": "플로우 제어"
+        "flow": "플로우 제어",
+        "ai": "AI",
+        "extra": "기타"
       },
       "nodes": {
         "start": {
@@ -2040,6 +2042,26 @@
         "end": {
           "label": "종료",
           "blurb": "플로우를 종료합니다"
+        },
+        "actions": {
+          "label": "작업",
+          "blurb": "연락처, 파이프라인, 대화를 변경합니다"
+        },
+        "randomizer": {
+          "label": "무작위 분기",
+          "blurb": "사람들을 여러 경로로 나눕니다"
+        },
+        "start_flow": {
+          "label": "자동화 시작",
+          "blurb": "이 플로우를 끝내고 다른 플로우를 시작합니다"
+        },
+        "ai": {
+          "label": "AI 단계",
+          "blurb": "목표를 달성할 때까지 회사 AI가 대화합니다"
+        },
+        "note": {
+          "label": "메모",
+          "blurb": "고객에게 보이지 않는 보드 메모"
         }
       },
       "duplicateNode": "단계 복제",

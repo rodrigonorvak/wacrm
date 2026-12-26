@@ -55,7 +55,8 @@ import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
 import { useContactOptions, type ContactOptions } from "./contact-options";
 import { useLinkClicks } from "./link-clicks";
-import { newBlock, withFreshIds } from "@/lib/flows/message";
+import { aiStepOf, newRandomizer, noteOf, randomizerOf } from "@/lib/flows/logic";
+import { newBlock, newId, withFreshIds } from "@/lib/flows/message";
 import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
@@ -204,14 +205,17 @@ export function defaultConfigFor(type: NodeType): Record<string, unknown> {
         next_node_key: "",
       };
     case "condition":
-      return {
-        subject: "var",
-        subject_key: "",
-        operator: "equals",
-        value: "",
-        true_next: "",
-        false_next: "",
-      };
+      return { match: "all", conditions: [], true_next: "", false_next: "" };
+    case "actions":
+      return { actions: [], next_node_key: "" };
+    case "randomizer":
+      return { ...newRandomizer() };
+    case "start_flow":
+      return { flow_id: "" };
+    case "ai":
+      return { ...aiStepOf({}) };
+    case "note":
+      return { ...noteOf({}) };
     case "set_tag":
       return { mode: "add", tag_id: "", next_node_key: "" };
     case "wait":
@@ -712,6 +716,10 @@ export function FlowEditorProvider({
         for (const slot of outgoingSlots(copy)) {
           const patch = applyEdgeConnection(copy, slot.id, "");
           if (patch) copy = { ...copy, config: { ...copy.config, ...patch } };
+        }
+        if (copy.node_type === "randomizer") {
+          const { paths } = randomizerOf(copy.config);
+          copy = { ...copy, config: { ...copy.config, paths: paths.map((path) => ({ ...path, id: newId() })) } };
         }
         if (copy.node_type === "message") copy = { ...copy, config: withFreshIds(copy.config) };
         return { ...s, nodes: [...s.nodes, copy] };

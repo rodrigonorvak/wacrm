@@ -47,11 +47,12 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { uploadAccountMedia, MEDIA_MAX_BYTES } from "@/lib/storage/upload-media";
-import type { WaitNodeConfig, WaitUnit } from "@/lib/flows/types";
 import { INSTAGRAM_FILES, INSTAGRAM_MAX_OPTIONS } from "@/lib/instagram/constants";
 import { useFlowEditor } from "../flow-editor-state";
 import { slugify, type BuilderNode } from "../shared";
 import { NextNodeRow, NodeKeySelect, TextRow } from "./fields";
+import { ActionsForm } from "./actions-form";
+import { AiForm, ConditionForm, NoteForm, RandomizerForm, StartFlowForm, WaitForm } from "./logic-forms";
 import { MessageForm } from "./message-form";
 
 interface NodeConfigFormProps {
@@ -181,31 +182,30 @@ export function NodeConfigForm({
       );
 
     case "condition":
-      return (
-        <ConditionForm
-          cfg={cfg as ConditionCfg}
-          allNodes={allNodes}
-          currentKey={node.node_key}
-          onUpdateConfig={onUpdateConfig}
-          t={t}
-        />
-      );
+      return <ConditionForm node={node} />;
+
+    case "actions":
+      return <ActionsForm node={node} />;
+
+    case "randomizer":
+      return <RandomizerForm node={node} />;
+
+    case "wait":
+      return <WaitForm node={node} />;
+
+    case "start_flow":
+      return <StartFlowForm node={node} />;
+
+    case "ai":
+      return <AiForm node={node} />;
+
+    case "note":
+      return <NoteForm node={node} />;
 
     case "set_tag":
       return (
         <SetTagForm
           cfg={cfg as SetTagCfg}
-          allNodes={allNodes}
-          currentKey={node.node_key}
-          onUpdateConfig={onUpdateConfig}
-          t={t}
-        />
-      );
-
-    case "wait":
-      return (
-        <WaitForm
-          cfg={cfg as Partial<WaitNodeConfig>}
           allNodes={allNodes}
           currentKey={node.node_key}
           onUpdateConfig={onUpdateConfig}
@@ -600,256 +600,6 @@ function SendListForm({
           </Button>
         )}
       </div>
-    </>
-  );
-}
-
-// ============================================================
-// condition
-// ============================================================
-
-interface ConditionCfg {
-  subject?: "var" | "tag" | "contact_field" | "instagram_follows";
-  subject_key?: string;
-  operator?: "equals" | "contains" | "present" | "absent";
-  value?: string;
-  true_next?: string;
-  false_next?: string;
-}
-
-function ConditionForm({
-  cfg,
-  allNodes,
-  currentKey,
-  onUpdateConfig,
-  t,
-}: {
-  cfg: ConditionCfg;
-  allNodes: BuilderNode[];
-  currentKey: string;
-  onUpdateConfig: (patch: Record<string, unknown>) => void;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  const tags = useUserTags();
-
-  const subject = cfg.subject ?? "var";
-  const operator = cfg.operator ?? "equals";
-  const showValue = operator === "equals" || operator === "contains";
-  const instagram = useFlowEditor().flow.channel === "instagram";
-  const follows = subject === "instagram_follows";
-
-  return (
-    <>
-      <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
-        <div>
-          <label className="mb-1 block text-[13px] text-muted-foreground">{t("ifLabel")}</label>
-          <Select
-            value={subject}
-            onValueChange={(v) =>
-              onUpdateConfig({ subject: v as ConditionCfg["subject"] })
-            }
-          >
-            <SelectTrigger>
-              <SelectValue>
-                {(value: string) =>
-                  ({ var: t("capturedVariable"), tag: t("contactHasTag"), contact_field: t("contactField"), instagram_follows: "Segue o perfil" } as Record<string, string>)[value] ?? ""
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="var">{t("capturedVariable")}</SelectItem>
-              <SelectItem value="tag">{t("contactHasTag")}</SelectItem>
-              <SelectItem value="contact_field">{t("contactField")}</SelectItem>
-              {instagram && <SelectItem value="instagram_follows">Segue o perfil</SelectItem>}
-            </SelectContent>
-          </Select>
-        </div>
-        {follows && (
-          <p className="text-[13px] text-muted-foreground @lg:col-span-2">
-            O CRM pergunta ao Instagram na hora. Só funciona depois que a pessoa escreve ou toca em um botão. Se o Instagram não responder, a conversa vai para a equipe.
-          </p>
-        )}
-        {!follows && <div className="@lg:col-span-2">
-          <label className="mb-1 block text-[13px] text-muted-foreground">
-            {subject === "var"
-              ? t("varName")
-              : subject === "tag"
-                ? t("tagLabel")
-                : t("fieldLabel")}
-          </label>
-          {subject === "tag" && tags.length > 0 ? (
-            <Select
-              value={cfg.subject_key ?? ""}
-              onValueChange={(v) => onUpdateConfig({ subject_key: v })}
-            >
-              <SelectTrigger>
-                <SelectValue>
-                  {(value: string) => tags.find((tag) => tag.id === value)?.name ?? t("pickTag")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {tags.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : subject === "contact_field" ? (
-            <Select
-              value={cfg.subject_key ?? ""}
-              onValueChange={(v) => onUpdateConfig({ subject_key: v })}
-            >
-              <SelectTrigger>
-                <SelectValue>
-                  {(value: string) => (value ? t(`contactField_${value}`) : t("pickField"))}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="name">{t("contactField_name")}</SelectItem>
-                <SelectItem value="email">{t("contactField_email")}</SelectItem>
-                <SelectItem value="phone">{t("contactField_phone")}</SelectItem>
-                <SelectItem value="company">{t("contactField_company")}</SelectItem>
-              </SelectContent>
-            </Select>
-          ) : (
-            <Input
-              value={cfg.subject_key ?? ""}
-              onChange={(e) =>
-                onUpdateConfig({ subject_key: e.target.value })
-              }
-              placeholder={subject === "var" ? t("varKeyPlaceholder") : t("tagUuidPlaceholder")}
-              className="bg-muted"
-            />
-          )}
-        </div>}
-      </div>
-
-      {!follows && <div
-        className={cn(
-          "grid grid-cols-1 gap-3",
-          showValue ? "@lg:grid-cols-2" : "",
-        )}
-      >
-        <div>
-          <label className="mb-1 block text-[13px] text-muted-foreground">{t("operatorLabel")}</label>
-          <Select
-            value={operator}
-            onValueChange={(v) =>
-              onUpdateConfig({ operator: v as ConditionCfg["operator"] })
-            }
-          >
-            <SelectTrigger>
-              <SelectValue>
-                {(value: string) =>
-                  ({ present: t("isPresent"), absent: t("isAbsent"), equals: t("equals"), contains: t("contains") } as Record<string, string>)[value] ?? ""
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="present">{t("isPresent")}</SelectItem>
-              <SelectItem value="absent">{t("isAbsent")}</SelectItem>
-              <SelectItem value="equals">{t("equals")}</SelectItem>
-              <SelectItem value="contains">{t("contains")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {showValue && (
-          <div>
-            <label className="mb-1 block text-[13px] text-muted-foreground">{t("valueLabel")}</label>
-            <Input
-              value={cfg.value ?? ""}
-              onChange={(e) => onUpdateConfig({ value: e.target.value })}
-              className="bg-muted"
-            />
-          </div>
-        )}
-      </div>}
-
-      <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
-        <NextNodeRow
-          value={cfg.true_next ?? ""}
-          allNodes={allNodes}
-          currentKey={currentKey}
-          onChange={(v) => onUpdateConfig({ true_next: v })}
-          label={t("ifTrueAdvance")}
-        />
-        <NextNodeRow
-          value={cfg.false_next ?? ""}
-          allNodes={allNodes}
-          currentKey={currentKey}
-          onChange={(v) => onUpdateConfig({ false_next: v })}
-          label={t("ifFalseAdvance")}
-        />
-      </div>
-    </>
-  );
-}
-
-// ============================================================
-// wait
-// ============================================================
-
-function WaitForm({
-  cfg,
-  allNodes,
-  currentKey,
-  onUpdateConfig,
-  t,
-}: {
-  cfg: Partial<WaitNodeConfig>;
-  allNodes: BuilderNode[];
-  currentKey: string;
-  onUpdateConfig: (patch: Record<string, unknown>) => void;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  return (
-    <>
-      <div>
-        <label
-          htmlFor={`wait-${currentKey}`}
-          className="mb-1 block text-[13px] text-muted-foreground"
-        >
-          {t("waitLabel")}
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            id={`wait-${currentKey}`}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            value={cfg.amount || ""}
-            onChange={(e) =>
-              onUpdateConfig({ amount: Math.trunc(Number(e.target.value)) || 0 })
-            }
-            className="bg-muted"
-          />
-          <Select
-            value={cfg.unit ?? "minutes"}
-            onValueChange={(v) => onUpdateConfig({ unit: v as WaitUnit })}
-          >
-            <SelectTrigger aria-label={t("waitUnitLabel")}>
-              <SelectValue>
-                {(value: WaitUnit) => t(`waitUnit_${value}`)}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="minutes">{t("waitUnit_minutes")}</SelectItem>
-              <SelectItem value="hours">{t("waitUnit_hours")}</SelectItem>
-              <SelectItem value="days">{t("waitUnit_days")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">{t("waitHelp")}</p>
-      </div>
-      <NextNodeRow
-        value={cfg.next_node_key ?? ""}
-        allNodes={allNodes}
-        currentKey={currentKey}
-        onChange={(v) => onUpdateConfig({ next_node_key: v })}
-        label={t("thenAdvanceTo")}
-      />
     </>
   );
 }

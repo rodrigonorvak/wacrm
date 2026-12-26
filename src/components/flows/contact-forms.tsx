@@ -39,7 +39,7 @@ const OPERATORS: Record<ContactCondition['operator'], string> = {
 };
 const TAG_OPERATORS: Partial<typeof OPERATORS> = { present: 'está no contato', absent: 'não está no contato' };
 
-function Pick({ label, value, options, onChange, empty, placeholder, className }: {
+export function Pick({ label, value, options, onChange, empty, placeholder, className }: {
   label: string;
   value: string;
   options: ContactOption[];
@@ -68,7 +68,7 @@ const Where = ({ what }: { what: string }) => (
     <a href="/contacts" target="_blank" rel="noreferrer" className="text-primary hover:underline">Criar em Contatos</a>
   </>
 );
-const noTags = <Where what="A empresa ainda não tem etiquetas." />;
+export const noTags = <Where what="A empresa ainda não tem etiquetas." />;
 const noFields = <Where what="A empresa ainda não tem campos do usuário." />;
 
 interface FormProps {

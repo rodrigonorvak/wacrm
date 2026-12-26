@@ -117,11 +117,28 @@ export async function POST(
         ? { ...trigger, config: { ...trigger.config, since: now } }
         : trigger))
     const types = new Set(columns.triggers.map(({ type }) => type))
-    if (columns.triggers.some(({ config }) => config.mode === 'intent') && !(await loadAiConfig(admin, ctx.accountId))) {
+    const steps = (nodes ?? []) as { node_key: string; node_type: string; config: Record<string, unknown> }[]
+    const byIntent = columns.triggers.some(({ config }) => config.mode === 'intent')
+    if ((byIntent || steps.some(({ node_type }) => node_type === 'ai')) && !(await loadAiConfig(admin, ctx.accountId))) {
       return NextResponse.json(
-        { error: 'O gatilho por intenção usa a IA da sua empresa, que está desligada. Ligue em Agentes de IA ou troque por palavras.' },
+        { error: byIntent
+          ? 'O gatilho por intenção usa a IA da sua empresa, que está desligada. Ligue em Agentes de IA ou troque por palavras.'
+          : 'A etapa de IA usa a IA da sua empresa, que está desligada. Ligue em Agentes de IA ou tire a etapa do fluxo.' },
         { status: 409 },
       )
+    }
+    const next = [...new Set(steps.filter(({ node_type }) => node_type === 'start_flow').map(({ config }) => String(config.flow_id)))]
+    if (next.length > 0) {
+      const { data: found, error: nextError } = await admin
+        .from('flows').select('id, channel').eq('account_id', ctx.accountId).neq('status', 'archived').in('id', next)
+      if (nextError) return serverError(nextError)
+      const usable = new Set((found ?? []).filter((other) => other.id !== id && other.channel === flow.channel).map((other) => other.id))
+      if (next.some((other) => !usable.has(other))) {
+        return NextResponse.json(
+          { error: 'O bloco Iniciar automação aponta para uma automação que não existe mais ou que não é deste canal. Escolha outra.' },
+          { status: 409 },
+        )
+      }
     }
     if (flow.channel === 'instagram') {
       const connection = await loadInstagramConnection(ctx.accountId)

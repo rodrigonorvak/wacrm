@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
-  explainInstagramError, getInstagramFollows, InstagramApiError, postInstagramMessage, replyToInstagramComment,
+  explainInstagramError, getInstagramFollows, getInstagramProfileFacts, InstagramApiError, postInstagramMessage, replyToInstagramComment,
 } from './api'
 import { loadInstagramConnection, markReconnect } from './connection'
 import { fileExtension, INSTAGRAM_FILES, INSTAGRAM_TEXT_BYTES, INSTAGRAM_WINDOW_MS, textBytes } from './constants'
@@ -206,6 +206,33 @@ export async function followsOnInstagram(accountId: string, contactId: string): 
     })
   } catch (error) {
     return refused(connection.id, error)
+  }
+}
+
+const PROFILE_FIELDS = {
+  ig_follows: 'is_user_follow_business', ig_followed: 'is_business_follow_user', ig_verified: 'is_verified_user', ig_followers: 'follower_count',
+} as const
+
+/** What Instagram tells about the person now. Throws when it leaves out something that was asked. */
+export async function instagramProfile(accountId: string, contactId: string, wanted: string[]) {
+  const { connection, identity } = await openIdentity(accountId, contactId)
+  const fields = [...new Set(wanted)].map((subject) => PROFILE_FIELDS[subject as keyof typeof PROFILE_FIELDS])
+  const ask = () => getInstagramProfileFacts(identity.external_user_id, decrypt(connection.access_token_enc), fields)
+  let facts: Record<string, unknown>
+  try {
+    facts = await ask().catch((error) => {
+      if (error instanceof InstagramApiError && error.temporary) return ask()
+      throw error
+    })
+  } catch (error) {
+    return refused(connection.id, error)
+  }
+  for (const field of fields) {
+    if (typeof facts[field] !== (field === 'follower_count' ? 'number' : 'boolean')) throw new Error(`Instagram did not tell ${field}`)
+  }
+  return {
+    follows: facts.is_user_follow_business === true, followed: facts.is_business_follow_user === true,
+    verified: facts.is_verified_user === true, followers: Number(facts.follower_count ?? 0),
   }
 }
 

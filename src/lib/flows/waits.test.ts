@@ -36,6 +36,7 @@ vi.mock('./admin-client', () => {
       filter: (c: string, _o: string, v: unknown) =>
         (filters.push((r) => (r.payload as Row)?.[c.split('->>')[1]] === v), q),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
+      neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
       is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
       not: (c: string, _o: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
@@ -154,7 +155,7 @@ describe('timed wait', () => {
     expect((await say('oi')).consumed).toBe(true)
     expect(h.sent).toEqual(['antes'])
 
-    expect(await say('oi')).toMatchObject({ consumed: false, outcome: 'waiting' })
+    expect(await say('obrigado')).toMatchObject({ consumed: false })
     expect(await tick()).toMatchObject({ resumed: 0 })
 
     vi.advanceTimersByTime(HOUR)
@@ -162,6 +163,15 @@ describe('timed wait', () => {
     expect(await tick()).toMatchObject({ resumed: 0 })
     expect(h.sent).toEqual(['antes', 'depois'])
     expect(run().status).toBe('completed')
+  })
+
+  it('starts over when the person asks for the same flow again', async () => {
+    await say('oi')
+    await say('oi')
+    expect(h.db.flow_runs.map((r) => [r.status, r.end_reason])).toEqual([['completed', 'restarted'], ['active', undefined]])
+    vi.advanceTimersByTime(HOUR)
+    await tick()
+    expect(h.sent).toEqual(['antes', 'antes', 'depois'])
   })
 
   it('does not send after the 24h window closed', async () => {
