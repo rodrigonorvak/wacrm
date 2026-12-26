@@ -22,6 +22,7 @@
 import type {
   CollectInputNodeConfig,
   ConditionNodeConfig,
+  FlowChannel,
   HandoffNodeConfig,
   KeywordTriggerConfig,
   SendButtonsNodeConfig,
@@ -129,7 +130,7 @@ const FAQ_BOT: FlowTemplate = {
   slug: "faq_bot",
   name: "Bot de perguntas frequentes",
   description:
-    "Responda dúvidas comuns automaticamente. O cliente escolhe um assunto na lista e o bot envia a resposta.",
+    "Responda dúvidas comuns automaticamente. O cliente escolhe um assunto e o bot envia a resposta.",
   icon: "HelpCircle",
   trigger_type: "keyword",
   trigger_config: {
@@ -295,8 +296,44 @@ const TEMPLATES: Record<string, FlowTemplate> = {
   lead_capture: LEAD_CAPTURE,
 };
 
-export function getFlowTemplate(slug: string): FlowTemplate | null {
-  return TEMPLATES[slug] ?? null;
+/** Shorter names for the options that do not fit in an Instagram button. */
+const SHORT_TITLES: Record<string, string> = {
+  "Horários de atendimento": "Horários",
+  "Política de reembolso": "Reembolso",
+  "Falar com um atendente": "Falar com a equipe",
+};
+
+/** Instagram has no list message: the same choices become buttons. */
+function forInstagram(node: FlowTemplateNode): FlowTemplateNode {
+  if (node.node_type !== "send_list") return node;
+  const { text, header_text, footer_text, sections } = node.config as SendListNodeConfig;
+  return {
+    ...node,
+    node_type: "send_buttons",
+    config: {
+      text,
+      ...(header_text ? { header_text } : {}),
+      ...(footer_text ? { footer_text } : {}),
+      buttons: sections.flatMap(({ rows }) =>
+        rows.map(({ reply_id, title, next_node_key }) => ({
+          reply_id,
+          title: SHORT_TITLES[title] ?? title,
+          next_node_key,
+        })),
+      ),
+    } as SendButtonsNodeConfig,
+  };
+}
+
+export function getFlowTemplate(
+  slug: string,
+  channel: FlowChannel = "whatsapp",
+): FlowTemplate | null {
+  if (!Object.hasOwn(TEMPLATES, slug)) return null;
+  const template = TEMPLATES[slug];
+  return channel === "instagram"
+    ? { ...template, nodes: template.nodes.map(forInstagram) }
+    : template;
 }
 
 export function listFlowTemplates(): FlowTemplate[] {

@@ -1845,7 +1845,12 @@
       "demoCustomer": "안녕하세요",
       "demoReply": "안녕하세요, 무엇을 도와드릴까요?",
       "onAir": "{total}개 중 {active}개 활성",
-      "channelOff": "아직 연결되지 않음"
+      "channelOff": "아직 연결되지 않음",
+      "channelOn": "연결됨",
+      "openPlugins": "Instagram 연결 열기",
+      "channelReconnect": "다시 연결 필요",
+      "instagramOffText": "회사 프로필을 연결하면 다이렉트 메시지에 응답하는 플로우를 만들 수 있습니다.",
+      "instagramStopped": "Instagram이 연결되어 있지 않습니다. 다시 연결될 때까지 이 플로우는 응답하지 않습니다."
     },
     "edit": {
       "notFound": "플로우를 찾을 수 없습니다.",
@@ -1856,7 +1861,7 @@
       "resumesAt": "대기 중, {time}에 계속",
       "title": "실행 기록",
       "description": "이 플로우가 실행된 가장 최근 50건입니다. 행을 펼치면 엔진의 단계별 로그를 볼 수 있습니다.",
-      "emptyState": "아직 실행 기록이 없습니다. 개인 WhatsApp 번호로 플로우를 실행시켜 여기서 확인해보세요.",
+      "emptyState": "아직 실행 기록이 없습니다. 고객이 플로우를 실행하면 여기에 표시됩니다.",
       "loadError": "실행 기록을 불러올 수 없습니다.",
       "unknownContact": "알 수 없는 연락처",
       "started": "{time} 시작",
@@ -1904,7 +1909,7 @@
       "showAdvanced": "고급 설정 표시",
       "hideAdvanced": "고급 설정 숨기기",
       "nodeKeyLabel": "노드 키 (내부 식별자 — 분석을 위해 값을 고정하세요)",
-      "replyIdsHint": "각 옵션의 응답 ID는 위에 인라인으로 표시됩니다. 고객이 탭했을 때 WhatsApp이 반환하는 값이며, 보통 직접 수정할 필요는 없습니다.",
+      "replyIdsHint": "각 옵션의 응답 ID는 위에 인라인으로 표시됩니다. 고객이 탭했을 때 채널이 반환하는 값이며, 보통 직접 수정할 필요는 없습니다.",
       "badgeEntry": "시작",
       "noNodesYet": "아직 노드가 없습니다.",
       "deleteNode": "노드 삭제",
@@ -1979,7 +1984,8 @@
         "contactField_name": "이름",
         "contactField_email": "이메일",
         "contactField_phone": "전화",
-        "contactField_company": "회사"
+        "contactField_company": "회사",
+        "buttonsHelpInstagram": "버튼 (1–13개) — 각 버튼은 서로 다른 다음 노드로 연결됩니다. 휴대폰에서 메시지 아래에 표시됩니다."
       },
       "categories": {
         "messaging": "메시징",
@@ -1993,7 +1999,7 @@
         },
         "send_message": {
           "label": "메시지 보내기",
-          "blurb": "WhatsApp 텍스트 메시지를 보냅니다"
+          "blurb": "텍스트 메시지를 보냅니다"
         },
         "send_buttons": {
           "label": "버튼 보내기",

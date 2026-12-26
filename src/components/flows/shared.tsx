@@ -108,7 +108,7 @@ export const NODE_META: Record<
     label: 'Enviar mensagem',
     icon: MessageCircle,
     color: 'text-foreground',
-    blurb: 'Envia uma mensagem de texto pelo WhatsApp',
+    blurb: 'Envia uma mensagem de texto',
     category: 'messaging',
   },
   send_buttons: {
@@ -203,6 +203,14 @@ export function groupNodeTypesByCategory(
 // in globals.css; they don't replace --primary (the accent), they
 // complement it. `nodeColors()` derives the soft/ring/text variants.
 // ============================================================
+
+/** The list, on the channel of the flow. */
+export const flowsHref = (channel?: string) =>
+  channel === 'instagram' ? '/flows?canal=instagram' : '/flows';
+
+/** Steps the channel can execute. */
+export const channelNodeTypes = (types: NodeType[], channel?: string) =>
+  channel === 'instagram' ? types.filter((type) => type !== 'send_list') : types;
 
 const MAGENTA = { l: 0.6, c: 0.24, h: 3 };
 const MESSAGE = { l: 0.64, c: 0.15, h: 155 };

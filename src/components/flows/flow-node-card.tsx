@@ -245,7 +245,8 @@ function Body({ data }: { data: NodeData }) {
 
 export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
   const t = useTranslations('Flows.builder');
-  const { duplicateNode, removeNode } = useFlowEditor();
+  const { duplicateNode, removeNode, flow } = useFlowEditor();
+  const instagram = flow.channel === 'instagram';
   const { node, isFlashed } = data;
   const type = node.node_type;
   const isStart = type === 'start';
@@ -300,7 +301,7 @@ export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
         style={isStart || isMessage ? undefined : { background: c.soft }}
       >
         {isMessage ? (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-white">
+          <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-white', instagram ? 'bg-[linear-gradient(135deg,#7a3cf0,#c42bb0)]' : 'bg-[#25d366]')}>
             <Icon className="size-[17px]" aria-hidden />
           </span>
         ) : (
@@ -311,7 +312,7 @@ export function FlowNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
           />
         )}
         <div className="min-w-0 leading-tight">
-          {isMessage && <span className="text-muted-foreground block text-xs">WhatsApp</span>}
+          {isMessage && <span className="text-muted-foreground block text-xs">{instagram ? 'Instagram' : 'WhatsApp'}</span>}
           <span className="block truncate text-sm font-semibold">
             {isStart ? t('whenLabel') : t(`nodes.${type}.label`)}
           </span>

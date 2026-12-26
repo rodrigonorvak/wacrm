@@ -1,3 +1,4 @@
+import type { ParsedInbound } from '@/lib/flows/types'
 import { INSTAGRAM_CONTACT_FALLBACK } from './constants'
 
 /** One conversation notice, as Meta sends it inside `entry[].messaging[]`. */
@@ -124,6 +125,30 @@ export function messageParts(event: InstagramMessagingEvent): MessagePart[] {
   }
   if (parts.length === 0) parts.push(part({ text: 'Enviou um conteúdo que só abre no Instagram' }))
   return parts
+}
+
+/** What a flow should react to, or null when it is not something said to the company. */
+export function flowInput(event: InstagramMessagingEvent): ParsedInbound | null {
+  const { message, postback } = event
+  if (postback) {
+    const id = postback.payload || postback.title
+    if (!id) return null
+    return {
+      kind: 'interactive_reply', reply_id: id, reply_title: postback.title ?? '',
+      meta_message_id: postback.mid ?? `postback:${event.sender?.id}:${event.timestamp}`,
+    }
+  }
+  if (!message?.mid) return null
+  if (message.quick_reply?.payload) {
+    return {
+      kind: 'interactive_reply', reply_id: message.quick_reply.payload, reply_title: message.text ?? '',
+      meta_message_id: message.mid,
+    }
+  }
+  const attachments = message.attachments ?? []
+  // Mentioning the company in a story is not writing to it.
+  if (!message.text && attachments.length > 0 && attachments.every(({ type }) => type === 'story_mention')) return null
+  return { kind: 'text', text: message.text ?? '', meta_message_id: message.mid }
 }
 
 const PREVIEW: Record<string, string> = {

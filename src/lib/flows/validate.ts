@@ -24,6 +24,14 @@
  */
 
 import { INTERACTIVE_LIMITS } from "@/lib/whatsapp/meta-api";
+import {
+  fileExtension,
+  INSTAGRAM_FILES,
+  INSTAGRAM_MAX_OPTIONS,
+  INSTAGRAM_OPTION_LENGTH,
+  INSTAGRAM_TEXT_BYTES,
+  textBytes,
+} from "@/lib/instagram/constants";
 import { WAIT_MAX_DAYS, waitDurationMs, type WaitNodeConfig } from "./types";
 
 export interface ValidationIssue {
@@ -37,6 +45,8 @@ export interface ValidationIssue {
 }
 
 interface FlowInput {
+  /** WhatsApp when missing. */
+  channel?: "whatsapp" | "instagram";
   name: string;
   trigger_type: "keyword" | "first_inbound_message" | "manual";
   trigger_config: Record<string, unknown>;
@@ -54,6 +64,7 @@ export function validateFlowForActivation(
   nodes: NodeInput[],
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
+  const channel = flow.channel ?? "whatsapp";
 
   // ---- name ----
   if (!flow.name || !flow.name.trim()) {
@@ -113,7 +124,8 @@ export function validateFlowForActivation(
 
   // Per-node rules (Meta limits + dead-end + edge resolution).
   for (const n of nodes) {
-    issues.push(...validateNode(n, keys));
+    issues.push(...validateNode(n, keys, channel));
+    if (channel === "instagram") issues.push(...validateInstagramNode(n));
   }
 
   // Reachability — every non-orphan node must be reachable from the
@@ -183,9 +195,55 @@ function validateTrigger(
 // Per-node
 // ============================================================
 
+/** What Instagram would refuse at send time, caught before publishing. */
+function validateInstagramNode(node: NodeInput): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const error = (field: string | undefined, message: string) =>
+    issues.push({
+      severity: "error",
+      scope: "node",
+      node_key: node.node_key,
+      field,
+      message,
+    });
+  const cfg = node.config as {
+    text?: string;
+    prompt_text?: string;
+    header_text?: string;
+    footer_text?: string;
+    media_type?: string;
+    media_url?: string;
+    caption?: string;
+  };
+
+  if (node.node_type === "send_list") {
+    error(undefined, "O Instagram não tem mensagem com lista. Use a mensagem com botões.");
+  }
+  if (["send_message", "send_buttons", "collect_input"].includes(node.node_type)) {
+    const field = node.node_type === "collect_input" ? "prompt_text" : "text";
+    const text = [cfg.header_text, cfg[field], cfg.footer_text]
+      .filter(Boolean)
+      .join("\n\n");
+    if (textBytes(text) > INSTAGRAM_TEXT_BYTES) {
+      error(field, "O texto passa do limite do Instagram (1.000 caracteres; letras com acento contam em dobro). Divida em duas mensagens.");
+    }
+  }
+  if (node.node_type === "send_media") {
+    const rule = INSTAGRAM_FILES[cfg.media_type ?? ""];
+    if (rule && cfg.media_url?.trim() && !rule.allowed.includes(fileExtension(cfg.media_url))) {
+      error("media_url", rule.hint);
+    }
+    if (cfg.caption?.trim()) {
+      error("caption", "O Instagram não aceita legenda. Envie o texto em outra mensagem.");
+    }
+  }
+  return issues;
+}
+
 function validateNode(
   node: NodeInput,
   knownKeys: Set<string>,
+  channel: NonNullable<FlowInput["channel"]>,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
@@ -330,13 +388,17 @@ function validateNode(
           message: "Adicione pelo menos um botão.",
         });
       }
-      if (btns.length > INTERACTIVE_LIMITS.maxButtons) {
+      const instagram = channel === "instagram";
+      const maxButtons = instagram ? INSTAGRAM_MAX_OPTIONS : INTERACTIVE_LIMITS.maxButtons;
+      const maxTitle = instagram ? INSTAGRAM_OPTION_LENGTH : INTERACTIVE_LIMITS.buttonTitleMaxLength;
+      const channelName = instagram ? "Instagram" : "WhatsApp";
+      if (btns.length > maxButtons) {
         issues.push({
           severity: "error",
           scope: "node",
           node_key: node.node_key,
           field: "buttons",
-          message: `O WhatsApp aceita no máximo ${INTERACTIVE_LIMITS.maxButtons} botões por mensagem.`,
+          message: `O ${channelName} aceita no máximo ${maxButtons} botões por mensagem.`,
         });
       }
       const seenIds = new Set<string>();
@@ -369,13 +431,13 @@ function validateNode(
             field: `${field}.title`,
             message: `O botão ${i + 1} precisa de um título.`,
           });
-        } else if (b.title.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
+        } else if (b.title.length > maxTitle) {
           issues.push({
             severity: "error",
             scope: "node",
             node_key: node.node_key,
             field: `${field}.title`,
-            message: `O título do botão ${i + 1} passa de ${INTERACTIVE_LIMITS.buttonTitleMaxLength} caracteres (limite do WhatsApp).`,
+            message: `O título do botão ${i + 1} passa de ${maxTitle} caracteres (limite do ${channelName}).`,
           });
         }
 
@@ -720,7 +782,7 @@ function validateNode(
           node_key: node.node_key,
           field: "amount",
           message:
-            "O WhatsApp só aceita mensagens do fluxo até 24 horas depois da última mensagem do cliente. Com esta espera, elas só saem se ele escrever de novo.",
+            "O canal só aceita mensagens do fluxo até 24 horas depois da última mensagem do cliente. Com esta espera, elas só saem se ele escrever de novo.",
         });
       }
       if (!cfg.next_node_key) {

@@ -52,7 +52,7 @@ import {
 import { useTranslations } from "next-intl";
 import { applyEdgeConnection, outgoingSlots, unlinkNodeReferences } from "@/lib/flows/edges";
 import type { FlowNodeRow, FlowRow } from "@/lib/flows/types";
-import { NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
+import { flowsHref, NODE_META, slugify, type BuilderNode, type NodeType } from "./shared";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
 // ============================================================
@@ -424,13 +424,14 @@ export function FlowEditorProvider({
       validateFlowForActivation(
         {
           name: state.name,
+          channel: initialFlow.channel,
           trigger_type: state.trigger_type,
           trigger_config: state.trigger_config,
           entry_node_id: state.entry_node_id,
         },
         state.nodes,
       ),
-    [state],
+    [state, initialFlow.channel],
   );
   const canActivate = useMemo(
     () => issues.every((i) => i.severity !== "error"),
@@ -558,12 +559,12 @@ export function FlowEditorProvider({
       });
       if (!res.ok) throw new Error(`Não foi possível excluir: ${res.status}`);
       deleted.current = true;
-      router.push("/flows");
+      router.push(flowsHref(initialFlow.channel));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Não foi possível excluir";
       toast.error(msg);
     }
-  }, [initialFlow.id, router, state.name]);
+  }, [initialFlow.id, initialFlow.channel, router, state.name]);
 
   // ---- Node mutations ----
   const updateNode = useCallback(

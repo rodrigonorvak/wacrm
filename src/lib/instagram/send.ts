@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { explainInstagramError, InstagramApiError, postInstagramMessage } from './api'
 import { loadInstagramConnection, markReconnect } from './connection'
-import { INSTAGRAM_TEXT_BYTES, INSTAGRAM_WINDOW_MS, textBytes } from './constants'
+import { fileExtension, INSTAGRAM_FILES, INSTAGRAM_TEXT_BYTES, INSTAGRAM_WINDOW_MS, textBytes } from './constants'
 
 /** `status` is the HTTP answer; `code` is stable for integrations. */
 export class InstagramSendError extends Error {
@@ -13,17 +13,13 @@ export class InstagramSendError extends Error {
 }
 
 const ATTACHMENTS: Record<string, string> = { image: 'image', video: 'video', audio: 'audio', document: 'file' }
-const EXTENSIONS: Record<string, { allowed: string[]; hint: string }> = {
-  image: { allowed: ['png', 'jpg', 'jpeg'], hint: 'O Instagram aceita fotos em PNG ou JPG.' },
-  video: { allowed: ['mp4', 'ogg', 'avi', 'mov', 'webm'], hint: 'O Instagram aceita vídeos em MP4, MOV, AVI, OGG ou WEBM.' },
-  audio: { allowed: ['aac', 'm4a', 'wav', 'mp4'], hint: 'O Instagram aceita áudios em M4A, AAC, WAV ou MP4.' },
-  document: { allowed: ['pdf'], hint: 'O Instagram só aceita documentos em PDF.' },
-}
 
 export interface InstagramOutgoing {
   messageType: string
   contentText?: string | null
   mediaUrl?: string | null
+  /** Options the person can tap, under a text. */
+  quickReplies?: { id: string; title: string }[]
 }
 
 /** Refuses here what Instagram would refuse, with a reason people understand. */
@@ -34,19 +30,21 @@ export function buildInstagramMessage(params: InstagramOutgoing): Record<string,
     if (textBytes(contentText) > INSTAGRAM_TEXT_BYTES) {
       throw new InstagramSendError('bad_request', 'A mensagem passa do limite do Instagram. Divida em mensagens menores.', 400)
     }
-    return { text: contentText }
+    return {
+      text: contentText,
+      ...(params.quickReplies?.length
+        ? { quick_replies: params.quickReplies.map(({ id, title }) => ({ content_type: 'text', title, payload: id })) }
+        : {}),
+    }
   }
-  const rule = EXTENSIONS[messageType]
+  const rule = INSTAGRAM_FILES[messageType]
   if (!rule) {
     throw new InstagramSendError('unsupported', 'No Instagram dá para enviar texto, foto, vídeo, áudio e PDF.', 400)
   }
-  let extension = ''
-  try {
-    extension = new URL(mediaUrl ?? '').pathname.split('.').pop()?.toLowerCase() ?? ''
-  } catch {
+  if (!mediaUrl || !URL.canParse(mediaUrl)) {
     throw new InstagramSendError('bad_request', 'Envie o arquivo da mensagem', 400)
   }
-  if (!rule.allowed.includes(extension)) throw new InstagramSendError('unsupported', rule.hint, 400)
+  if (!rule.allowed.includes(fileExtension(mediaUrl))) throw new InstagramSendError('unsupported', rule.hint, 400)
   if (messageType !== 'document' && contentText?.trim()) {
     throw new InstagramSendError('unsupported', 'O Instagram não aceita legenda. Envie o texto em outra mensagem.', 400)
   }

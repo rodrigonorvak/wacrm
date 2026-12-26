@@ -251,8 +251,13 @@ export type FlowTriggerConfig =
 // DB-row shapes (read by the engine via supabaseAdmin)
 // ============================================================
 
+/** Where a flow talks to people. */
+export type FlowChannel = "whatsapp" | "instagram";
+
 export interface FlowRow {
   id: string;
+  /** Missing only in rows read before migration 119. */
+  channel?: FlowChannel;
   /** Account tenancy (NOT NULL post-017). The engine looks up active
    *  flows for inbound dispatch using this field. */
   account_id: string;
@@ -305,6 +310,7 @@ export interface FlowNodeRow {
 
 export interface FlowRunRow {
   id: string;
+  channel?: FlowChannel;
   flow_id: string;
   /** Tenancy. Matches flows.account_id; NOT NULL post-017. */
   account_id: string;
@@ -391,6 +397,8 @@ export interface DispatchInboundInput {
   userId: string;
   contactId: string;
   conversationId: string;
+  /** Only flows of this channel react. WhatsApp when missing. */
+  channel?: FlowChannel;
   message: ParsedInbound;
 }
 

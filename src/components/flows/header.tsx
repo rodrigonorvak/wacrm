@@ -44,6 +44,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { View } from "./flow-editor-shell";
 import { useFlowEditor, type BuilderState } from "./flow-editor-state";
+import { flowsHref } from "./shared";
 
 const STATUS_DOT: Record<BuilderState["status"], string> = {
   draft: "#d97706",
@@ -82,7 +83,7 @@ export function EditorHeader({
   return (
     <header className="z-20 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3 max-lg:rounded-t-3xl lg:px-5">
       <Link
-        href="/flows"
+        href={flowsHref(flow.channel)}
         className="shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:hidden"
       >
         {t("flows")}

@@ -1,15 +1,20 @@
 import { pauseAutomationForAgent } from '@/lib/conversations/automation'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { getInstagramProfile, InstagramApiError } from './api'
 import { markReconnect } from './connection'
 import {
-  messageParts, partPreview, type IncomingEvent, type InstagramMessagingEvent,
+  flowInput, messageParts, partPreview, type IncomingEvent, type InstagramMessagingEvent,
 } from './events'
 import { keepInstagramMedia } from './media'
 
 const MAX_ATTEMPTS = 6
+/** Time for the CRM to save what it has just sent, before its copy is judged. */
+const ECHO_WAIT_MS = 5_000
+/** An automatic answer to something older than this would sound out of place. */
+const FLOW_MAX_AGE_MS = 60 * 60 * 1000
 const DELETED_TEXT = 'Mensagem apagada'
 
 interface Connection {
@@ -18,6 +23,7 @@ interface Connection {
   status: string
   external_account_id: string
   access_token_enc: string
+  connected_by: string | null
 }
 interface QueuedEvent {
   id: string
@@ -25,6 +31,7 @@ interface QueuedEvent {
   account_id: string
   payload: InstagramMessagingEvent | null
   attempts: number
+  created_at: string
 }
 
 /**
@@ -67,31 +74,48 @@ export async function processInstagramEvents(budgetMs = 40_000) {
   const stopAt = Date.now() + budgetMs
   let done = 0
   let failed = 0
+  let waiting = false
   while (Date.now() < stopAt) {
     const { data, error } = await db.rpc('claim_channel_events', { p_limit: 5 })
     if (error) throw error
     const events = ((data ?? []) as QueuedEvent[])
-    if (events.length === 0) break
+    if (events.length === 0) {
+      if (!waiting || Date.now() + ECHO_WAIT_MS >= stopAt) break
+      waiting = false
+      await new Promise((resolve) => setTimeout(resolve, ECHO_WAIT_MS))
+      continue
+    }
     // In order: an answer has to find the message it refers to.
     for (const event of events) {
-      if (await runEvent(event)) done++
-      else failed++
+      const result = await runEvent(event)
+      if (result === 'done') done++
+      else if (result === 'failed') failed++
+      else waiting = true
     }
   }
   return { done, failed }
 }
 
-async function runEvent(event: QueuedEvent): Promise<boolean> {
+async function runEvent(event: QueuedEvent): Promise<'done' | 'failed' | 'waiting'> {
   const db = supabaseAdmin()
   try {
     const { data: connection, error } = await db
       .from('channel_connections')
-      .select('id, account_id, status, external_account_id, access_token_enc')
+      .select('id, account_id, status, external_account_id, access_token_enc, connected_by')
       .eq('id', event.connection_id)
       .eq('account_id', event.account_id)
       .maybeSingle()
     if (error) throw error
     if (connection?.external_account_id && event.payload) {
+      const readyAt = new Date(event.created_at).getTime() + ECHO_WAIT_MS
+      if (Date.now() < readyAt && (await isUnknownEcho(connection as Connection, event.payload))) {
+        const { error: waitError } = await db.from('channel_events').update({
+          status: 'pending', locked_at: null, attempts: event.attempts - 1,
+          next_attempt_at: new Date(readyAt).toISOString(),
+        }).eq('id', event.id)
+        if (waitError) throw waitError
+        return 'waiting'
+      }
       await handleEvent(connection as Connection, event.payload)
       await db.from('channel_connections')
         .update({ last_event_at: new Date().toISOString() }).eq('id', connection.id)
@@ -99,7 +123,7 @@ async function runEvent(event: QueuedEvent): Promise<boolean> {
     const { error: doneError } = await db.from('channel_events')
       .update({ status: 'done', payload: null, locked_at: null, last_error: null }).eq('id', event.id)
     if (doneError) throw doneError
-    return true
+    return 'done'
   } catch (error) {
     const message = error instanceof Error ? error.message : (error as { message?: string })?.message
     console.error('[instagram] event failed:', event.id, message)
@@ -111,7 +135,7 @@ async function runEvent(event: QueuedEvent): Promise<boolean> {
       last_error: String(message ?? 'erro').slice(0, 500),
       next_attempt_at: new Date(Date.now() + event.attempts ** 2 * 30_000).toISOString(),
     }).eq('id', event.id)
-    return false
+    return 'failed'
   }
 }
 
@@ -132,6 +156,14 @@ async function handleEvent(connection: Connection, event: InstagramMessagingEven
   if (event.message?.is_echo || event.sender?.id === own) await saveEcho(connection, event)
   else await saveInbound(connection, event)
   if (mid && (await wasRemoved(connection, mid))) await removeMessage(connection, mid)
+}
+
+/** A message of the company that the CRM does not know: maybe it is still being saved. */
+async function isUnknownEcho(connection: Connection, event: InstagramMessagingEvent): Promise<boolean> {
+  const { message } = event
+  if (!message?.mid || message.is_deleted || message.is_self || event.sender?.id === event.recipient?.id) return false
+  if (!message.is_echo && event.sender?.id !== connection.external_account_id) return false
+  return !(await findMessage(connection, message.mid))
 }
 
 async function wasRemoved(connection: Connection, mid: string): Promise<boolean> {
@@ -247,6 +279,11 @@ async function saveInbound(connection: Connection, event: InstagramMessagingEven
   const db = supabaseAdmin()
   const sentAt = eventTime(event)
   const opened = await openConversation(connection, event.sender!.id!, sentAt)
+  const { count: earlier, error: countError } = await db.from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('conversation_id', opened.conversation_id)
+    .eq('sender_type', 'customer')
+  if (countError) throw countError
   const preview = await saveParts(
     connection, event, opened.conversation_id, { sender_type: 'customer', status: 'delivered' }, sentAt,
   )
@@ -257,6 +294,21 @@ async function saveInbound(connection: Connection, event: InstagramMessagingEven
   })
   if (error) throw error
   await reopenClosedConversation(db, { id: opened.conversation_id, status: opened.conversation_status })
+
+  const message = flowInput(event)
+  if (!message || Date.now() - new Date(sentAt).getTime() > FLOW_MAX_AGE_MS) return
+  // Taken back while it was being saved: nothing to answer.
+  if (event.message?.mid && (await wasRemoved(connection, event.message.mid))) return
+  // Never throws, and is not repeated: the message above is already saved.
+  await dispatchInboundToFlows({
+    accountId: connection.account_id,
+    userId: connection.connected_by ?? '',
+    contactId: opened.contact_id,
+    conversationId: opened.conversation_id,
+    channel: 'instagram',
+    message,
+    isFirstInboundMessage: (earlier ?? 0) === 0,
+  })
 }
 
 /** Sent by the company outside the CRM: Instagram's own app or another tool. */

@@ -2,7 +2,8 @@
 
 import { PageBar } from "@/components/layout/page-bar";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { EllipsisVertical, History, PauseCircle, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -20,6 +21,7 @@ import {
 import { FlowStarter, type FlowTemplateOption } from "@/components/flows/flow-starter";
 import type { FlowChannel } from "@/components/flows/channel-icons";
 import { ChannelCards } from "@/components/flows/channel-cards";
+import { flowsHref } from "@/components/flows/shared";
 import { PauseSetting } from "@/components/flows/pause-setting";
 import {
   DropdownMenu,
@@ -41,6 +43,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 
 interface FlowRow {
   id: string;
+  channel?: "whatsapp" | "instagram";
   name: string;
   description: string | null;
   status: "draft" | "active" | "archived";
@@ -68,9 +71,19 @@ export default function FlowsPage() {
   const router = useRouter();
   const canCreate = useCan("send-messages");
   const t = useTranslations("Flows.list");
-  const [flows, setFlows] = useState<FlowRow[]>([]);
+  const [allFlows, setFlows] = useState<FlowRow[]>([]);
+  const [instagram, setInstagram] = useState<"connected" | "reconnect" | "off">("off");
   const [loading, setLoading] = useState(true);
-  const [channel, setChannel] = useState<FlowChannel>("whatsapp");
+  // In the address, so leaving a flow comes back to its channel.
+  const fromAddress = useSearchParams().get("canal") === "instagram" ? "instagram" : "whatsapp";
+  const [messenger, setMessenger] = useState(false);
+  const channel: FlowChannel = messenger ? "messenger" : fromAddress;
+  const setChannel = (next: FlowChannel) => {
+    setMessenger(next === "messenger");
+    if (next !== "messenger" && next !== fromAddress) router.replace(flowsHref(next), { scroll: false });
+  };
+  const flowsOf = (id: FlowChannel) => allFlows.filter((flow) => (flow.channel ?? "whatsapp") === id);
+  const flows = flowsOf(channel);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [templates, setTemplates] = useState<FlowTemplateOption[]>([]);
@@ -86,8 +99,14 @@ export default function FlowsPage() {
         if (!flowsRes.ok) {
           throw new Error(`Não foi possível carregar os fluxos: ${flowsRes.status}`);
         }
-        const flowsJson = (await flowsRes.json()) as { flows: FlowRow[] };
-        if (!cancelled) setFlows(flowsJson.flows ?? []);
+        const flowsJson = (await flowsRes.json()) as {
+          flows: FlowRow[];
+          instagram?: typeof instagram;
+        };
+        if (!cancelled) {
+          setFlows(flowsJson.flows ?? []);
+          setInstagram(flowsJson.instagram ?? "off");
+        }
         // Templates endpoint is forward-looking — if it 404s on an
         // older deployment, gracefully fall through.
         if (tmplRes.ok) {
@@ -118,6 +137,7 @@ export default function FlowsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
+          channel,
           trigger_type: "keyword",
           trigger_config: { keywords: [] },
         }),
@@ -140,7 +160,7 @@ export default function FlowsPage() {
       const res = await fetch("/api/flows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ template_slug: slug }),
+        body: JSON.stringify({ template_slug: slug, channel }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -187,8 +207,9 @@ export default function FlowsPage() {
     }
   }
 
-  const starter = (
+  const starter = channel !== "messenger" && (
     <FlowStarter
+      channel={channel}
       templates={templates}
       canCreate={canCreate}
       creating={creating}
@@ -197,13 +218,26 @@ export default function FlowsPage() {
     />
   );
 
-  // Every flow runs on WhatsApp until the other channels are connected.
-  const onWhatsApp = channel === "whatsapp";
+  const instagramOn = instagram === "connected";
+  // Flows made before a disconnection stay in view.
+  const available =
+    channel === "whatsapp" || (channel === "instagram" && (loading || instagramOn || flows.length > 0));
+  const canAdd = channel === "whatsapp" || instagramOn;
+  const onAir = (id: FlowChannel) =>
+    t("onAir", {
+      active: flowsOf(id).filter((flow) => flow.status === "active").length,
+      total: flowsOf(id).length,
+    });
+  const reconnect = (
+    <Link href="/settings?tab=plugins&plugin=instagram" className="font-semibold text-primary hover:underline">
+      {t("openPlugins")}
+    </Link>
+  );
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageBar className="mb-4 justify-end">
-        {onWhatsApp && (
+        {available && (
           <div className="flex items-center gap-2 max-lg:ml-auto">
             <Popover>
               <PopoverTrigger
@@ -217,7 +251,7 @@ export default function FlowsPage() {
                 <PauseSetting />
               </PopoverContent>
             </Popover>
-            {flows.length > 0 && (
+            {flows.length > 0 && canAdd && (
               <GatedButton canAct={canCreate} gateReason="criar fluxos" onClick={() => setCreateOpen(true)} className="max-lg:h-11 max-lg:px-5">
                 <Plus className="size-4" />
                 {t("newFlow")}
@@ -232,24 +266,30 @@ export default function FlowsPage() {
           value={channel}
           onChange={setChannel}
           notes={{
-            whatsapp: loading
+            whatsapp: loading ? "" : onAir("whatsapp"),
+            instagram: loading
               ? ""
-              : t("onAir", {
-                  active: flows.filter((flow) => flow.status === "active").length,
-                  total: flows.length,
-                }),
-            instagram: t("channelOff"),
+              : instagramOn
+                ? flowsOf("instagram").length > 0 ? onAir("instagram") : t("channelOn")
+                : t(instagram === "reconnect" ? "channelReconnect" : "channelOff"),
             messenger: t("channelOff"),
           }}
         />
       </div>
 
-      {!onWhatsApp ? (
+      {channel === "instagram" && !loading && !instagramOn && flows.length > 0 && (
+        <p className="mb-4 rounded-2xl bg-card px-5 py-3.5 text-sm text-foreground">
+          {t("instagramStopped")} {reconnect}
+        </p>
+      )}
+
+      {!available ? (
         <div className="flex flex-col items-center px-6 py-14 text-center">
           <h2 className="text-base font-semibold text-foreground">
             {t("channelOffTitle", { channel: channel === "instagram" ? "Instagram" : "Messenger" })}
           </h2>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t("channelOffText")}</p>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t(channel === "instagram" ? "instagramOffText" : "channelOffText")}</p>
+          {channel === "instagram" && <p className="mt-4 text-sm">{reconnect}</p>}
         </div>
       ) : loading ? (
         <div className="space-y-px overflow-hidden rounded-2xl" aria-busy>

@@ -1568,6 +1568,14 @@ html[data-visual="glass"] a.cal-event:hover { background-color: var(--event); co
 .wa-out { background-color: #d9fdd3; color: #17211b; }
 .wa-link { color: #008069; }
 
+/* A mesma conversa de exemplo no Instagram. */
+[data-channel="instagram"][data-channel] :is(.wa-in, .wa-out) { box-shadow: none; }
+[data-channel="instagram"][data-channel] .wa-in { background-color: var(--card); color: var(--foreground); }
+[data-channel="instagram"][data-channel] .wa-out { background: linear-gradient(135deg, #7a3cf0, #c42bb0); color: #ffffff; }
+[data-channel="instagram"][data-channel] .wa-link { color: var(--foreground); }
+[data-channel="instagram"][data-channel] .chat-picked { animation-name: chat-picked-ig; }
+@keyframes chat-picked-ig { to { background-color: var(--primary); color: #ffffff; } }
+
 /* Fluxos: linhas e saídas do quadro. */
 :root { --flow-line: #93a0b3; --flow-yes: #0b9b76; --flow-no: #d63a2f; --flow-warn: #a35a00; --flow-card: #ffffff; }
 html[data-visual="glass"], .dark { --flow-line: #8a94ab; --flow-yes: #2cc79c; --flow-no: #ff7a70; --flow-warn: #ffc15e; --flow-card: #251f38; }

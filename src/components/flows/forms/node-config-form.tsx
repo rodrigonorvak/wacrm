@@ -48,6 +48,8 @@ import {
 import { cn } from "@/lib/utils";
 import { uploadAccountMedia, MEDIA_MAX_BYTES } from "@/lib/storage/upload-media";
 import type { WaitNodeConfig, WaitUnit } from "@/lib/flows/types";
+import { INSTAGRAM_FILES, INSTAGRAM_MAX_OPTIONS } from "@/lib/instagram/constants";
+import { useFlowEditor } from "../flow-editor-state";
 import { slugify, type BuilderNode } from "../shared";
 import { NextNodeRow, NodeKeySelect, TextRow } from "./fields";
 
@@ -251,6 +253,8 @@ function SendButtonsForm({
   showAdvanced: boolean;
   t: ReturnType<typeof useTranslations>;
 }) {
+  const instagram = useFlowEditor().flow.channel === "instagram";
+  const maxButtons = instagram ? INSTAGRAM_MAX_OPTIONS : 3;
   const buttons = cfg.buttons ?? [];
   const updateButton = (
     idx: number,
@@ -290,7 +294,7 @@ function SendButtonsForm({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <label className="text-xs text-muted-foreground">
-            {t("buttonsHelp")}
+            {t(instagram ? "buttonsHelpInstagram" : "buttonsHelp")}
           </label>
         </div>
         <div className="flex flex-col gap-3">
@@ -341,7 +345,7 @@ function SendButtonsForm({
             </div>
           ))}
         </div>
-        {buttons.length < 3 && (
+        {buttons.length < maxButtons && (
           <Button
             variant="ghost"
             size="sm"
@@ -998,6 +1002,7 @@ function SendMediaForm({
   onUpdateConfig: (patch: Record<string, unknown>) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
+  const instagram = useFlowEditor().flow.channel === "instagram";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -1122,7 +1127,11 @@ function SendMediaForm({
         <input
           ref={fileInputRef}
           type="file"
-          accept={MEDIA_ACCEPT[mediaType]}
+          accept={
+            instagram
+              ? INSTAGRAM_FILES[mediaType].allowed.map((ext) => `.${ext}`).join(",")
+              : MEDIA_ACCEPT[mediaType]
+          }
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -1133,14 +1142,17 @@ function SendMediaForm({
         />
       </div>
 
-      <TextRow
-        label={t("captionLabel")}
-        value={cfg.caption ?? ""}
-        onChange={(v) => onUpdateConfig({ caption: v })}
-        rows={2}
-      />
+      {/* Instagram shows neither a caption nor the file's name. */}
+      {!instagram && (
+        <TextRow
+          label={t("captionLabel")}
+          value={cfg.caption ?? ""}
+          onChange={(v) => onUpdateConfig({ caption: v })}
+          rows={2}
+        />
+      )}
 
-      {isDocument && (
+      {isDocument && !instagram && (
         <div>
           <label className="mb-1 block text-[13px] text-muted-foreground">
             {t("filenameLabel")}

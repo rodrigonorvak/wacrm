@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { loadInstagramConnection } from '@/lib/instagram/connection'
 import { validateFlowForActivation } from '@/lib/flows/validate'
 
 /**
@@ -67,7 +68,7 @@ export async function POST(
     const [{ data: flow }, { data: nodes }] = await Promise.all([
       admin
         .from('flows')
-        .select('name, trigger_type, trigger_config, entry_node_id, fallback_policy')
+        .select('name, channel, trigger_type, trigger_config, entry_node_id, fallback_policy')
         .eq('id', id)
         .eq('account_id', ctx.accountId)
         .maybeSingle(),
@@ -82,6 +83,7 @@ export async function POST(
     const issues = validateFlowForActivation(
       flow as {
         name: string
+        channel: 'whatsapp' | 'instagram'
         trigger_type: 'keyword' | 'first_inbound_message' | 'manual'
         trigger_config: Record<string, unknown>
         entry_node_id: string | null
@@ -101,6 +103,15 @@ export async function POST(
         },
         { status: 422 },
       )
+    }
+    if (flow.channel === 'instagram') {
+      const connection = await loadInstagramConnection(ctx.accountId)
+      if (!connection?.external_account_id || connection.status === 'reconnect') {
+        return NextResponse.json(
+          { error: 'O Instagram não está conectado. Conecte em Configurações → Plugins e publique de novo.' },
+          { status: 409 },
+        )
+      }
     }
     const { error: publishError } = await admin.rpc('publish_flow_version', {
       p_account_id: ctx.accountId,

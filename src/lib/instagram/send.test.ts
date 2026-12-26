@@ -15,6 +15,11 @@ describe('buildInstagramMessage', () => {
       .toEqual({ attachment: { type: 'file', payload: { url: file('a.pdf') } } })
   })
 
+  it('sends the options of a flow as quick replies', () => {
+    expect(buildInstagramMessage({ messageType: 'text', contentText: 'oi', quickReplies: [{ id: 'a', title: 'A' }] }))
+      .toEqual({ text: 'oi', quick_replies: [{ content_type: 'text', title: 'A', payload: 'a' }] })
+  })
+
   it('counts the text limit in bytes', () => {
     expect(buildInstagramMessage({ messageType: 'text', contentText: 'a'.repeat(1000) })).toBeTruthy()
     expect(() => buildInstagramMessage({ messageType: 'text', contentText: 'é'.repeat(501) })).toThrow(/limite/)

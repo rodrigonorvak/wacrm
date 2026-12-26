@@ -41,12 +41,22 @@ const CHATS: Record<string, Line[]> = {
   ],
 };
 
+/** Instagram has buttons where WhatsApp has a list. */
+const INSTAGRAM_FAQ: Line[] = [
+  { from: "client", text: "Tenho uma dúvida" },
+  { from: "bot", text: "Como posso ajudar?" },
+  { from: "options", items: ["Horários", "Preços", "Reembolso"], picked: 0 },
+  { from: "client", text: "Horários" },
+  { from: "bot", text: "Atendemos de segunda a sexta, das 9h às 18h." },
+];
+
 /** Plays the conversation once; changing the template plays the new one. */
-export function ChatPreview({ slug }: { slug: string }) {
-  const lines = CHATS[slug];
+export function ChatPreview({ slug, channel = "whatsapp" }: { slug: string; channel?: "whatsapp" | "instagram" }) {
+  const instagram = channel === "instagram";
+  const lines = instagram && slug === "faq_bot" ? INSTAGRAM_FAQ : CHATS[slug];
   if (!lines) return null;
   return (
-    <div key={slug} className="flex flex-col justify-end gap-1.5" role="img" aria-label="Exemplo da conversa no WhatsApp">
+    <div key={slug} data-channel={channel} className="flex flex-col justify-end gap-1.5" role="img" aria-label={`Exemplo da conversa no ${instagram ? "Instagram" : "WhatsApp"}`}>
       {lines.map((line, index) => {
         const style = { "--i": index } as React.CSSProperties;
         if (line.from === "note") {
@@ -54,9 +64,9 @@ export function ChatPreview({ slug }: { slug: string }) {
         }
         if (line.from === "options") {
           return (
-            <div key={index} style={style} className="chat-step flex w-[82%] flex-col gap-1">
+            <div key={index} style={style} className={cn("chat-step flex gap-1", instagram ? "flex-wrap gap-1.5" : "w-[82%] flex-col")}>
               {line.items.map((item, i) => (
-                <span key={item} style={{ "--i": index } as React.CSSProperties} className={cn("wa-in wa-link rounded-lg px-3 py-2 text-center text-sm font-medium", i === line.picked && "chat-picked")}>{item}</span>
+                <span key={item} style={{ "--i": index } as React.CSSProperties} className={cn("wa-in wa-link px-3 py-2 text-center text-sm font-medium", instagram ? "rounded-full" : "rounded-lg", i === line.picked && "chat-picked")}>{item}</span>
               ))}
             </div>
           );
@@ -70,7 +80,8 @@ export function ChatPreview({ slug }: { slug: string }) {
         }
         return (
           <p key={index} style={style} className={cn(
-            "chat-step w-fit max-w-[82%] rounded-xl px-3 py-2 text-sm leading-5",
+            "chat-step w-fit max-w-[82%] px-3 py-2 text-sm leading-5",
+            instagram ? "rounded-2xl" : "rounded-xl",
             // Seen from the customer's phone: what they wrote is on the right.
             line.from === "client" ? "wa-out self-end rounded-tr-sm" : "wa-in rounded-tl-sm",
           )}>{line.text}</p>
@@ -80,7 +91,8 @@ export function ChatPreview({ slug }: { slug: string }) {
   );
 }
 
-export function FlowStarter({ templates, canCreate, creating, onUse, onBlank, className }: {
+export function FlowStarter({ channel, templates, canCreate, creating, onUse, onBlank, className }: {
+  channel: "whatsapp" | "instagram";
   templates: FlowTemplateOption[];
   canCreate: boolean;
   creating: boolean;
@@ -96,7 +108,7 @@ export function FlowStarter({ templates, canCreate, creating, onUse, onBlank, cl
     <div className={cn("grid overflow-hidden rounded-3xl bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]", className)}>
       <div className="flex flex-col p-6 lg:p-9">
         <h2 className="max-w-[18ch] text-3xl leading-[1.1] font-semibold tracking-tight text-foreground max-lg:text-2xl">Escolha como a conversa começa</h2>
-        <p className="mt-3 max-w-[46ch] text-[15px] text-muted-foreground">O cliente escreve no WhatsApp e o fluxo responde, pergunta e passa para a equipe.</p>
+        <p className="mt-3 max-w-[46ch] text-[15px] text-muted-foreground">O cliente escreve no {channel === "instagram" ? "Direct" : "WhatsApp"} e o fluxo responde, pergunta e passa para a equipe.</p>
         <ul className="mt-7 -mx-3 space-y-1">
           {templates.map((template) => {
             const selected = template.slug === current;
@@ -145,8 +157,8 @@ export function FlowStarter({ templates, canCreate, creating, onUse, onBlank, cl
           </div>
         </form>
       </div>
-      <div className="inbox-chat-surface flex min-h-[440px] flex-col justify-center px-6 py-8 max-lg:order-first max-lg:min-h-[360px]">
-        <ChatPreview slug={current} />
+      <div className={cn(channel === "whatsapp" ? "inbox-chat-surface" : "bg-muted/50", "flex min-h-[440px] flex-col justify-center px-6 py-8 max-lg:order-first max-lg:min-h-[360px]")}>
+        <ChatPreview slug={current} channel={channel} />
       </div>
     </div>
   );

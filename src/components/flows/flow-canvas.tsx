@@ -66,6 +66,7 @@ import {
 import { autoLayout, shouldAutoLayout } from '@/lib/flows/layout';
 import {
   NODE_META,
+  channelNodeTypes,
   groupNodeTypesByCategory,
   nodeColors,
   type BuilderNode,
@@ -621,7 +622,7 @@ const ADD_NODE_TYPES: NodeType[] = [
 
 function CanvasAddNodeButton({ t }: { t: ReturnType<typeof useTranslations> }) {
   const reactFlow = useReactFlow();
-  const { addNode, updateNodePosition } = useFlowEditor();
+  const { addNode, updateNodePosition, flow } = useFlowEditor();
 
   const handleAdd = (type: NodeType) => {
     const key = addNode(type);
@@ -659,7 +660,7 @@ function CanvasAddNodeButton({ t }: { t: ReturnType<typeof useTranslations> }) {
         align="end"
         className="w-[260px] p-1.5"
       >
-        {groupNodeTypesByCategory(ADD_NODE_TYPES).map((group, i) => (
+        {groupNodeTypesByCategory(channelNodeTypes(ADD_NODE_TYPES, flow.channel)).map((group, i) => (
           // DropdownMenuGroup (base-ui Menu.Group) is REQUIRED: the
           // DropdownMenuLabel below is base-ui's Menu.GroupLabel, which
           // throws at render without a Menu.Group ancestor. A plain <div>

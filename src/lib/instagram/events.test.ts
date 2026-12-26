@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventKey, messageParts, parseInstagramWebhook } from './events'
+import { eventKey, flowInput, messageParts, parseInstagramWebhook } from './events'
 
 const event = (values: object) => ({ sender: { id: 'person' }, recipient: { id: 'page' }, timestamp: 1, ...values })
 const delivery = (...messaging: unknown[]) => ({ object: 'instagram', entry: [{ id: 'page', messaging }] })
@@ -58,5 +58,22 @@ describe('messageParts', () => {
   it('keeps which button was pressed', () => {
     expect(messageParts(event({ postback: { mid: 'a', title: 'Quero', payload: 'q1' } }))[0])
       .toMatchObject({ contentType: 'interactive', text: 'Quero', interactiveReplyId: 'q1' })
+  })
+})
+
+describe('flowInput', () => {
+  it('reads texts, tapped options and buttons', () => {
+    expect(flowInput(event({ message: { mid: 'a', text: 'oi' } })))
+      .toEqual({ kind: 'text', text: 'oi', meta_message_id: 'a' })
+    expect(flowInput(event({ message: { mid: 'a', text: 'Preços', quick_reply: { payload: 'pricing' } } })))
+      .toMatchObject({ kind: 'interactive_reply', reply_id: 'pricing', reply_title: 'Preços' })
+    expect(flowInput(event({ postback: { mid: 'b', title: 'Quero', payload: 'q' } })))
+      .toMatchObject({ kind: 'interactive_reply', reply_id: 'q', meta_message_id: 'b' })
+  })
+
+  it('ignores a story mention, but not a file', () => {
+    const files = (type: string) => event({ message: { mid: 'a', attachments: [{ type, payload: { url: 'x' } }] } })
+    expect(flowInput(files('story_mention'))).toBeNull()
+    expect(flowInput(files('image'))).toMatchObject({ kind: 'text', text: '' })
   })
 })

@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { type ValidationIssue } from '@/lib/flows/validate';
 import {
   NODE_META,
+  channelNodeTypes,
   groupNodeTypesByCategory,
   nodeColors,
   slugify,
@@ -432,6 +433,7 @@ function NodeConfigWithAdvanced({
 // ============================================================
 
 function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: ReturnType<typeof useTranslations> }) {
+  const { flow } = useFlowEditor();
   const types: NodeType[] = [
     'start',
     'send_buttons',
@@ -455,7 +457,7 @@ function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: Retur
         {t('addNode')}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {groupNodeTypesByCategory(types).map((group, i) => (
+        {groupNodeTypesByCategory(channelNodeTypes(types, flow.channel)).map((group, i) => (
           // A DropdownMenuGroup (base-ui Menu.Group) is REQUIRED here:
           // DropdownMenuLabel is base-ui's Menu.GroupLabel, which throws
           // at render if it can't find a Menu.Group ancestor context. A

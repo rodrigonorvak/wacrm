@@ -95,6 +95,13 @@ vi.mock("./meta-send", () => ({
   })),
 }));
 
+const sendFlowText = vi.hoisted(() => vi.fn(async () => ({ whatsapp_message_id: "ig.1" })));
+vi.mock("@/lib/instagram/flow-send", () => ({
+  sendFlowText,
+  sendFlowMedia: vi.fn(),
+  sendFlowOptions: vi.fn(),
+}));
+
 import { dispatchInboundToFlows, entryTriggerTexts } from "./engine";
 import type { ParsedInbound } from "./types";
 
@@ -133,13 +140,14 @@ const NODES = [
   },
 ];
 
-function dispatch(message: ParsedInbound) {
+function dispatch(message: ParsedInbound, channel?: "whatsapp" | "instagram") {
   return dispatchInboundToFlows({
     accountId: "acct-1",
     userId: "u-1",
     contactId: "ct-1",
     conversationId: "cv-1",
     message,
+    channel,
     isFirstInboundMessage: false,
   });
 }
@@ -158,6 +166,7 @@ beforeEach(() => {
   h.state.insertedRun = null;
   h.state.rpcCalls = [];
   engineSendText.mockClear();
+  sendFlowText.mockClear();
 });
 
 describe("entryTriggerTexts", () => {
@@ -315,5 +324,33 @@ describe("dispatchInboundToFlows — entry triggers (#490)", () => {
     expect(result.consumed).toBe(true);
     expect(result.flow_run_id).toBe("run-1");
     expect(startedRuns()).toHaveLength(1);
+  });
+});
+
+describe("channels", () => {
+  const text: ParsedInbound = { kind: "text", text: "order status", meta_message_id: "m1" };
+
+  it("answers an Instagram message through Instagram", async () => {
+    h.state.flows = [{ ...KEYWORD_FLOW, channel: "instagram" }];
+    expect((await dispatch(text, "instagram")).consumed).toBe(true);
+    expect(startedRuns()[0].row.channel).toBe("instagram");
+    expect(sendFlowText).toHaveBeenCalledTimes(1);
+    expect(engineSendText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["instagram", "whatsapp"],
+    ["whatsapp", "instagram"],
+  ] as const)("a %s flow ignores a %s message", async (own, incoming) => {
+    h.state.flows = [{ ...KEYWORD_FLOW, channel: own }];
+    expect((await dispatch(text, incoming)).consumed).toBe(false);
+    expect(startedRuns()).toEqual([]);
+  });
+
+  it("leaves a run of another conversation alone", async () => {
+    h.state.flows = [KEYWORD_FLOW];
+    h.state.activeRuns = [{ id: "run-0", conversation_id: "cv-other", status: "active" }];
+    expect((await dispatch(text)).consumed).toBe(false);
+    expect(startedRuns()).toEqual([]);
   });
 });

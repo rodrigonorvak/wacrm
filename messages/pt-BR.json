@@ -2048,7 +2048,12 @@
       "demoCustomer": "oi",
       "demoReply": "oi, como posso ajudar?",
       "onAir": "{active} de {total} no ar",
-      "channelOff": "Ainda não conectado"
+      "channelOff": "Ainda não conectado",
+      "channelOn": "Conectado",
+      "openPlugins": "Abrir a conexão do Instagram",
+      "channelReconnect": "Precisa reconectar",
+      "instagramOffText": "Conecte o perfil da empresa para criar fluxos que respondem no Direct.",
+      "instagramStopped": "O Instagram não está conectado. Estes fluxos não respondem até a conexão voltar."
     },
     "edit": {
       "notFound": "Fluxo não encontrado.",
@@ -2059,7 +2064,7 @@
       "resumesAt": "em espera, continua em {time}",
       "title": "Execuções",
       "description": "As 50 execuções mais recentes. Expanda uma linha para ver o registro de cada etapa.",
-      "emptyState": "Nenhuma execução ainda. Acione o fluxo a partir de um número de WhatsApp para vê-la aqui.",
+      "emptyState": "Nenhuma execução ainda. Ela aparece aqui quando um cliente acionar o fluxo.",
       "loadError": "Não foi possível carregar as execuções.",
       "unknownContact": "Contato desconhecido",
       "started": "Iniciada {time}",
@@ -2107,7 +2112,7 @@
       "showAdvanced": "Mostrar opções avançadas",
       "hideAdvanced": "Ocultar opções avançadas",
       "nodeKeyLabel": "Chave da etapa (identificador interno; mantenha estável para as métricas)",
-      "replyIdsHint": "Os identificadores de resposta aparecem ao lado de cada opção. O WhatsApp os retorna quando o cliente toca; normalmente não é preciso alterá-los.",
+      "replyIdsHint": "Os identificadores de resposta aparecem ao lado de cada opção. O canal os retorna quando o cliente toca; normalmente não é preciso alterá-los.",
       "badgeEntry": "Inicial",
       "noNodesYet": "Nenhuma etapa ainda.",
       "deleteNode": "Excluir etapa",
@@ -2182,7 +2187,8 @@
         "contactField_name": "Nome",
         "contactField_email": "E-mail",
         "contactField_phone": "Telefone",
-        "contactField_company": "Empresa"
+        "contactField_company": "Empresa",
+        "buttonsHelpInstagram": "Botões (1 a 13); cada botão leva a uma etapa diferente. Aparecem no celular, abaixo da mensagem."
       },
       "categories": {
         "messaging": "Mensagens",
@@ -2196,7 +2202,7 @@
         },
         "send_message": {
           "label": "Enviar mensagem",
-          "blurb": "Envia uma mensagem de texto pelo WhatsApp"
+          "blurb": "Envia uma mensagem de texto"
         },
         "send_buttons": {
           "label": "Enviar botões",

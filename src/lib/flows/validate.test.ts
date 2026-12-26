@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { getFlowTemplate, listFlowTemplates } from "./templates";
 import { validateFlowForActivation, reachableFromEntry } from "./validate";
 
 const validFlow = {
@@ -545,5 +546,52 @@ describe("reachableFromEntry", () => {
     ];
     const set = reachableFromEntry("a", nodes);
     expect(set).toEqual(new Set(["a", "b"]));
+  });
+});
+
+describe("validateFlowForActivation — Instagram", () => {
+  const check = (node_type: string, config: Record<string, unknown>) =>
+    validateFlowForActivation({ ...validFlow, channel: "instagram" }, [
+      { node_key: "start", node_type: "start", config: { next_node_key: "x" } },
+      { node_key: "x", node_type, config: { next_node_key: "ho", ...config } },
+      { node_key: "ho", node_type: "handoff", config: {} },
+    ])
+      .filter((issue) => issue.severity === "error")
+      .map((issue) => issue.message)
+      .join(" ");
+  const buttons = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ reply_id: `b${i}`, title: `B${i}`, next_node_key: "ho" }));
+
+  it("accepts what Instagram sends", () => {
+    expect(check("send_message", { text: "oi" })).toBe("");
+    expect(check("send_buttons", { text: "oi", buttons: buttons(13) })).toBe("");
+    expect(check("send_media", { media_type: "document", media_url: "https://x.test/a.pdf" })).toBe("");
+  });
+
+  it("refuses what Instagram would refuse", () => {
+    expect(check("send_buttons", { text: "oi", buttons: buttons(14) })).toMatch(/Instagram aceita no máximo 13/);
+    expect(check("send_list", { text: "oi" })).toMatch(/não tem mensagem com lista/);
+    expect(check("send_message", { text: "é".repeat(501) })).toMatch(/limite do Instagram/);
+    expect(check("collect_input", { prompt_text: "a".repeat(1001), var_key: "n" })).toMatch(/limite do Instagram/);
+    expect(check("send_media", { media_type: "image", media_url: "https://x.test/a.webp" })).toMatch(/PNG ou JPG/);
+    expect(check("send_media", { media_type: "image", media_url: "https://x.test/a.png", caption: "c" })).toMatch(/legenda/);
+  });
+
+  it("keeps the WhatsApp limits as they were", () => {
+    const messages = validateFlowForActivation(validFlow, [
+      validNodes[0],
+      { node_key: "menu", node_type: "send_buttons", config: { text: "oi", buttons: buttons(4) } },
+      validNodes[2],
+    ]).map((issue) => issue.message);
+    expect(messages).toContain("O WhatsApp aceita no máximo 3 botões por mensagem.");
+  });
+
+  it.each(["whatsapp", "instagram"] as const)("has templates ready to publish on %s", (channel) => {
+    for (const { slug } of listFlowTemplates()) {
+      const template = getFlowTemplate(slug, channel)!;
+      expect(validateFlowForActivation({ ...template, channel, trigger_config: { ...template.trigger_config } },
+        template.nodes.map((node) => ({ ...node, config: { ...node.config } })))).toEqual([]);
+    }
+    expect(getFlowTemplate("constructor", channel)).toBeNull();
   });
 });

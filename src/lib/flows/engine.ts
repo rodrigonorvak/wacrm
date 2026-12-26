@@ -39,6 +39,11 @@ import {
   engineSendMedia,
   engineSendText,
 } from "./meta-send";
+import {
+  sendFlowMedia,
+  sendFlowOptions,
+  sendFlowText,
+} from "@/lib/instagram/flow-send";
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
@@ -48,6 +53,7 @@ import {
   type ConditionNodeConfig,
   type DispatchInboundInput,
   type DispatchInboundResult,
+  type FlowChannel,
   type FlowGraphNode,
   type FlowRow,
   type FlowRunRow,
@@ -91,6 +97,21 @@ export function matchReplyId(
     return null;
   }
   return null;
+}
+
+/**
+ * The option whose title was typed instead of tapped. Instagram hides the
+ * options once the person types, and does not show them on every device.
+ */
+export function matchOptionTitle(
+  node: { node_type: string; config: Record<string, unknown> },
+  text: string,
+): string | null {
+  if (node.node_type !== "send_buttons") return null;
+  const typed = text.trim().toLowerCase();
+  const cfg = node.config as unknown as SendButtonsNodeConfig;
+  const hit = cfg.buttons?.find((b) => b.title.trim().toLowerCase() === typed);
+  return hit?.next_node_key ?? null;
 }
 
 /**
@@ -393,6 +414,7 @@ async function findEntryFlow(
   accountId: string,
   message: ParsedInbound,
   isFirstInbound: boolean,
+  channel: FlowChannel,
 ): Promise<{ flow: FlowRow; version: FlowVersionRow | null } | null> {
   // A tap used to be rejected outright here, on the reasoning that
   // interactive replies are responses to existing prompts. That holds
@@ -415,7 +437,9 @@ async function findEntryFlow(
     .order("created_at", { ascending: true });
   if (error || !flows) return null;
 
-  const typed = flows as FlowRow[];
+  const typed = (flows as FlowRow[]).filter(
+    (flow) => (flow.channel ?? "whatsapp") === channel,
+  );
   const versionIds = typed
     .map((flow) => flow.published_version_id)
     .filter((id): id is string => Boolean(id));
@@ -469,13 +493,27 @@ async function findEntryFlow(
 // thread can quote the prompt the customer is replying to.
 // ============================================================
 
+/** A text of the flow, on the channel where the conversation is happening. */
+function sendText(run: FlowRunRow, text: string) {
+  const args = {
+    accountId: run.account_id,
+    userId: run.user_id,
+    conversationId: run.conversation_id!,
+    contactId: run.contact_id!,
+    text,
+  };
+  return run.channel === "instagram" ? sendFlowText(args) : engineSendText(args);
+}
+
 async function sendButtonsAndSuspend(
   db: AdminClient,
   run: FlowRunRow,
   node: FlowGraphNode,
 ): Promise<{ outcome: "advanced"; node_key: string }> {
   const cfg = node.config as unknown as SendButtonsNodeConfig;
-  const { whatsapp_message_id } = await engineSendInteractiveButtons({
+  const send =
+    run.channel === "instagram" ? sendFlowOptions : engineSendInteractiveButtons;
+  const { whatsapp_message_id } = await send({
     accountId: run.account_id,
     userId: run.user_id,
     conversationId: run.conversation_id!,
@@ -718,6 +756,20 @@ async function parkInWait(
   return { outcome: "advanced" };
 }
 
+/** Otherwise the run would stay open and swallow the person's next messages. */
+async function failSend(
+  db: AdminClient,
+  run: FlowRunRow,
+  node: FlowGraphNode,
+  err: unknown,
+): Promise<void> {
+  await logEvent(db, run.id, "error", node.node_key, {
+    reason: "send_options_failed",
+    detail: err instanceof Error ? err.message : String(err),
+  });
+  await endRun(db, run.id, "failed", "send_options_failed");
+}
+
 async function advanceFromNodeKey(
   db: AdminClient,
   run: FlowRunRow,
@@ -767,13 +819,7 @@ async function advanceFromNodeKey(
     if (node.node_type === "send_message") {
       const cfg = node.config as unknown as SendMessageNodeConfig;
       try {
-        const { whatsapp_message_id } = await engineSendText({
-          accountId: run.account_id,
-    userId: run.user_id,
-          conversationId: run.conversation_id!,
-          contactId: run.contact_id!,
-          text: interpolateVars(cfg.text, run.vars),
-        });
+        const { whatsapp_message_id } = await sendText(run, interpolateVars(cfg.text, run.vars));
         await logEvent(db, run.id, "message_sent", node.node_key, {
           node_type: "send_message",
           whatsapp_message_id,
@@ -792,7 +838,9 @@ async function advanceFromNodeKey(
     if (node.node_type === "send_media") {
       const cfg = node.config as unknown as SendMediaNodeConfig;
       try {
-        const { whatsapp_message_id } = await engineSendMedia({
+        const send =
+          run.channel === "instagram" ? sendFlowMedia : engineSendMedia;
+        const { whatsapp_message_id } = await send({
           accountId: run.account_id,
     userId: run.user_id,
           conversationId: run.conversation_id!,
@@ -825,13 +873,7 @@ async function advanceFromNodeKey(
       // wake us up via handleReplyForActiveRun's collect_input branch.
       const cfg = node.config as unknown as CollectInputNodeConfig;
       try {
-        const { whatsapp_message_id } = await engineSendText({
-          accountId: run.account_id,
-    userId: run.user_id,
-          conversationId: run.conversation_id!,
-          contactId: run.contact_id!,
-          text: interpolateVars(cfg.prompt_text, run.vars),
-        });
+        const { whatsapp_message_id } = await sendText(run, interpolateVars(cfg.prompt_text, run.vars));
         await logEvent(db, run.id, "message_sent", node.node_key, {
           node_type: "collect_input",
           whatsapp_message_id,
@@ -927,7 +969,12 @@ async function advanceFromNodeKey(
       return parkInWait(db, run, node);
     }
     if (node.node_type === "send_buttons") {
-      await sendButtonsAndSuspend(db, run, node);
+      try {
+        await sendButtonsAndSuspend(db, run, node);
+      } catch (err) {
+        await failSend(db, run, node, err);
+        return { outcome: "completed" };
+      }
       // Persist the new current_node_key via optimistic UPDATE.
       const advanced = await advanceCurrentNodeKey(
         db,
@@ -943,7 +990,12 @@ async function advanceFromNodeKey(
       return { outcome: "advanced" };
     }
     if (node.node_type === "send_list") {
-      await sendListAndSuspend(db, run, node);
+      try {
+        await sendListAndSuspend(db, run, node);
+      } catch (err) {
+        await failSend(db, run, node, err);
+        return { outcome: "completed" };
+      }
       const advanced = await advanceCurrentNodeKey(
         db,
         run.id,
@@ -1045,6 +1097,14 @@ export async function dispatchInboundToFlows(
       input.contactId,
     );
 
+    // The person is in a flow of another channel: this message is not its answer.
+    if (
+      activeRun?.conversation_id &&
+      activeRun.conversation_id !== input.conversationId
+    ) {
+      return { consumed: false, outcome: "no_match" };
+    }
+
     // Idempotency — only matters if there's already a run for this
     // contact. For new runs, the partial unique index catches duplicate
     // starts at INSERT time.
@@ -1083,6 +1143,7 @@ export async function dispatchInboundToFlows(
       input.accountId,
       input.message,
       input.isFirstInboundMessage,
+      input.channel ?? "whatsapp",
     );
     if (!entry || !entry.flow.entry_node_id) {
       return { consumed: false, outcome: "no_match" };
@@ -1150,6 +1211,12 @@ async function handleReplyForActiveRun(
       currentNode.node_type === "send_list")
   ) {
     matched = matchReplyId(currentNode, message.reply_id);
+  } else if (
+    message.kind === "text" &&
+    run.channel === "instagram" &&
+    currentNode.node_type === "send_buttons"
+  ) {
+    matched = matchOptionTitle(currentNode, message.text);
   } else if (
     message.kind === "text" &&
     currentNode.node_type === "collect_input"
@@ -1234,13 +1301,7 @@ async function handleReplyForActiveRun(
       // or var_key missing — rare). Re-send the prompt so they try again.
       const cfg = currentNode.config as unknown as CollectInputNodeConfig;
       try {
-        await engineSendText({
-          accountId: run.account_id,
-    userId: run.user_id,
-          conversationId: run.conversation_id!,
-          contactId: run.contact_id!,
-          text: interpolateVars(cfg.prompt_text, run.vars),
-        });
+        await sendText(run, interpolateVars(cfg.prompt_text, run.vars));
       } catch (err) {
         await logEvent(db, run.id, "error", currentNode.node_key, {
           reason: "reprompt_send_failed",
@@ -1282,6 +1343,7 @@ async function startNewRun(
     .from("flow_runs")
     .insert({
       flow_id: flow.id,
+      channel: flow.channel ?? "whatsapp",
       version_id: version?.id ?? null,
       // Tenancy: NOT NULL post-017. The partial unique index
       // `idx_one_active_run_per_contact` is over (account_id,
@@ -1342,7 +1404,7 @@ async function startNewRun(
 // Timed waits — called by the job worker (./jobs.ts).
 // ============================================================
 
-/** WhatsApp only accepts free-form messages this long after the customer wrote. */
+/** WhatsApp and Instagram only accept free-form messages this long after the customer wrote. */
 const REPLY_WINDOW_MS = 24 * 3_600_000;
 /** A wait held back this long by a person would sound out of place. */
 const MAX_LATE_MS = 24 * 3_600_000;

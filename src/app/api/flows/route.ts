@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole, toErrorResponse, serverError } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { loadInstagramConnection } from '@/lib/instagram/connection'
 import { getFlowTemplate } from '@/lib/flows/templates'
 
 /**
@@ -28,21 +29,39 @@ async function requireUser(): Promise<
   return { ok: true, userId: user.id, supabase }
 }
 
+/** Only how the channel stands: people who create flows may not manage connections. */
+async function instagramStatus(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<'connected' | 'reconnect' | 'off'> {
+  try {
+    const { data: profile } = await supabase
+      .from('profiles').select('account_id').eq('user_id', userId).single()
+    if (!profile?.account_id) return 'off'
+    const connection = await loadInstagramConnection(profile.account_id)
+    if (!connection?.external_account_id) return 'off'
+    return connection.status === 'reconnect' ? 'reconnect' : 'connected'
+  } catch (error) {
+    console.error('[flows] Instagram status:', (error as { message?: string })?.message ?? error)
+    return 'off'
+  }
+}
+
 export async function GET() {
   const guard = await requireUser()
   if (!guard.ok) {
     return NextResponse.json(guard.body, { status: guard.status })
   }
-  const { supabase } = guard
+  const { supabase, userId } = guard
 
-  const { data, error } = await supabase
-    .from('flows')
-    .select('*')
-    .order('created_at', { ascending: false })
+  const [{ data, error }, instagram] = await Promise.all([
+    supabase.from('flows').select('*').order('created_at', { ascending: false }),
+    instagramStatus(supabase, userId),
+  ])
   if (error) {
     return serverError(error)
   }
-  return NextResponse.json({ flows: data ?? [] })
+  return NextResponse.json({ flows: data ?? [], instagram })
 }
 
 export async function POST(request: Request) {
@@ -80,6 +99,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as
     | {
         name?: string
+        /** Fixed for the life of the flow. WhatsApp when missing. */
+        channel?: 'whatsapp' | 'instagram'
         description?: string | null
         trigger_type?: 'keyword' | 'first_inbound_message' | 'manual'
         trigger_config?: Record<string, unknown>
@@ -96,11 +117,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
   }
 
+  const channel = body.channel ?? 'whatsapp'
+  if (channel !== 'whatsapp' && channel !== 'instagram') {
+    return NextResponse.json({ error: 'Os fluxos deste canal ainda não estão disponíveis.' }, { status: 400 })
+  }
+
   const admin = supabaseAdmin()
 
   // -------- Template clone path --------
   if (body.template_slug) {
-    const template = getFlowTemplate(body.template_slug)
+    const template = getFlowTemplate(body.template_slug, channel)
     if (!template) {
       return NextResponse.json(
         { error: `Modelo desconhecido: "${body.template_slug}"` },
@@ -112,6 +138,7 @@ export async function POST(request: Request) {
       .insert({
         user_id: userId,
         account_id: accountId,
+        channel,
         name: body.name?.trim() || template.name,
         description: template.description,
         status: 'draft',
@@ -161,6 +188,7 @@ export async function POST(request: Request) {
     .insert({
       user_id: userId,
       account_id: accountId,
+      channel,
       name: body.name.trim(),
       description: body.description ?? null,
       status: 'draft',
