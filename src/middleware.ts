@@ -122,6 +122,7 @@ export async function middleware(request: NextRequest) {
     '/account-pending',
     '/account-denied',
     '/account-status',
+    '/reset-password',
     '/api/account-creation-request',
   ].some(path => request.nextUrl.pathname.startsWith(path))
   if (

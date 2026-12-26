@@ -13,8 +13,13 @@ function safeNextPath(value: string | null) {
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get('code');
+  // "Forgot my password" links also land here.
+  const isPasswordReset = requestUrl.searchParams.get('next') === '/reset-password';
+  const invalidReset = () =>
+    NextResponse.redirect(new URL('/reset-password?invalid=1', requestUrl.origin));
 
   if (!code) {
+    if (isPasswordReset) return invalidReset();
     const error =
       requestUrl.searchParams.get('error_description') ??
       requestUrl.searchParams.get('error') ??
@@ -29,12 +34,19 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.error('[auth/callback] OAuth exchange failed:', error.message);
+    if (isPasswordReset) return invalidReset();
     return NextResponse.redirect(
       new URL(
         `/login?error=${encodeURIComponent('Não foi possível concluir o login com Google')}`,
         requestUrl.origin
       )
     );
+  }
+
+  // Before the account status: opening the link can erase the old password, so
+  // whoever is still waiting for approval must be able to make a new one too.
+  if (isPasswordReset) {
+    return NextResponse.redirect(new URL('/reset-password', requestUrl.origin));
   }
 
   const { data: authUserData } = await supabase.auth.getUser();

@@ -7,7 +7,7 @@ export const RESERVED_FORM_SLUGS = new Set([
   "auth", "automations", "broadcasts", "calendar", "change-password", "contacts", "dashboard",
   "email", "f", "favicon", "flows", "forgot-password", "forms", "icon", "inbox", "join", "login",
   "logout", "monitor", "more", "celular", "contrato", "convite", "notifications", "pipelines", "politica-de-privacidade", "politica-de-servico",
-  "robots", "settings", "signup", "sitemap", "static", "www", "crm", "malybo", "suporte", "help",
+  "reset-password", "robots", "settings", "signup", "sitemap", "static", "www", "crm", "malybo", "suporte", "help",
 ]);
 
 export function slugify(text: string): string {
