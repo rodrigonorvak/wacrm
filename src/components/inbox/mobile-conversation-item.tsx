@@ -1,6 +1,7 @@
 "use client";
 
 import type { Conversation } from "@/types";
+import { ChannelIcon } from "@/components/flows/channel-icons";
 import { InitialAvatar } from "@/components/ui/initial-avatar";
 import { cn } from "@/lib/utils";
 
@@ -30,12 +31,15 @@ export function MobileConversationItem({
   name,
   emptyText,
   hasScheduledMessage,
+  showChannel,
   onSelect,
 }: {
   conversation: Conversation;
   name: string;
   emptyText: string;
   hasScheduledMessage: boolean;
+  /** Only when the company talks in more than one channel. */
+  showChannel: boolean;
   onSelect: () => void;
 }) {
   const unread = conversation.unread_count > 0;
@@ -72,7 +76,8 @@ export function MobileConversationItem({
             {shortTime(conversation.last_message_at)}
           </time>
         </span>
-        <span className="mt-1 flex items-center gap-2">
+        <span className="mt-1 flex items-center gap-1.5">
+          {showChannel && <ChannelIcon channel={conversation.channel ?? "whatsapp"} className="size-4 shrink-0 text-muted-foreground" />}
           <span className={cn("min-w-0 flex-1 truncate text-[14px]", unread ? "text-foreground" : "text-muted-foreground")}>
             {conversation.last_message_text || emptyText}
           </span>

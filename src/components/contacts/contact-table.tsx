@@ -73,7 +73,7 @@ export function ContactTable({ contacts, selected, unnamed, canEdit, onToggle, o
       .limit(1);
     if (error) toast.error("Não foi possível abrir a conversa.");
     else if (data?.[0]) router.push(`/inbox?c=${data[0].id}`);
-    else toast.info("Este contato ainda não tem conversa no WhatsApp.");
+    else toast.info("Este contato ainda não tem conversa.");
   }
 
   const picking = selected.size > 0;

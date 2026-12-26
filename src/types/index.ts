@@ -116,6 +116,8 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+  /** Who this person is outside WhatsApp (migration 117). Only in the Inbox. */
+  channel_identities?: { channel: 'instagram' | 'messenger'; username: string | null }[];
 }
 
 export interface Tag {

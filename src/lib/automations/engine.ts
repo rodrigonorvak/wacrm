@@ -615,6 +615,7 @@ async function runStep(
         .update({ assigned_agent_id: agentId })
         .eq('account_id', args.automation.account_id)
         .eq('contact_id', args.contactId)
+        .eq('channel', 'whatsapp')
       return `atribuída a ${agentId}`
     }
 
@@ -778,6 +779,7 @@ async function runStep(
         .update({ status: 'closed', updated_at: new Date().toISOString() })
         .eq('account_id', args.automation.account_id)
         .eq('contact_id', args.contactId)
+        .eq('channel', 'whatsapp')
       return 'conversa fechada'
     }
 
@@ -806,6 +808,7 @@ async function resolveConversationId(args: ExecuteArgs): Promise<string> {
     .select('id')
     .eq('account_id', args.automation.account_id)
     .eq('contact_id', args.contactId)
+    .eq('channel', 'whatsapp')
     .maybeSingle()
   if (error) throw new Error(`falha ao buscar a conversa: ${error.message}`)
   if (!data?.id && (args.triggerEvent === 'deal_stage_entered' || args.context.deal_id)) {
@@ -828,6 +831,7 @@ async function resolveConversationId(args: ExecuteArgs): Promise<string> {
       .select('id')
       .eq('account_id', args.automation.account_id)
       .eq('contact_id', args.contactId)
+      .eq('channel', 'whatsapp')
       .maybeSingle()
     if (raced?.id) return raced.id as string
     throw new Error(`não foi possível abrir a conversa: ${createErr?.message ?? 'erro desconhecido'}`)

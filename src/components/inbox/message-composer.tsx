@@ -53,9 +53,10 @@ import {
   blankButtonsPayload,
 } from "@/components/interactive/interactive-builder";
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
-import type { InteractiveMessagePayload, QuickReply } from "@/types";
+import type { Conversation, InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplies, QuickReplyEditor } from "./quick-replies";
 import { useIsPhone } from "@/hooks/use-is-phone";
+import { INSTAGRAM_TEXT_BYTES, textBytes } from "@/lib/instagram/constants";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -101,6 +102,13 @@ const PICKER_ACCEPT: Record<"image" | "video" | "document", string> = {
     "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
 };
 
+/** Instagram takes fewer formats, no captions, templates, buttons or voice notes in Ogg. */
+const INSTAGRAM_ACCEPT: typeof PICKER_ACCEPT = {
+  image: "image/png,image/jpeg",
+  video: "video/mp4",
+  document: "application/pdf",
+};
+
 interface MediaDraft {
   kind: ComposerMediaKind;
   mediaUrl: string;
@@ -112,6 +120,7 @@ interface MediaDraft {
 
 interface MessageComposerProps {
   conversationId: string;
+  channel?: Conversation["channel"];
   sessionExpired: boolean;
   onSend: (text: string, replyToId?: string) => void;
   onSendMedia: (payload: SendMediaPayload) => void;
@@ -137,6 +146,7 @@ const OPUS_ENCODER_PATH = "/opus/encoderWorker.min.js";
 
 export function MessageComposer({
   conversationId,
+  channel,
   sessionExpired,
   onSend,
   onSendMedia,
@@ -150,6 +160,8 @@ export function MessageComposer({
   const t = useTranslations("Inbox.composer");
 
   const isPhone = useIsPhone();
+  const onInstagram = channel === "instagram";
+  const accept = onInstagram ? INSTAGRAM_ACCEPT : PICKER_ACCEPT;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
@@ -245,6 +257,10 @@ export function MessageComposer({
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
     if (!trimmed || sending || sessionExpired) return;
+    if (onInstagram && textBytes(trimmed) > INSTAGRAM_TEXT_BYTES) {
+      toast.error(t("instagramTooLong"));
+      return;
+    }
 
     setSending(true);
     try {
@@ -256,7 +272,7 @@ export function MessageComposer({
     } finally {
       setSending(false);
     }
-  }, [text, sending, sessionExpired, onSend, replyTo?.id]);
+  }, [text, sending, sessionExpired, onInstagram, onSend, replyTo?.id, t]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -347,6 +363,10 @@ export function MessageComposer({
   const handlePickQuickReply = useCallback(
     (qr: QuickReply) => {
       setQuickReplyOpen(false);
+      if (onInstagram && qr.kind === "interactive") {
+        toast.error(t("instagramNoButtons"));
+        return;
+      }
       if (qr.kind === "interactive" && qr.interactive_payload) {
         openInteractiveBuilder(qr.interactive_payload);
         return;
@@ -366,7 +386,7 @@ export function MessageComposer({
         }
       });
     },
-    [openInteractiveBuilder, adjustHeight],
+    [openInteractiveBuilder, adjustHeight, onInstagram, t],
   );
 
   // Upload a captured file to chat-media and stage it as a draft.
@@ -402,9 +422,15 @@ export function MessageComposer({
 
   const handlePicked = useCallback(
     (kind: "image" | "video" | "document", file: File | undefined) => {
-      if (file) void stageUpload(kind, file);
+      if (!file) return;
+      // The file window lets people pick "all files".
+      if (onInstagram && !INSTAGRAM_ACCEPT[kind].split(",").includes(file.type)) {
+        toast.error(t("instagramFormat"));
+        return;
+      }
+      void stageUpload(kind, file);
     },
-    [stageUpload],
+    [stageUpload, onInstagram, t],
   );
 
   // ---- Voice recording (client-side Ogg/Opus, no server transcode) ---
@@ -524,6 +550,8 @@ export function MessageComposer({
 
   // ---- Render --------------------------------------------------------
 
+  const showSend = onInstagram || !!text.trim();
+
   return (
     <div className="shrink-0 border-t border-border bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:border-0 max-lg:bg-[var(--m-sheet)] max-lg:px-2 max-lg:py-2 max-lg:pb-[calc(8px+env(safe-area-inset-bottom))]">
       {replyTo && (
@@ -538,9 +566,9 @@ export function MessageComposer({
       {sessionExpired && !isPhone && (
         <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2">
           <p className="text-xs text-amber-400">
-            {t("sessionExpiredHint")}
+            {t(onInstagram ? "instagramExpiredHint" : "sessionExpiredHint")}
           </p>
-          <Button
+          {!onInstagram && <Button
             variant="ghost"
             size="sm"
             className="h-7 text-xs text-amber-400 hover:text-amber-300"
@@ -548,7 +576,7 @@ export function MessageComposer({
           >
             <LayoutTemplate className="mr-1 h-3 w-3" />
             {t("templates")}
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -556,7 +584,7 @@ export function MessageComposer({
       <input
         ref={imageInputRef}
         type="file"
-        accept={PICKER_ACCEPT.image}
+        accept={accept.image}
         className="hidden"
         onChange={(e) => {
           handlePicked("image", e.target.files?.[0]);
@@ -566,7 +594,7 @@ export function MessageComposer({
       <input
         ref={videoInputRef}
         type="file"
-        accept={PICKER_ACCEPT.video}
+        accept={accept.video}
         className="hidden"
         onChange={(e) => {
           handlePicked("video", e.target.files?.[0]);
@@ -576,7 +604,7 @@ export function MessageComposer({
       <input
         ref={documentInputRef}
         type="file"
-        accept={PICKER_ACCEPT.document}
+        accept={accept.document}
         className="hidden"
         onChange={(e) => {
           handlePicked("document", e.target.files?.[0]);
@@ -589,6 +617,7 @@ export function MessageComposer({
           draft={draft}
           busy={busy}
           readOnly={readOnly}
+          canCaption={draft.kind !== "audio" && !onInstagram}
           onCaptionChange={setCaption}
           onDiscard={discardDraft}
           onSend={sendDraft}
@@ -619,14 +648,16 @@ export function MessageComposer({
         </div>
       ) : isPhone && sessionExpired && !readOnly ? (
         <div className="px-2 pt-1 pb-1 text-center">
-          <p className="mb-2.5 text-[13.5px] leading-snug text-muted-foreground">{t("sessionExpiredHint")}</p>
-          <button
-            type="button"
-            onClick={onOpenTemplates}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-white active:opacity-80"
-          >
-            <LayoutTemplate className="size-5" /> Escolher modelo
-          </button>
+          <p className="mb-2.5 text-[13.5px] leading-snug text-muted-foreground">{t(onInstagram ? "instagramExpiredHint" : "sessionExpiredHint")}</p>
+          {!onInstagram && (
+            <button
+              type="button"
+              onClick={onOpenTemplates}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-white active:opacity-80"
+            >
+              <LayoutTemplate className="size-5" /> Escolher modelo
+            </button>
+          )}
         </div>
       ) : isPhone ? (
         <div className="flex min-w-0 items-end gap-1.5">
@@ -647,9 +678,9 @@ export function MessageComposer({
               <DropdownMenuItem onClick={() => imageInputRef.current?.click()}><ImageIcon /> {t("photo")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => videoInputRef.current?.click()}><Video /> {t("video")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => documentInputRef.current?.click()}><FileText /> {t("document")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenTemplates}><LayoutTemplate /> {t("templates")}</DropdownMenuItem>
+              {!onInstagram && <DropdownMenuItem onClick={onOpenTemplates}><LayoutTemplate /> {t("templates")}</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}><Zap /> {t("quickReplies")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openInteractiveBuilder()}><MessageSquareDashed /> {t("interactiveMessage")}</DropdownMenuItem>
+              {!onInstagram && <DropdownMenuItem onClick={() => openInteractiveBuilder()}><MessageSquareDashed /> {t("interactiveMessage")}</DropdownMenuItem>}
               <DropdownMenuItem disabled={drafting} onClick={handleDraft}><Sparkles /> {t("draftWithAI")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -666,10 +697,10 @@ export function MessageComposer({
           />
           <button
             type="button"
-            onClick={() => (text.trim() ? handleSend() : void startRecording())}
-            disabled={text.trim() ? readOnly || sending : inputsDisabled || busy}
-            aria-label={text.trim() ? t("send") : t("voiceNote")}
-            data-send={text.trim() ? "true" : undefined}
+            onClick={() => (showSend ? handleSend() : void startRecording())}
+            disabled={showSend ? readOnly || sending || !text.trim() : inputsDisabled || busy}
+            aria-label={showSend ? t("send") : t("voiceNote")}
+            data-send={showSend ? "true" : undefined}
             className="m-composer-action relative flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white disabled:opacity-50"
           >
             <Mic className="size-5" />
@@ -711,10 +742,12 @@ export function MessageComposer({
                   <FileText className="mr-2 h-4 w-4" />
                   {t("document")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void startRecording()}>
-                  <Mic className="mr-2 h-4 w-4" />
-                  {t("voiceNote")}
-                </DropdownMenuItem>
+                {!onInstagram && (
+                  <DropdownMenuItem onClick={() => void startRecording()}>
+                    <Mic className="mr-2 h-4 w-4" />
+                    {t("voiceNote")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -727,7 +760,7 @@ export function MessageComposer({
                 readOnly
                   ? t("readOnlyPlaceholder")
                   : sessionExpired
-                    ? t("sessionExpiredPlaceholder")
+                    ? t(onInstagram ? "instagramExpiredPlaceholder" : "sessionExpiredPlaceholder")
                     : t("typeMessagePlaceholder")
               }
               disabled={sessionExpired || readOnly}
@@ -754,7 +787,7 @@ export function MessageComposer({
           <div className="flex items-center gap-1 border-t border-border/70 pt-1.5 pl-11">
             {/* Interactive messages, templates and AI drafting stay available
                 without competing for the message field's width. */}
-            <DropdownMenu>
+            {!onInstagram && <DropdownMenu>
               <DropdownMenuTrigger
                 disabled={inputsDisabled}
                 title={
@@ -774,7 +807,7 @@ export function MessageComposer({
                   {t("interactiveMessage")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu>}
 
             <GatedButton
               variant="ghost"
@@ -789,7 +822,7 @@ export function MessageComposer({
               <Zap className="h-4 w-4" />
             </GatedButton>
 
-            <GatedButton
+            {!onInstagram && <GatedButton
               variant="ghost"
               size="sm"
               canAct={!readOnly}
@@ -799,7 +832,7 @@ export function MessageComposer({
               onClick={onOpenTemplates}
             >
               <LayoutTemplate className="h-4 w-4" />
-            </GatedButton>
+            </GatedButton>}
 
             <GatedButton
               variant="ghost"
@@ -871,6 +904,7 @@ function MediaDraftPreview({
   draft,
   busy,
   readOnly,
+  canCaption,
   onCaptionChange,
   onDiscard,
   onSend,
@@ -879,6 +913,7 @@ function MediaDraftPreview({
   draft: MediaDraft;
   busy: boolean;
   readOnly: boolean;
+  canCaption: boolean;
   onCaptionChange: (caption: string) => void;
   onDiscard: () => void;
   onSend: () => void;
@@ -920,7 +955,7 @@ function MediaDraftPreview({
       </div>
 
       <div className="mt-2 flex items-end gap-2">
-        {draft.kind !== "audio" && (
+        {canCaption && (
           <input
             value={draft.caption}
             maxLength={MEDIA_CAPTION_MAX}
@@ -943,7 +978,7 @@ function MediaDraftPreview({
           onClick={onSend}
           className={cn(
             "h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40",
-            draft.kind === "audio" && "ml-auto",
+            !canCaption && "ml-auto",
           )}
         >
           <Send className="h-4 w-4" />

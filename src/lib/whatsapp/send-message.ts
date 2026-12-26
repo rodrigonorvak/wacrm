@@ -39,6 +39,7 @@ import {
 } from '@/lib/whatsapp/interactive';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { InstagramSendError, sendInstagramMessage } from '@/lib/instagram/send';
 import { onAgentReplied } from '@/lib/automations/lead-silence';
 import {
   sanitizePhoneForMeta,
@@ -251,6 +252,9 @@ export async function sendMessageToConversation(
   }
 
   const contact = conversation.contact;
+  if (conversation.channel === 'instagram' && contact) {
+    return sendOnInstagram(db, accountId, params, contact.id);
+  }
   if (!contact?.phone) {
     throw new SendMessageError(
       'bad_request',
@@ -587,4 +591,85 @@ export async function sendMessageToConversation(
   }
 
   return { messageId: messageRecord.id, whatsappMessageId: waMessageId, stageMoveWarning };
+}
+
+/** The Instagram side of the core: same checks, saving and hand-over. */
+async function sendOnInstagram(
+  db: SupabaseClient,
+  accountId: string,
+  params: SendMessageParams,
+  contactId: string
+): Promise<SendMessageResult> {
+  const { conversationId, crmAgentUserId, automated, messageType, mediaUrl, replyToMessageId } = params;
+  const contentText = params.contentText ?? null;
+
+  let replyToMid: string | undefined;
+  if (replyToMessageId) {
+    const { data: parent, error } = await db
+      .from('messages')
+      .select('message_id')
+      .eq('id', replyToMessageId)
+      .eq('conversation_id', conversationId)
+      .maybeSingle();
+    if (error || !parent) {
+      throw new SendMessageError('bad_request', 'A mensagem respondida não foi encontrada nesta conversa', 400);
+    }
+    replyToMid = parent.message_id?.split('#')[0];
+  }
+
+  let mid: string;
+  try {
+    mid = await sendInstagramMessage(accountId, contactId, { messageType, contentText, mediaUrl, replyToMid });
+  } catch (err) {
+    if (err instanceof InstagramSendError) throw new SendMessageError(err.code, err.message, err.status);
+    throw err;
+  }
+
+  // Instagram also reports what the CRM sent. If that notice came first, this
+  // takes its place instead of failing as a duplicate.
+  const admin = supabaseAdmin();
+  const { data: saved, error: saveError } = await admin
+    .from('messages')
+    .upsert(
+      {
+        conversation_id: conversationId,
+        sender_type: automated ? 'bot' : 'agent',
+        sent_from_phone: false,
+        content_type: messageType,
+        content_text: contentText,
+        media_url: mediaUrl || null,
+        message_id: mid,
+        status: 'sent',
+        reply_to_message_id: replyToMessageId || null,
+      },
+      { onConflict: 'conversation_id,message_id' }
+    )
+    .select('id')
+    .single();
+  if (saveError) {
+    console.error('[send-message] Instagram message sent but not saved:', saveError.message);
+    throw new SendMessageError('db_error', 'Mensagem enviada pelo Instagram, mas não salva no CRM.', 500);
+  }
+
+  const now = new Date().toISOString();
+  await admin
+    .from('conversations')
+    .update({ last_message_text: contentText || `[${messageType}]`, last_message_at: now, updated_at: now })
+    .eq('id', conversationId)
+    .eq('account_id', accountId);
+
+  let stageMoveWarning: string | undefined;
+  if (crmAgentUserId) {
+    await pauseAutomationForAgent(admin, accountId, conversationId);
+    const { error } = await admin.rpc('automation_move_deal_on_crm_reply', {
+      p_account_id: accountId,
+      p_conversation_id: conversationId,
+      p_actor_user_id: crmAgentUserId,
+    });
+    if (error) {
+      stageMoveWarning = error.message;
+      console.error('[send-message] CRM reply pipeline move failed:', error.message);
+    }
+  }
+  return { messageId: saved.id, whatsappMessageId: mid, stageMoveWarning };
 }

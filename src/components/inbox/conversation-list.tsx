@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   CONVERSATION_SELECT,
+  instagramHandle,
   matchesContactFilters,
   normalizeConversations,
 } from "@/lib/inbox/conversations";
@@ -14,6 +15,7 @@ import { useScheduledContacts } from "@/hooks/use-scheduled-contacts";
 import { AdSourceBadge } from "./ad-source-badge";
 import { MobileConversationItem } from "./mobile-conversation-item";
 import { useIsPhone } from "@/hooks/use-is-phone";
+import { ChannelIcon, type FlowChannel } from "@/components/flows/channel-icons";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { inboxDateLocale } from "@/lib/inbox/date-locale";
@@ -54,6 +56,12 @@ const STATUS_COLORS: Record<ConversationStatus, string> = {
 
 
 
+const CHANNEL_NAMES: Record<FlowChannel, string> = {
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  messenger: "Messenger",
+};
+
 type InboxFilter = ConversationStatus | "all" | "unread" | "scheduled";
 
 export function ConversationList({
@@ -88,6 +96,12 @@ export function ConversationList({
   const [tags, setTags] = useState<Tag[]>(() => getCachedInboxTags(accountId) ?? []);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
+  const [selectedChannel, setSelectedChannel] = useState<FlowChannel | null>(null);
+  // Channels with conversations. With only one there is nothing to tell apart.
+  const channels = useMemo(() => {
+    const used = new Set(conversations.map((c) => c.channel ?? "whatsapp"));
+    return (Object.keys(CHANNEL_NAMES) as FlowChannel[]).filter((c) => used.has(c));
+  }, [conversations]);
 
   // Keep the latest callback in a ref so the fetch effect below can
   // have a stable, empty-dep identity. Previously the fetch useCallback
@@ -202,18 +216,23 @@ export function ConversationList({
       );
     }
 
+    if (selectedChannel) {
+      result = result.filter((c) => (c.channel ?? "whatsapp") === selectedChannel);
+    }
+
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter((c) => {
         const name = c.contact?.name?.toLowerCase() ?? "";
         const phone = c.contact?.phone?.toLowerCase() ?? "";
         const lastMsg = c.last_message_text?.toLowerCase() ?? "";
-        return name.includes(q) || phone.includes(q) || lastMsg.includes(q);
+        const handle = instagramHandle(c.contact)?.toLowerCase() ?? "";
+        return name.includes(q) || phone.includes(q) || handle.includes(q) || lastMsg.includes(q);
       });
     }
 
     return result;
-  }, [conversations, filter, search, selectedTagIds, selectedCompany, scheduledContacts]);
+  }, [conversations, filter, search, selectedTagIds, selectedCompany, selectedChannel, scheduledContacts]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -265,7 +284,7 @@ export function ConversationList({
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="Mais filtros" className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-[var(--m-tile)] text-foreground active:scale-95 lg:hidden">
               <SlidersHorizontal className="size-[19px]" strokeWidth={1.9} />
-              {(hasContactFilters || ["scheduled", "open", "closed"].includes(filter)) && (
+              {(hasContactFilters || selectedChannel || ["scheduled", "open", "closed"].includes(filter)) && (
                 <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-[var(--m-tile)]" />
               )}
             </DropdownMenuTrigger>
@@ -283,6 +302,25 @@ export function ConversationList({
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuGroup>
+              {channels.length > 1 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("channel")}</DropdownMenuLabel>
+                    {channels.map((channel) => (
+                      <DropdownMenuCheckboxItem
+                        key={channel}
+                        checked={selectedChannel === channel}
+                        onCheckedChange={(checked) => setSelectedChannel(checked ? channel : null)}
+                        className="min-h-11 rounded-xl"
+                      >
+                        <ChannelIcon channel={channel} className="size-5 text-muted-foreground" />
+                        {CHANNEL_NAMES[channel]}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              )}
               {tags.length > 0 && (
                 <>
                   <DropdownMenuSeparator />
@@ -362,6 +400,38 @@ export function ConversationList({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {channels.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  "inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-muted",
+                  selectedChannel ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {selectedChannel ? CHANNEL_NAMES[selectedChannel] : t("channel")}
+                <ChevronDown className="h-3 w-3" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => setSelectedChannel(null)}
+                  className={cn("text-sm", !selectedChannel && "text-primary")}
+                >
+                  {t("allChannels")}
+                </DropdownMenuItem>
+                {channels.map((channel) => (
+                  <DropdownMenuItem
+                    key={channel}
+                    onClick={() => setSelectedChannel(channel)}
+                    className={cn("text-sm", selectedChannel === channel && "text-primary")}
+                  >
+                    <ChannelIcon channel={channel} className="size-4" />
+                    {CHANNEL_NAMES[channel]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           {tags.length > 0 && (
             <DropdownMenu>
@@ -514,6 +584,7 @@ export function ConversationList({
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
                 t={t}
+                showChannel={channels.length > 1}
                 hasScheduledMessage={!!conv.contact_id && scheduledContacts.has(conv.contact_id)}
               />
             ))}
@@ -530,6 +601,7 @@ interface ConversationItemProps {
   onSelect: (conversation: Conversation) => void;
   t: ReturnType<typeof useTranslations>;
   hasScheduledMessage: boolean;
+  showChannel: boolean;
 }
 
 function ConversationItem({
@@ -538,10 +610,12 @@ function ConversationItem({
   onSelect,
   t,
   hasScheduledMessage,
+  showChannel,
 }: ConversationItemProps) {
   const tScheduled = useTranslations("ScheduledMessages");
   const locale = useLocale();
   const contact = conversation.contact;
+  const channel = conversation.channel ?? "whatsapp";
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
 
@@ -565,6 +639,7 @@ function ConversationItem({
         name={displayName}
         emptyText={t("noMessagesYet")}
         hasScheduledMessage={hasScheduledMessage}
+        showChannel={showChannel}
         onSelect={handleClick}
       />
     );
@@ -594,8 +669,13 @@ function ConversationItem({
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
-            {displayName}
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+            {showChannel && (
+              <span role="img" aria-label={CHANNEL_NAMES[channel]} title={CHANNEL_NAMES[channel]} className="shrink-0 text-muted-foreground">
+                <ChannelIcon channel={channel} className="size-3.5" />
+              </span>
+            )}
+            <span className="truncate">{displayName}</span>
           </span>
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>

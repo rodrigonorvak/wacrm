@@ -11,20 +11,22 @@ import { useIsMaster } from '@/hooks/use-is-master';
 import { MetaAdsConnection, metaAdsStatus, useMetaAds } from '@/components/ads/meta-ads-connection';
 import { companyHeaders } from '@/lib/company-header';
 import { cn } from '@/lib/utils';
-import { AsaasLogo, AutentiqueLogo, MetaLogo, WhatsAppLogo } from './brand-logos';
+import { AsaasLogo, AutentiqueLogo, InstagramLogo, MetaLogo, WhatsAppLogo } from './brand-logos';
 import { AsaasPlugin, AutentiquePlugin } from './contract-plugins';
+import { InstagramPlugin } from './instagram-plugin';
 import { MetaIntegrations } from './meta-integrations';
 import { PluginScreen } from './plugin-screen';
 import { SettingsPanelHead } from './settings-panel-head';
 import { SettingsBlock } from './settings-row';
 import { WhatsAppPlugin } from './whatsapp-plugin';
 
-type PluginId = 'whatsapp' | 'meta-ads' | 'meta' | 'asaas' | 'autentique';
+type PluginId = 'whatsapp' | 'instagram' | 'meta-ads' | 'meta' | 'asaas' | 'autentique';
 /** "new" = never connected. null = could not tell, so nothing is claimed. */
 type PluginState = { kind: 'on' | 'attention' | 'new'; detail?: string } | null;
 
 const PLUGINS: { id: PluginId; name: string; description: string; logo: (props: { className?: string }) => ReactNode }[] = [
   { id: 'whatsapp', name: 'WhatsApp', description: 'Receba e responda as conversas dentro do CRM.', logo: WhatsAppLogo },
+  { id: 'instagram', name: 'Instagram', description: 'Responda as mensagens diretas do Instagram dentro do CRM.', logo: InstagramLogo },
   { id: 'meta-ads', name: 'Meta Ads', description: 'Veja investimento, leads e conversas das campanhas.', logo: MetaLogo },
   { id: 'meta', name: 'Meta: leads e conversões', description: 'Traga leads dos formulários e devolva as vendas para a Meta.', logo: MetaLogo },
 ];
@@ -43,6 +45,14 @@ async function whatsappState(accountId: string | null): Promise<PluginState> {
   if (!data) return null;
   if (data.connected) return { kind: 'on', detail: data.phone_info?.display_phone_number };
   return { kind: data.reason === 'no_config' || data.reason === 'no_account' ? 'new' : 'attention' };
+}
+
+async function instagramState(accountId: string | null): Promise<PluginState> {
+  const data = await getJson('/api/integrations/instagram', accountId);
+  if (!data) return null;
+  if (!data.connection) return { kind: 'new' };
+  if (data.connection.status === 'connected') return { kind: 'on', detail: `@${data.connection.username}` };
+  return { kind: 'attention', detail: data.connection.status === 'choosing' ? 'Escolha a conta' : undefined };
 }
 
 async function metaAdsState(accountId: string | null): Promise<PluginState> {
@@ -81,6 +91,7 @@ export function PluginsPanel() {
     if (!listOpen) return;
     loadWhatsApp();
     loadMetaAds();
+    void instagramState(accountId).then((state) => put('instagram', state));
     if (isSupportSession) return;
     void metaState().then((state) => put('meta', state));
     if (!isMaster) return;
@@ -90,11 +101,12 @@ export function PluginsPanel() {
       put('asaas', from(!!data?.asaas_key_saved, data?.asaas_env !== 'production'));
       put('autentique', from(!!data?.autentique_key_saved, !!data?.autentique_sandbox));
     });
-  }, [listOpen, isMaster, isSupportSession, loadWhatsApp, loadMetaAds, put]);
+  }, [listOpen, isMaster, isSupportSession, accountId, loadWhatsApp, loadMetaAds, put]);
 
   const back = () => router.push('/settings?tab=plugins', { scroll: false });
 
   if (open === 'whatsapp') return <WhatsAppPlugin onBack={back} onChanged={loadWhatsApp} />;
+  if (open === 'instagram') return <InstagramPlugin onBack={back} />;
   if (open === 'meta-ads') return <MetaAdsPlugin onBack={back} />;
   if (open === 'meta' && !isSupportSession) return <MetaIntegrations onBack={back} />;
   if (open === 'asaas' && isMaster) return <AsaasPlugin onBack={back} />;

@@ -36,6 +36,7 @@ interface MetaApp {
   config_id: string | null;
   ads_config_id: string | null;
   ads_manage_config_id: string | null;
+  instagram_config_id: string | null;
   redirect_uri: string | null;
   instagram_app_id: string | null;
   webhook_verify_token: string | null;
@@ -52,6 +53,7 @@ interface FormState {
   config_id: string;
   ads_config_id: string;
   ads_manage_config_id: string;
+  instagram_config_id: string;
   redirect_uri: string;
   instagram_app_id: string;
   webhook_verify_token: string;
@@ -67,6 +69,7 @@ const emptyForm = (origin: string): FormState => ({
   config_id: '',
   ads_config_id: '',
   ads_manage_config_id: '',
+  instagram_config_id: '',
   redirect_uri: origin,
   instagram_app_id: '',
   webhook_verify_token: '',
@@ -115,6 +118,7 @@ export function PlatformAppsSettings() {
       config_id: app.config_id ?? '',
       ads_config_id: app.ads_config_id ?? '',
       ads_manage_config_id: app.ads_manage_config_id ?? '',
+      instagram_config_id: app.instagram_config_id ?? '',
       redirect_uri: app.redirect_uri ?? '',
       instagram_app_id: app.instagram_app_id ?? '',
       webhook_verify_token: app.webhook_verify_token ?? '',
@@ -177,7 +181,7 @@ export function PlatformAppsSettings() {
     <div>
       <SettingsPanelHead
         title="Apps"
-        description="O app da Meta que liga o WhatsApp e os anúncios de todas as contas."
+        description="O app da Meta que liga o WhatsApp, o Instagram e os anúncios de todas as contas."
         action={
           <Button onClick={openNew}>
             <Plus className="size-4" />
@@ -226,10 +230,19 @@ export function PlatformAppsSettings() {
             </ul>
           )}
         </SettingsBlock>
-        <SettingsBlock title="Endereço do webhook" description="Cole no app da Meta, em Webhooks.">
-          <code className="block rounded-2xl bg-field px-4 py-3 text-sm text-foreground wrap-anywhere">
-            {origin}/api/whatsapp/webhook
-          </code>
+        <SettingsBlock title="Endereços para o app da Meta" description="Cole cada um no lugar indicado do app.">
+          <dl className="space-y-4">
+            {[
+              ['Webhook do WhatsApp', '/api/whatsapp/webhook'],
+              ['Webhook do Instagram', '/api/instagram/webhook'],
+              ['Redirecionamento do login do Instagram', '/api/integrations/instagram/callback'],
+            ].map(([label, path]) => (
+              <div key={path}>
+                <dt className="mb-1.5 text-sm text-muted-foreground">{label}</dt>
+                <dd className="rounded-2xl bg-field px-4 py-3 font-mono text-sm text-foreground wrap-anywhere">{origin}{path}</dd>
+              </div>
+            ))}
+          </dl>
         </SettingsBlock>
       </div>
 
@@ -269,6 +282,9 @@ export function PlatformAppsSettings() {
             </Field>
             <Field label="Config ID de gestão de anúncios (só a Central)" className="sm:col-span-2">
               <Input value={form.ads_manage_config_id} onChange={set('ads_manage_config_id')} inputMode="numeric" />
+            </Field>
+            <Field label="Config ID do Instagram" className="sm:col-span-2">
+              <Input value={form.instagram_config_id} onChange={set('instagram_config_id')} inputMode="numeric" />
             </Field>
             <Field label="App Secret" className="sm:col-span-2">
               <Input

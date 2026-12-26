@@ -141,7 +141,7 @@ beforeEach(() => {
   h.db = {
     whatsapp_config: [{ phone_number_id: 'pn-1', account_id: 'acc', user_id: 'owner', access_token: 't' }],
     contacts: [{ id: 'c1', account_id: 'acc', phone: '5511988887777', name: 'Enio' }],
-    conversations: [{ id: 'v1', account_id: 'acc', contact_id: 'c1', unread_count: 2 }],
+    conversations: [{ id: 'v1', account_id: 'acc', contact_id: 'c1', channel: 'whatsapp', unread_count: 2 }],
     messages: [],
     flow_runs: [{ id: 'f1', account_id: 'acc', contact_id: 'c1', status: 'active' }],
   }

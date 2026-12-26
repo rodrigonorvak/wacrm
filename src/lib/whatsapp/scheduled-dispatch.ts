@@ -60,7 +60,7 @@ async function processSchedule(db: SupabaseClient, row: Schedule) {
     }
 
     let conversation = await db.from('conversations').select('id')
-      .eq('account_id', row.account_id).eq('contact_id', row.contact_id).maybeSingle();
+      .eq('account_id', row.account_id).eq('contact_id', row.contact_id).eq('channel', 'whatsapp').maybeSingle();
     if (conversation.error) throw new Error('conversation_lookup_failed');
     if (!conversation.data) {
       const created = await db.from('conversations').insert({
@@ -68,7 +68,7 @@ async function processSchedule(db: SupabaseClient, row: Schedule) {
       }).select('id').single();
       if (created.error) {
         conversation = await db.from('conversations').select('id')
-          .eq('account_id', row.account_id).eq('contact_id', row.contact_id).maybeSingle();
+          .eq('account_id', row.account_id).eq('contact_id', row.contact_id).eq('channel', 'whatsapp').maybeSingle();
         if (conversation.error || !conversation.data) throw new Error('conversation_creation_failed');
       } else {
         conversation = created;

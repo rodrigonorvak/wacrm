@@ -97,7 +97,8 @@ export async function fetchLeadContactBundle(supabase: Supabase, contactId: stri
       .from("conversations")
       .select("id")
       .eq("contact_id", contactId)
-      .order("created_at", { ascending: true })
+      // The lead can talk in more than one channel: show the latest one.
+      .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle(),
   ]);

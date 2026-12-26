@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { Message, MessageReaction } from "@/types";
+import type { Conversation, Message, MessageReaction } from "@/types";
 import {
   Clock,
   Check,
@@ -28,6 +28,7 @@ import { useTranslations } from "next-intl";
 
 interface MessageBubbleProps {
   message: Message;
+  channel?: Conversation["channel"];
   /** Pre-computed quote info for messages that reply to another. */
   reply?: { authorLabel: string; preview: string } | null;
   reactions?: MessageReaction[];
@@ -221,6 +222,7 @@ function MessageContent({
 
 export function MessageBubble({
   message,
+  channel,
   reply,
   reactions,
   currentUserId,
@@ -273,9 +275,9 @@ export function MessageBubble({
             </span>
           )}
           {message.sent_from_phone && (
-            <span title={t("sentFromPhone")} className="inline-flex text-muted-foreground">
+            <span title={t(channel === "instagram" ? "sentOutside" : "sentFromPhone")} className="inline-flex text-muted-foreground">
               <Smartphone className="h-3 w-3" aria-hidden="true" />
-              <span className="sr-only">{t("sentFromPhone")}</span>
+              <span className="sr-only">{t(channel === "instagram" ? "sentOutside" : "sentFromPhone")}</span>
             </span>
           )}
           <span className="text-[10px] text-muted-foreground max-lg:text-[11px]">

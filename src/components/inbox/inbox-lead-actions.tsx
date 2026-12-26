@@ -39,6 +39,8 @@ interface InboxDeal {
 }
 
 interface InboxLeadActionsProps {
+  /** Scheduled messages only go out through WhatsApp. */
+  canSchedule?: boolean;
   contactId: string;
   contactName?: string | null;
   onDealUpdated?: () => void;
@@ -56,7 +58,7 @@ type DealRow = Omit<InboxDeal, "labels"> & {
   deal_label_links?: { label: DealLabel | null }[];
 };
 
-export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpenScripts, sheet }: InboxLeadActionsProps) {
+export function InboxLeadActions({ contactId, contactName, canSchedule = true, onDealUpdated, onOpenScripts, sheet }: InboxLeadActionsProps) {
   const t = useTranslations("Inbox.leadActions");
   const tScheduled = useTranslations("ScheduledMessages");
   const { accountId } = useAuth();
@@ -247,9 +249,11 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
                 <BookOpenText className="size-5 text-muted-foreground" /> Script de atendimento
               </button>
             )}
-            <button type="button" onClick={() => { sheet.onOpenChange(false); setScheduledMessageOpen(true); }} className={SHEET_ROW}>
-              <CalendarClock className="size-5 text-muted-foreground" /> {tScheduled("title")}
-            </button>
+            {canSchedule && (
+              <button type="button" onClick={() => { sheet.onOpenChange(false); setScheduledMessageOpen(true); }} className={SHEET_ROW}>
+                <CalendarClock className="size-5 text-muted-foreground" /> {tScheduled("title")}
+              </button>
+            )}
             {!loadingDeals && deals.length > 0 && (
               <>
                 <button type="button" onClick={() => chooseAction("stage")} disabled={!canEdit} className={SHEET_ROW}>
@@ -280,17 +284,19 @@ export function InboxLeadActions({ contactId, contactName, onDealUpdated, onOpen
                 <BookOpenText className="size-4 text-primary" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setScheduledMessageOpen(true);
-              }}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-md hover:bg-muted"
-            >
-              <span>{tScheduled("title")}</span>
-              <CalendarClock className="size-4 text-blue-600" />
-            </button>
+            {canSchedule && (
+              <button
+                type="button"
+                onClick={() => {
+                  setExpanded(false);
+                  setScheduledMessageOpen(true);
+                }}
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-md hover:bg-muted"
+              >
+                <span>{tScheduled("title")}</span>
+                <CalendarClock className="size-4 text-blue-600" />
+              </button>
+            )}
             {!loadingDeals && deals.length > 0 && (
               <>
                 <button

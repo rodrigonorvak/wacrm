@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { InstagramSendError, sendInstagramReaction } from '@/lib/instagram/send';
 import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { sendReactionMessage } from '@/lib/whatsapp/meta-api';
@@ -59,14 +61,14 @@ export async function POST(request: Request) {
       // No Meta ID yet — usually a sending/failed agent message. We can't
       // tell Meta to react to a message it never received.
       return NextResponse.json(
-        { error: 'Não é possível reagir a uma mensagem que não foi enviada ao WhatsApp' },
+        { error: 'Não é possível reagir a uma mensagem que não foi enviada' },
         { status: 400 },
       );
     }
 
     const { data: conversation, error: convError } = await supabase
       .from('conversations')
-      .select('id, account_id, contact:contacts(phone)')
+      .select('id, account_id, contact_id, channel, contact:contacts(phone)')
       .eq('id', targetMessage.conversation_id)
       .eq('account_id', accountId)
       .maybeSingle();
@@ -76,6 +78,19 @@ export async function POST(request: Request) {
         { error: 'Conversa não encontrada' },
         { status: 404 },
       );
+    }
+
+    const onInstagram = conversation.channel === 'instagram';
+    if (onInstagram) {
+      try {
+        await sendInstagramReaction(accountId, conversation.contact_id, targetMessage.message_id, emoji);
+      } catch (err) {
+        if (err instanceof InstagramSendError) {
+          return NextResponse.json({ error: err.message }, { status: err.status });
+        }
+        throw err;
+      }
+      return await saveReaction(supabase, targetMessage, userId, emoji, 'Instagram');
     }
 
     const contact = Array.isArray(conversation.contact)
@@ -123,50 +138,60 @@ export async function POST(request: Request) {
       );
     }
 
-    // Mirror into DB. Empty emoji = removal.
-    if (emoji === '') {
-      const { error: delError } = await supabase
-        .from('message_reactions')
-        .delete()
-        .eq('message_id', targetMessage.id)
-        .eq('actor_type', 'agent')
-        .eq('actor_id', userId);
-
-      if (delError) {
-        console.error('[whatsapp/react] DB delete failed:', delError.message);
-        return NextResponse.json(
-          { error: 'A reação foi removida no WhatsApp, mas não foi atualizada no CRM' },
-          { status: 500 },
-        );
-      }
-    } else {
-      // Upsert. The unique constraint (message_id, actor_type, actor_id)
-      // lets us swap emoji in a single statement.
-      const { error: upsertError } = await supabase.from('message_reactions').upsert(
-        {
-          message_id: targetMessage.id,
-          conversation_id: targetMessage.conversation_id,
-          actor_type: 'agent',
-          actor_id: userId,
-          emoji,
-        },
-        { onConflict: 'message_id,actor_type,actor_id' },
-      );
-
-      if (upsertError) {
-        console.error('[whatsapp/react] DB upsert failed:', upsertError.message);
-        return NextResponse.json(
-          { error: 'A reação foi enviada ao WhatsApp, mas não foi salva no CRM' },
-          { status: 500 },
-        );
-      }
-    }
-
-    return NextResponse.json({ success: true });
+    return await saveReaction(supabase, targetMessage, userId, emoji, 'WhatsApp');
   } catch (error) {
     // requireRole throws Unauthorized/Forbidden; toErrorResponse maps
     // those to 401/403 and collapses anything else to a generic 500.
     console.error('Error in WhatsApp react POST:', error);
     return toErrorResponse(error);
   }
+}
+
+/** Mirrors the reaction into the CRM. Empty emoji = removal. */
+async function saveReaction(
+  supabase: SupabaseClient,
+  targetMessage: { id: string; conversation_id: string },
+  userId: string,
+  emoji: string,
+  channel: string,
+) {
+  if (emoji === '') {
+    const { error: delError } = await supabase
+      .from('message_reactions')
+      .delete()
+      .eq('message_id', targetMessage.id)
+      .eq('actor_type', 'agent')
+      .eq('actor_id', userId);
+
+    if (delError) {
+      console.error('[whatsapp/react] DB delete failed:', delError.message);
+      return NextResponse.json(
+        { error: `A reação foi removida no ${channel}, mas não foi atualizada no CRM` },
+        { status: 500 },
+      );
+    }
+  } else {
+    // Upsert. The unique constraint (message_id, actor_type, actor_id)
+    // lets us swap emoji in a single statement.
+    const { error: upsertError } = await supabase.from('message_reactions').upsert(
+      {
+        message_id: targetMessage.id,
+        conversation_id: targetMessage.conversation_id,
+        actor_type: 'agent',
+        actor_id: userId,
+        emoji,
+      },
+      { onConflict: 'message_id,actor_type,actor_id' },
+    );
+
+    if (upsertError) {
+      console.error('[whatsapp/react] DB upsert failed:', upsertError.message);
+      return NextResponse.json(
+        { error: `A reação foi enviada ao ${channel}, mas não foi salva no CRM` },
+        { status: 500 },
+      );
+    }
+  }
+
+  return NextResponse.json({ success: true });
 }

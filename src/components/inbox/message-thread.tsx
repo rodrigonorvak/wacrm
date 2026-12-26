@@ -57,6 +57,7 @@ import {
   type SendMediaPayload,
 } from "./message-composer";
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
+import { instagramHandle } from "@/lib/inbox/conversations";
 import { TemplatePicker } from "./template-picker";
 import { ScheduledMessageDialog } from "./scheduled-message-dialog";
 import { AutomationBanner } from "./automation-banner";
@@ -921,6 +922,10 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contact.phone || contact.email || "Contato";
+  const onInstagram = conversation.channel === "instagram";
+  const contactLine = onInstagram
+    ? instagramHandle(contact) ?? "Instagram"
+    : contact.phone || contact.email || "Telefone não informado";
   const messageGroups = groupMessagesByDate(messages);
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
@@ -969,9 +974,9 @@ export function MessageThread({
               )}
             >
               {!sessionInfo.remaining
-                ? contact.phone || contact.email || "Telefone não informado"
+                ? contactLine
                 : sessionInfo.expired
-                  ? "Só com modelo aprovado"
+                  ? onInstagram ? "Prazo de resposta encerrado" : "Só com modelo aprovado"
                   : `${sessionInfo.remaining} para responder`}
             </span>
           </span>
@@ -1006,7 +1011,7 @@ export function MessageThread({
             <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
             <div className="flex min-w-0 items-center gap-1">
               <p className="min-w-0 truncate text-xs text-muted-foreground @max-lg:hidden">
-                {contact.phone || contact.email || "Telefone não informado"}
+                {contactLine}
               </p>
               <Badge
                 variant="outline"
@@ -1026,7 +1031,7 @@ export function MessageThread({
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <ScheduledMessageDialog key={contact.id} contactId={contact.id} contactName={contact.name} />
+          {!onInstagram && <ScheduledMessageDialog key={contact.id} contactId={contact.id} contactName={contact.name} />}
           {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just
@@ -1177,9 +1182,11 @@ export function MessageThread({
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("sendTemplateHint")}
-            </p>
+            {!onInstagram && (
+              <p className="text-xs text-muted-foreground">
+                {t("sendTemplateHint")}
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -1229,6 +1236,7 @@ export function MessageThread({
                       >
                         <MessageBubble
                           message={msg}
+                          channel={conversation.channel}
                           reply={reply}
                           reactions={msgReactions}
                           currentUserId={user?.id}
@@ -1245,6 +1253,7 @@ export function MessageThread({
         )}
       </div>
       <InboxLeadActions
+        canSchedule={!onInstagram}
         key={contact.id}
         contactId={contact.id}
         contactName={contact.name}
@@ -1321,12 +1330,13 @@ export function MessageThread({
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
           auto-reply configured. */}
-      <AutomationBanner
+      {/* Flows and the AI do not answer on Instagram yet, so there is nothing to pause. */}
+      {!onInstagram && <AutomationBanner
         conversationId={conversation.id}
         state={conversation}
         onStatusChange={setAutomationBlocked}
-      />
-      <AiThreadBanner
+      />}
+      {!onInstagram && <AiThreadBanner
         automationBlocked={automationBlocked}
         conversationId={conversation.id}
         disabled={conversation.ai_autoreply_disabled ?? false}
@@ -1338,11 +1348,12 @@ export function MessageThread({
             onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
           }
         }}
-      />
+      />}
 
       {/* Composer */}
       <MessageComposer
         conversationId={conversation.id}
+        channel={conversation.channel}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}
         onSendMedia={handleSendMedia}

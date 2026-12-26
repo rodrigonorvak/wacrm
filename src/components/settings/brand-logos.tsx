@@ -10,6 +10,26 @@ export function WhatsAppLogo({ className }: Props) {
   );
 }
 
+export function InstagramLogo({ className }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id="instagram-mark" cx=".28" cy="1.06" r="1.12">
+          <stop offset="0" stopColor="#FFDD55" />
+          <stop offset=".22" stopColor="#FF9A3D" />
+          <stop offset=".5" stopColor="#FF543E" />
+          <stop offset=".76" stopColor="#C837AB" />
+          <stop offset="1" stopColor="#6A3FE0" />
+        </radialGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="url(#instagram-mark)" />
+      <rect x="5.6" y="5.6" width="12.8" height="12.8" rx="4" fill="none" stroke="#fff" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="3.1" fill="none" stroke="#fff" strokeWidth="1.7" />
+      <circle cx="15.8" cy="8.2" r=".95" fill="#fff" />
+    </svg>
+  );
+}
+
 export function MetaLogo({ className }: Props) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="#0081FB" aria-hidden="true">

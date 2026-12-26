@@ -7,7 +7,7 @@ import type { Conversation, Contact, Tag } from "@/types";
  * flattens them onto `contact.tags`.
  */
 export const CONVERSATION_SELECT =
-  "*, contact:contacts(*, contact_tags(tags(*)))";
+  "*, contact:contacts(*, contact_tags(tags(*)), channel_identities:contact_channel_identities(channel, username))";
 
 /** Raw shape returned by {@link CONVERSATION_SELECT} before flattening. */
 type RawContact = Contact & { contact_tags?: { tags: Tag | null }[] };
@@ -40,6 +40,12 @@ export function normalizeConversations(
   rows: RawConversation[],
 ): Conversation[] {
   return rows.map(normalizeConversation);
+}
+
+/** The person's @ in Instagram, when the CRM knows it. */
+export function instagramHandle(contact: Contact | null | undefined): string | null {
+  const username = contact?.channel_identities?.find((item) => item.channel === "instagram")?.username;
+  return username ? `@${username}` : null;
 }
 
 export interface ContactFilters {

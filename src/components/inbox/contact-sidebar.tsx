@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency } from "@/lib/currency";
+import { ChannelIcon } from "@/components/flows/channel-icons";
+import { instagramHandle } from "@/lib/inbox/conversations";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
@@ -134,6 +136,7 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
 
   const displayName = contact.name || contact.phone || contact.email || "Contato";
   const initials = displayName.charAt(0).toUpperCase();
+  const instagram = instagramHandle(contact);
 
   return (
     <div className={cn("flex h-full w-70 flex-col border-l border-border bg-card", className)}>
@@ -175,11 +178,23 @@ export function ContactSidebar({ contact, refreshToken = 0, className }: Contact
                   <Copy className="h-3 w-3 text-muted-foreground" />
                 )}
               </button>
-            ) : (
+            ) : !instagram && (
               <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
                 <Phone className="h-4 w-4" />
                 <span>Telefone não informado</span>
               </div>
+            )}
+
+            {instagram && (
+              <a
+                href={`https://www.instagram.com/${encodeURIComponent(instagram.slice(1))}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+              >
+                <ChannelIcon channel="instagram" className="h-4 w-4" />
+                <span className="min-w-0 truncate">{instagram}</span>
+              </a>
             )}
 
             {contact.email && (
