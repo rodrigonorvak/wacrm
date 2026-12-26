@@ -239,6 +239,12 @@ export async function readAdAccount(client: MetaAdsClient, id: string): Promise<
   return toAdAccount(row)
 }
 
+/** The number Meta uses for whoever gave this access. Only needed to erase it later. */
+export async function readTokenUser(client: MetaAdsClient): Promise<string | null> {
+  const me = await graphGet<{ id?: string }>(client, 'me', { fields: 'id' }).catch(() => null)
+  return me?.id ?? null
+}
+
 /** The business portfolio behind a business login. The name may be hidden. */
 export async function readBusiness(client: MetaAdsClient): Promise<{ id: string; name: string | null }> {
   const me = await graphGet<{ id: string; client_business_id?: string }>(client, 'me', {

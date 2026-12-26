@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { META_API_VERSIONS } from '@/lib/meta-api-versions';
 import { SettingsPanelHead } from './settings-panel-head';
 import { SettingsBlock } from './settings-row';
+import { DataDeletionRequests } from './data-deletion-requests';
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { AppSelect } from "@/components/ui/app-select";
 
@@ -190,6 +191,7 @@ export function PlatformAppsSettings() {
         }
       />
       <div className="space-y-10 max-lg:space-y-3">
+        <DataDeletionRequests />
         <SettingsBlock>
           {loading ? (
             <div className="crm-skeleton h-16 rounded-2xl" aria-busy="true" />
@@ -236,6 +238,10 @@ export function PlatformAppsSettings() {
               ['Webhook do WhatsApp', '/api/whatsapp/webhook'],
               ['Webhook do Instagram', '/api/instagram/webhook'],
               ['Redirecionamento do login do Instagram', '/api/integrations/instagram/callback'],
+              ['Desautorizar', '/api/meta/deauthorize'],
+              ['Exclusão de dados', '/api/meta/data-deletion'],
+              ['Política de Privacidade', '/politica-de-privacidade'],
+              ['Termos de Serviço', '/politica-de-servico'],
             ].map(([label, path]) => (
               <div key={path}>
                 <dt className="mb-1.5 text-sm text-muted-foreground">{label}</dt>

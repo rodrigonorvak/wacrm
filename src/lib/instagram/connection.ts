@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client'
 import type { MetaAppRow } from '@/lib/meta-apps'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import {
-  exchangeCode, explainInstagramError, getClientBusinessId, inspectToken, InstagramApiError,
+  exchangeCode, explainInstagramError, getTokenOwner, inspectToken, InstagramApiError,
   listInstagramAccounts, REQUIRED_PERMISSIONS, subscribeAccount, unsubscribeAccount, type InstagramAccount,
 } from './api'
 
@@ -82,13 +82,13 @@ export async function finishInstagramLogin(input: {
   const { permissions, expiresAt } = await inspectToken(app, exchanged.token)
   const missing = REQUIRED_PERMISSIONS.filter((permission) => !permissions.includes(permission))
   if (missing.length > 0) {
-    throw new ConnectionError('Faltou liberar o acesso às mensagens. Conecte de novo e deixe todas as permissões marcadas.')
+    throw new ConnectionError('A Meta ainda não liberou as mensagens desta conta para o CRM. A liberação para todas as contas depende da análise da Meta. Fale com o suporte da Malybo.')
   }
   const accounts = await listInstagramAccounts(exchanged.token)
   if (accounts.length === 0) {
     throw new ConnectionError('Nenhuma conta do Instagram foi liberada. Conecte de novo e marque uma conta profissional.')
   }
-  const businessId = await getClientBusinessId(exchanged.token).catch(() => null)
+  const owner = await getTokenOwner(exchanged.token).catch(() => null)
 
   const previous = await loadInstagramConnection(accountId)
   const chosen =
@@ -109,7 +109,8 @@ export async function finishInstagramLogin(input: {
         status: 'choosing',
         external_account_id: null,
         username: null,
-        business_id: businessId,
+        business_id: owner?.businessId ?? null,
+        meta_user_id: owner?.userId ?? null,
         access_token_enc: encrypt(exchanged.token),
         token_expires_at: expiresAt ?? exchanged.expiresAt,
         permissions,

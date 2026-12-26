@@ -180,11 +180,12 @@ export async function listInstagramAccounts(token: string): Promise<InstagramAcc
   return accounts
 }
 
-export async function getClientBusinessId(token: string): Promise<string | null> {
-  const data = await instagramRequest<{ client_business_id?: string }>('me', token, {
-    query: { fields: 'client_business_id' },
+/** Who gave the access: the portfolio, and the number Meta uses for them in this app. */
+export async function getTokenOwner(token: string): Promise<{ userId: string | null; businessId: string | null }> {
+  const data = await instagramRequest<{ id?: string; client_business_id?: string }>('me', token, {
+    query: { fields: 'id,client_business_id' },
   })
-  return data.client_business_id ?? null
+  return { userId: data.id ?? null, businessId: data.client_business_id ?? null }
 }
 
 export async function subscribeAccount(accountId: string, token: string): Promise<void> {

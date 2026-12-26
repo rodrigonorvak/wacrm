@@ -4,7 +4,7 @@ import { auditIntegrationChange, requireIntegrationAccess } from '@/lib/auth/int
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeSignupCode, getActivePlatformApp } from '@/lib/whatsapp/platform-app'
-import { listAdAccounts, loadAdsConnection, metaAdsClient, type AdAccount } from '@/lib/meta-ads'
+import { listAdAccounts, loadAdsConnection, metaAdsClient, readTokenUser, type AdAccount } from '@/lib/meta-ads'
 
 /** Connect button settings (no secrets) and the current connection. */
 export async function GET(request: Request) {
@@ -48,9 +48,12 @@ export async function POST(request: Request) {
 
     let token: string
     let accounts: AdAccount[]
+    let metaUserId: string | null
     try {
       token = await exchangeSignupCode(app, body.code)
-      accounts = await listAdAccounts(metaAdsClient(app, token))
+      const client = metaAdsClient(app, token)
+      accounts = await listAdAccounts(client)
+      metaUserId = await readTokenUser(client)
     } catch (err) {
       return NextResponse.json(
         { error: `A Meta recusou a conexão: ${err instanceof Error ? err.message : err}` },
@@ -78,6 +81,7 @@ export async function POST(request: Request) {
       account_id: accountId,
       platform_app_id: app.id,
       access_token_enc: encrypt(token),
+      meta_user_id: metaUserId,
       ad_account_id: selected?.id ?? null,
       ad_account_name: selected?.name ?? null,
       currency: selected?.currency ?? null,
