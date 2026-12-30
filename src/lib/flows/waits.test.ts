@@ -100,7 +100,7 @@ vi.mock('./meta-send', () => {
 })
 
 import { supabaseAdmin } from './admin-client'
-import { dispatchInboundToFlows } from './engine'
+import { dispatchCommentToFlows, dispatchInboundToFlows } from './engine'
 import { processDueFlowJobs, sweepStaleRuns } from './jobs'
 
 const HOUR = 3_600_000
@@ -262,5 +262,37 @@ describe('a person is answering', () => {
     await say('oi')
     expect(h.sent).toEqual(['um'])
     expect(run().status).toBe('paused_by_agent')
+  })
+})
+
+describe('a comment after a manual answer', () => {
+  const beforeSend = vi.fn(async () => {})
+  const comment = () => {
+    Object.assign(h.db.flows[0], { channel: 'instagram' })
+    Object.assign(h.db.flow_versions[0], {
+      trigger_type: 'instagram_comment',
+      trigger_config: { posts: 'any', words: 'chosen', keywords: ['prompt'] },
+    })
+    return dispatchCommentToFlows({
+      accountId: 'acc', userId: 'u', comment: { id: 'c1', text: 'prompt', mediaIds: ['p1'] },
+      openConversation: async () => ({ contactId: 'c1', conversationId: 'v1' }),
+      beforeSend,
+    })
+  }
+  beforeEach(() => beforeSend.mockClear())
+
+  it('starts the flow and ends the short pause', async () => {
+    h.db.conversations[0].automation_paused_until = '2026-12-26T12:30:00Z'
+    await comment()
+    expect(beforeSend).toHaveBeenCalledOnce()
+    expect(h.db.flow_runs).toHaveLength(1)
+    expect(h.db.conversations[0].automation_paused_until).toBeNull()
+  })
+
+  it('stays out when the team set the conversation aside', async () => {
+    h.db.conversations[0].automation_held = true
+    await comment()
+    expect(beforeSend).not.toHaveBeenCalled()
+    expect(h.db.flow_runs).toHaveLength(0)
   })
 })

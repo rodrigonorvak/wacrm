@@ -19,7 +19,7 @@ export async function queueRecentComments(): Promise<number> {
   if (triggers.length === 0) return 0
   const { data: connections, error: connectionError } = await db
     .from('channel_connections')
-    .select('id, account_id, external_account_id, access_token_enc')
+    .select('id, account_id, external_account_id, access_token_enc, created_at')
     .eq('channel', 'instagram').eq('status', 'connected')
     .in('account_id', [...new Set(triggers.map((trigger) => trigger.accountId))])
   if (connectionError) throw connectionError
@@ -29,6 +29,7 @@ export async function queueRecentComments(): Promise<number> {
       return await readComments(
         connection.external_account_id, decrypt(connection.access_token_enc),
         triggers.filter((trigger) => trigger.accountId === connection.account_id),
+        new Date(connection.created_at).getTime(),
       )
     } catch (readError) {
       if (readError instanceof InstagramApiError && readError.needsReconnect) {
@@ -44,11 +45,14 @@ export async function queueRecentComments(): Promise<number> {
 async function readComments(
   accountId: string, token: string,
   triggers: LiveCommentTrigger[],
+  connectedAt: number,
 ): Promise<IncomingEvent[]> {
   await resolveNextPosts(accountId, token, triggers)
-  // Comments made before the flow existed are not answered.
+  // Comments made before the flow existed are not answered, nor the ones from
+  // before the account was connected: connecting again must not repeat answers.
   const since = Math.max(
     Date.now() - INSTAGRAM_COMMENT_MAX_AGE_MS,
+    connectedAt,
     Math.min(...triggers.map((trigger) => new Date(trigger.publishedAt).getTime())),
   )
   const posts = new Set(triggers.flatMap(({ config: cfg }) =>

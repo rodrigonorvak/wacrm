@@ -1691,9 +1691,22 @@ export async function dispatchCommentToFlows(input: {
     .eq("account_id", accountId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (automationStatus(conversation) !== "active") return;
+  // Set aside by the team on purpose: only they give it back.
+  const status = automationStatus(conversation);
+  if (status === "held") return;
   if (await loadActiveRunForContact(db, accountId, contactId)) return;
   const nodes = version ? nodeMap(version.nodes) : await loadAllNodes(db, flow.id);
+  if (status === "paused") {
+    // The short pause after a manual answer does not count: the person asked for
+    // this flow by commenting. It ends here so the buttons of the flow work too.
+    const { error: resumeError } = await db
+      .from("conversations")
+      .update({ automation_paused_until: null })
+      .eq("id", conversationId)
+      .eq("account_id", accountId)
+      .eq("automation_held", false);
+    if (resumeError) throw new Error(resumeError.message);
+  }
   await input.beforeSend(conversationId);
 
   const toAnswer = { id: comment.id, answered: false };

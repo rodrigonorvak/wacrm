@@ -1330,12 +1330,12 @@ export function MessageThread({
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
           auto-reply configured. */}
-      {/* Flows and the AI do not answer on Instagram yet, so there is nothing to pause. */}
-      {!onInstagram && <AutomationBanner
+      <AutomationBanner
         conversationId={conversation.id}
         state={conversation}
         onStatusChange={setAutomationBlocked}
-      />}
+      />
+      {/* The AI does not answer on Instagram yet. */}
       {!onInstagram && <AiThreadBanner
         automationBlocked={automationBlocked}
         conversationId={conversation.id}
