@@ -4,12 +4,12 @@ Textos prontos para o app do CRM. Os campos vão em inglês. Nenhuma senha fica 
 
 ## Antes de enviar
 
-- [ ] Páginas de privacidade, termos e exclusão no ar em crm.malybo.com.br
-- [ ] Endereços trocados no app (Configurações do app → Básico)
-- [ ] Permissões do Instagram adicionadas ao pedido
-- [ ] Uma chamada real de cada permissão nos últimos 30 dias (o painel leva até 2 dias para contar)
-- [ ] Conta de teste do CRM criada para a Meta, sem dados de clientes
-- [ ] Vídeos com legenda em inglês, um para o Instagram e um para anúncios
+- [x] Páginas de privacidade, termos e exclusão no ar em crm.malybo.com.br
+- [x] Endereços trocados no app (Configurações do app → Básico)
+- [x] Permissões do Instagram adicionadas ao pedido
+- [x] Uma chamada real de cada permissão nos últimos 30 dias (o painel leva até 2 dias para contar)
+- [x] Conta de teste do CRM criada para a Meta, sem dados de clientes
+- [x] Vídeos com legenda em inglês, um para o Instagram e um para anúncios
 
 ## Endereços
 
@@ -53,7 +53,7 @@ Textos prontos para o app do CRM. Os campos vão em inglês. Nenhuma senha fica 
 > 2. Click **Configurações** (Settings) in the left menu, then **Plugins**.
 > 3. Instagram: open **Instagram**, click **Conectar Instagram** (Connect Instagram), sign in and choose a professional account. The connected username is shown on the screen.
 > 4. Send a Direct message to that account from another Instagram account. Open **Caixa de entrada** (Inbox) in the left menu, open the conversation, type a reply in the message field and send it.
-> 5. Comments: open **Fluxos** (Flows), then **Instagram**, and open the flow named "Comment test". Comment the word "prompt" on the selected post. In about one minute the public reply and the Direct message arrive.
+> 5. Comments: open **Fluxos** (Flows), then **Instagram**, and open the flow named "Comentário prompt". Comment the word "prompt" on the selected post. In about one minute the public reply and the Direct message arrive.
 > 6. Ads: go back to **Configurações**, **Plugins**, open **Meta Ads** and click **Conectar Meta Ads** (Connect Meta Ads). Choose an ad account in **Conta de anúncios** (Ad account).
 > 7. Open **Campanhas** (Campaigns), **Anúncios** (Ads), to see the results. The period buttons change the numbers.
 
@@ -62,3 +62,12 @@ Textos prontos para o app do CRM. Os campos vão em inglês. Nenhuma senha fica 
 - A documentação lista `pages_show_list` e `pages_read_engagement` como dependências de `instagram_manage_comments`. O CRM não usa nenhuma das duas. Ver se o painel exige as duas ao adicionar a permissão. Se exigir, avisar antes de enviar.
 - `ads_management` fica fora do pedido. Só a Central usa, com as contas da própria Malybo.
 - O número que a Meta manda na exclusão de dados ainda não foi visto em um caso real. Se não bater com o da conexão, o pedido aparece em Configurações → Apps para ser resolvido à mão.
+
+## Registro do pedido (31/12/2026)
+
+- business_management retirada do pedido: o CRM não usa e a tela de permissão não a mostra.
+- Pedido final: instagram_manage_messages, instagram_manage_comments, instagram_basic, ads_read e Marketing API Access Tier.
+- Concordâncias marcadas: as cinco acima e a renovação de whatsapp_business_messaging, whatsapp_business_management e public_profile.
+- Fornecedores com acesso aos dados: de "Não" para "Sim". Supabase e Vercel (Brasil e EUA), OpenAI (os 29 países da lista pública dela) e Anthropic (EUA, Austrália, Canadá e África do Sul; a empresa cita também Europa e Ásia sem dizer os países).
+- Instruções ao analista reescritas para o crm.malybo.com.br. Senha digitada pelo dono.
+- Enviado em 31/12/2026, com aceite dos Termos da Plataforma e das Políticas do Desenvolvedor pelo dono. Status: Análise em andamento, prazo da Meta de até 20 dias (cerca de 20/01/2027).

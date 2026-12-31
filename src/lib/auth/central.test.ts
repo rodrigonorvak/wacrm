@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { canEnterCentral, isCentralAppLaunch, isCentralLoginPath, isCentralPanelPath } from './central'
 
 describe('Central Malybo access', () => {
-  it('lets in only the active master admin', () => {
+  it('lets in only the active master admin and collaborators', () => {
     expect(canEnterCentral({ role: 'super_admin', active: true })).toBe(true)
     expect(canEnterCentral({ role: 'super_admin', active: false })).toBe(false)
-    expect(canEnterCentral({ role: 'collaborator', active: true })).toBe(false)
+    expect(canEnterCentral({ role: 'collaborator', active: true })).toBe(true)
+    expect(canEnterCentral({ role: 'collaborator', active: false })).toBe(false)
     expect(canEnterCentral({ role: 'support', active: true })).toBe(false)
     expect(canEnterCentral(null)).toBe(false)
   })

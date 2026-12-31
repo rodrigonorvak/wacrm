@@ -20,7 +20,7 @@ async function loadAccess() {
     // The Central has its own login: a CRM session alone does not open it.
     const cookieStore = await cookies();
     if (cookieStore.get(CENTRAL_LOGIN_COOKIE)?.value !== admin.userId) return "signed-out";
-    // For now only the master admin gets in.
+    // Only the master admin and collaborators; areas limit what each one sees.
     if (!canEnterCentral({ role: admin.role, active: true })) return "denied";
     const { data } = await admin.supabase
       .from("profiles")

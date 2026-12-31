@@ -35,7 +35,7 @@ export async function requireAdsViewer(): Promise<PlatformAdminContext> {
   return context
 }
 
-type Viewer = Pick<PlatformAdminContext, 'role' | 'userId'>
+export type Viewer = Pick<PlatformAdminContext, 'role' | 'userId'>
 
 /** Connected somewhere, and handed to this person when not the owner. */
 const isVisible = (viewer: Viewer) => (account: StoredAccount) =>
@@ -266,6 +266,8 @@ export interface OwnAdAccount {
   currency: string
   status: number | null
   connectionId: string
+  /** Who received it on the map. */
+  managerId: string | null
   open: () => MetaAdsClient
 }
 
@@ -277,12 +279,12 @@ export async function loadOwnAccounts(): Promise<OwnAdAccount[]> {
   const { data, error } = await supabaseAdmin()
     .from('platform_ad_accounts')
     .select(
-      'ad_account_id, name, currency, status, connection:platform_ads_connections(id, platform_app_id, access_token_enc)',
+      'ad_account_id, name, currency, status, manager_user_id, connection:platform_ads_connections(id, platform_app_id, access_token_enc)',
     )
     .not('platform_connection_id', 'is', null)
     .order('name')
   if (error) throw error
-  type Row = Pick<StoredAccount, 'ad_account_id' | 'name' | 'currency' | 'status'> & {
+  type Row = Pick<StoredAccount, 'ad_account_id' | 'name' | 'currency' | 'status' | 'manager_user_id'> & {
     connection: Omit<StoredConnection, 'business_name'>
   }
   const rows = (data ?? []) as unknown as Row[]
@@ -293,6 +295,7 @@ export async function loadOwnAccounts(): Promise<OwnAdAccount[]> {
     currency: row.currency,
     status: row.status,
     connectionId: row.connection.id,
+    managerId: row.manager_user_id,
     open: () => clientOf(apps, row.connection),
   }))
 }
@@ -409,6 +412,11 @@ export function cachedRows<T>(key: string, refresh: boolean, load: () => Promise
     if (cache.get(key) === entry) cache.delete(key)
   })
   return entry
+}
+
+/** After a change, the numbers kept for this account no longer tell its state. */
+export function forgetAccountRows(accountId: string) {
+  for (const key of cache.keys()) if (key.split('|').includes(accountId)) cache.delete(key)
 }
 
 export interface ReportRequest {

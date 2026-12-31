@@ -122,7 +122,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="app-canvas min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 max-lg:pt-1 max-lg:pb-[calc(24px+var(--admin-bar,0px)+env(safe-area-inset-bottom))] sm:p-6 lg:px-8 lg:pt-2">
           <div key={pathname} className="crm-page-enter mx-auto min-h-full max-w-[1600px]">
-            {allowed ? children : null}
+            {allowed ? children : !home ? <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma área foi liberada para você ainda. Fale com a administração da Malybo.</p> : null}
           </div>
         </main>
       </div>

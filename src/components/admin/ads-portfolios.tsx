@@ -93,7 +93,7 @@ export function AdsPortfolios({
         <div className="min-w-0 flex-1 basis-56">
           <h3 className="font-medium text-foreground">Portfólios da Meta</h3>
           <p className="text-sm text-muted-foreground">
-            Cada entrada com o Facebook libera um portfólio. O painel só lê. Só o seu agente, pelo MCP, pode criar e alterar campanhas.
+            Cada entrada com o Facebook libera um portfólio. Você altera as campanhas de todas as contas. Cada colaborador, só as das contas que recebeu.
           </p>
         </div>
         {login ? (

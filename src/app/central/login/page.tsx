@@ -19,7 +19,7 @@ export default function CentralLoginPage() {
 }
 
 /**
- * Login of the Central Malybo, apart from the CRM's. Only the master admin
+ * Login of the Central Malybo, apart from the CRM's. Only the Malybo team
  * gets in: anyone else is signed out of this attempt and told so.
  */
 function CentralLoginInner() {
@@ -69,7 +69,7 @@ function CentralLoginInner() {
   return (
     <AuthScene headline={false}>
       <div className="flex w-full justify-center">
-        <AuthCard title="Central Malybo" description="Gestão da Malybo. Acesso restrito à administração.">
+        <AuthCard title="Central Malybo" description="Gestão da Malybo. Acesso restrito à equipe.">
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             {error && (
               <div

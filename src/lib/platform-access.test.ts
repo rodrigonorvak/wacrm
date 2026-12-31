@@ -56,13 +56,16 @@ beforeEach(() => {
 
 // The first test loads every route, which is slow when the whole suite runs together.
 describe('what each person reaches in the master panel', { timeout: 60_000 }, () => {
-  it('a traffic manager only reads ads', async () => {
+  it('a traffic manager reads ads and changes campaigns, nothing else', async () => {
     expect(Object.keys(modules).length).toBeGreaterThan(15)
     expect(await openRoutes()).toEqual([
       'GET platform-admin/ads',
+      'GET platform-admin/ads/control',
       'GET platform-admin/ads/creatives',
       'GET platform-admin/ads/overview',
       'GET platform-admin/ads/report',
+      // Each account is checked again inside: only the ones handed over.
+      'PATCH platform-admin/ads/control',
     ])
   })
 

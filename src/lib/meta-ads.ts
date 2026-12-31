@@ -233,6 +233,12 @@ export async function graphGetEach<T>(client: MetaAdsClient, ids: string[], fiel
   return found
 }
 
+/** Whether this login can change campaigns. Null when Meta does not say. */
+export async function readCanManage(client: MetaAdsClient): Promise<boolean | null> {
+  const grant = await readGrant(client)
+  return grant ? grant.scopes.includes('ads_management') : null
+}
+
 export async function readAdAccount(client: MetaAdsClient, id: string): Promise<AdAccount> {
   const row = await graphGet<AdAccountRow>(client, id, { fields: ACCOUNT_FIELDS })
   if (!row.id) throw new MetaAdsError('A Meta não devolveu a conta de anúncios.')
@@ -440,8 +446,11 @@ const INSIGHT_FIELDS = {
 // Meta sends budgets in cents, except in the currencies without cents.
 const NO_CENTS = new Set(['CLP', 'COP', 'CRC', 'HUF', 'IDR', 'ISK', 'JPY', 'KRW', 'PYG', 'TWD', 'VND'])
 
+/** How many of Meta's budget units make one of the currency. */
+export const budgetUnits = (currency: string) => (NO_CENTS.has(currency) ? 1 : 100)
+
 export function toBudget(entity: Pick<Entity, 'daily_budget' | 'lifetime_budget'> | undefined, currency: string) {
-  const cents = NO_CENTS.has(currency) ? 1 : 100
+  const cents = budgetUnits(currency)
   const daily = Number(entity?.daily_budget) || 0
   const lifetime = Number(entity?.lifetime_budget) || 0
   if (daily > 0) return { value: daily / cents, kind: 'daily' as const }

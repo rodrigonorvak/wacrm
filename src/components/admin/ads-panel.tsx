@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { AdsControlSheet, MAX_ITEMS, type ControlItem } from '@/components/admin/ads-control-sheet';
 import { AdsPortfolios, type AdsLogin } from '@/components/admin/ads-portfolios';
 import { loadPlatformCreatives } from '@/components/admin/ads-overview-panel';
 import { Problems } from '@/components/admin/ads-problems';
@@ -41,6 +42,7 @@ import {
 } from '@/lib/ads-table';
 import { levelOf, openStep, selectionOf, type TrailStep } from '@/lib/ads-trail';
 import { useIsPhone } from '@/hooks/use-is-phone';
+import type { ControlState } from '@/lib/ads-control';
 import type { AdLevel } from '@/lib/meta-ads';
 import type { AccountReport, AdsManager, AdsWarning, PlatformAdAccount, PlatformAdsConnection } from '@/lib/platform-ads';
 import { cn } from '@/lib/utils';
@@ -52,6 +54,8 @@ const LEVELS: { key: AdLevel; label: string }[] = [
   { key: 'ad', label: 'Anúncios' },
 ];
 
+/** The server keeps the numbers this long, and each server keeps its own. */
+const KEPT_MS = 5 * 60_000;
 /** Accounts per request: the table fills as each block arrives. */
 const BLOCK = 10;
 const STALE_MS = 6 * 3_600_000;
@@ -93,6 +97,10 @@ export function AdsPanel() {
   const reportsRef = useRef(reports);
   const request = useRef(0);
   const [loading, setLoading] = useState(false);
+  // Accounts changed here a moment ago: what the server kept about them is old.
+  const changedAt = useRef(new Map<string, number>());
+  const [control, setControl] = useState<{ open: boolean; items: ControlItem[] }>({ open: false, items: [] });
+  const [adMarks, setAdMarks] = useState<string[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const { since, until } = period.range;
@@ -167,9 +175,10 @@ export function AdsPanel() {
       setLoadError(null);
       setLoading(ids.length > 0);
       for (let at = 0; at < ids.length; at += BLOCK) {
-        const query = new URLSearchParams({ level, since, until, accounts: ids.slice(at, at + BLOCK).join(',') });
+        const block = ids.slice(at, at + BLOCK);
+        const query = new URLSearchParams({ level, since, until, accounts: block.join(',') });
         if (listsAll) query.set('all', '1');
-        if (refresh) query.set('refresh', '1');
+        if (refresh || block.some((id) => Date.now() - (changedAt.current.get(id) ?? 0) < KEPT_MS)) query.set('refresh', '1');
         const response = await fetch(`/api/platform-admin/ads/report?${query}`, { cache: 'no-store' }).catch(() => null);
         const data = await response?.json().catch(() => null);
         if (response?.ok && data) {
@@ -200,6 +209,37 @@ export function AdsPanel() {
     await load(true);
   };
 
+  const manage = (items: ControlItem[]) => setControl({ open: true, items });
+  const canChange = (id: string) => accountById.get(id)?.source === 'platform';
+
+  /** Shows the change at once and drops what the other tabs had about those accounts. */
+  const onChanged = (states: ControlState[], complete: boolean) => {
+    // Changed from inside it, or without an answer: the rows on screen are read again.
+    const readAgain = !complete || control.items.some((item) => item.level !== level);
+    const touched = new Set(control.items.map((item) => item.accountId));
+    for (const id of touched) changedAt.current.set(id, Date.now());
+    const byId = new Map(states.map((state) => [state.id, state]));
+    const current = new Set([...touched].map(keyOf));
+    const next: Record<string, AccountReport> = {};
+    for (const [key, report] of Object.entries(reportsRef.current)) {
+      if (!touched.has(report.id)) next[key] = report;
+      else if (current.has(key) && !readAgain) {
+        next[key] = {
+          ...report,
+          rows: report.rows.map((row) => {
+            const state = byId.get(row.id);
+            if (!state) return row;
+            const budget = state.budget && { kind: state.budget.kind, value: state.budget.value / state.units };
+            return { ...row, status: state.status, budget };
+          }),
+        };
+      }
+    }
+    reportsRef.current = next;
+    setReports(next);
+    if (readAgain) void load(false);
+  };
+
   const loaded = wantedIds.flatMap((id) => reports[keyOf(id)] ?? []);
   const search = name.trim().toLocaleLowerCase('pt-BR');
   const rows = loaded
@@ -215,6 +255,13 @@ export function AdsPanel() {
     .filter((row) => !search || row.name.toLocaleLowerCase('pt-BR').includes(search));
   const accountOf = (id: string) => accountById.get(id) ?? { name: id, company: '', currency: 'BRL' };
   const totals = totalsByCurrency(rows, (id) => accountOf(id).currency);
+  const tableMarks = level === 'ad' ? adMarks : level === 'account' ? [] : selection[level];
+  const toChange: ControlItem[] =
+    level === 'account'
+      ? []
+      : rows
+          .filter((row) => tableMarks.includes(row.id) && canChange(row.accountId))
+          .map((row) => ({ level, id: row.id, accountId: row.accountId, name: row.name }));
   const failed = loaded.filter((report) => report.error);
   const updatedAt = loaded.length > 0 ? Math.min(...loaded.map((report) => report.updatedAt)) : null;
   const activeFilters = [search, status, accountId, company, manager, all].filter(Boolean).length;
@@ -482,12 +529,28 @@ export function AdsPanel() {
               accountOf={accountOf}
               loadCreatives={loadPlatformCreatives}
               empty={nothing}
+              manage={{ can: canChange, onManage: manage, max: MAX_ITEMS }}
             />
           ) : loading && rows.length === 0 ? (
             <Skeleton className="h-72 w-full" />
           ) : (
             <div className={cn('space-y-5 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
               <Summary totals={totals} />
+              {level !== 'account' && tableMarks.length > 0 && (
+                <div className="dash-panel flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-foreground">
+                  <span className="mr-auto">
+                    {toChange.length === 0
+                      ? 'O que foi marcado é de conta conectada pelo cliente, que a Central só lê.'
+                      : toChange.length > MAX_ITEMS
+                        ? `Marque até ${MAX_ITEMS} por vez para alterar.`
+                        : `${countOf(toChange.length, level)} para alterar`}
+                  </span>
+                  <Button disabled={toChange.length === 0 || toChange.length > MAX_ITEMS} onClick={() => manage(toChange)}>
+                    <SlidersHorizontal className="mr-1.5 size-4" />
+                    {level === 'ad' ? 'Pausar ou ativar' : 'Pausar, ativar ou mudar orçamento'}
+                  </Button>
+                </div>
+              )}
               {rows.length === 0 ? (
                 nothing
               ) : (
@@ -497,12 +560,19 @@ export function AdsPanel() {
                   totals={totals}
                   level={level}
                   accountOf={accountOf}
-                  selected={level === 'ad' ? [] : selection[level]}
-                  onSelect={level === 'ad' ? undefined : (ids) => setSelection(select(selection, level, ids))}
+                  selected={level === 'ad' ? adMarks : selection[level]}
+                  onSelect={level === 'ad' ? setAdMarks : (ids) => setSelection(select(selection, level, ids))}
                 />
               )}
             </div>
           )}
+
+          <AdsControlSheet
+            items={control.items}
+            open={control.open}
+            onOpenChange={(open) => setControl((current) => ({ ...current, open }))}
+            onChanged={onChanged}
+          />
         </>
       )}
     </div>

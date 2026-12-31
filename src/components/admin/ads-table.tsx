@@ -103,7 +103,6 @@ export function AdsTable({
   level: AdLevel;
   accountOf: (id: string) => { name: string; company: string; currency: string };
   selected: string[];
-  /** Missing on ads, the last level. */
   onSelect?: (ids: string[]) => void;
 }) {
   const [sort, setSort] = useState<{ key: string; up: boolean }>({ key: 'spend', up: false });

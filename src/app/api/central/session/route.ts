@@ -16,7 +16,7 @@ const cookieOptions = (maxAge: number) => ({
   secure: process.env.NODE_ENV === "production",
 });
 
-/** Called right after signing in on /central/login: opens the Central for the master admin only. */
+/** Called right after signing in on /central/login: opens the Central for the Malybo team only. */
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {

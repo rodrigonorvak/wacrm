@@ -7,7 +7,12 @@ export const explain = (error: unknown) =>
   error instanceof PartialPublishError ? `${error.message} ${describeError(error.reason)}` : describeError(error)
 
 /** The log line comes first: without it, nothing is changed on Meta. */
-export async function executarEscrita(tool: Escrita, params: Args, scheduleId: string | null = null) {
+export async function comAuditoria<T extends { id: string }>(
+  tool: Escrita,
+  params: Args,
+  scheduleId: string | null,
+  run: () => Promise<T>,
+) {
   const db = supabaseAdmin()
   const { data: log, error: logError } = await db
     .from('mcp_audit_log')
@@ -21,7 +26,7 @@ export async function executarEscrita(tool: Escrita, params: Args, scheduleId: s
     if (error) console.error('[mcp] audit not closed:', log.id, error.message)
   }
   try {
-    const result = await escrever(tool, params)
+    const result = await run()
     await close({ status: 'ok', result, affected_id: result.id })
     return { ...result, auditoria_id: log.id }
   } catch (error) {
@@ -33,6 +38,9 @@ export async function executarEscrita(tool: Escrita, params: Args, scheduleId: s
     throw error
   }
 }
+
+export const executarEscrita = (tool: Escrita, params: Args, scheduleId: string | null = null) =>
+  comAuditoria(tool, params, scheduleId, () => escrever(tool, params))
 
 // ---- Scheduling ------------------------------------------------------------
 
