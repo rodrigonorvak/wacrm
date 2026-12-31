@@ -358,7 +358,30 @@ export async function savePortfolioAccounts(connectionId: string, accounts: AdAc
   }
 }
 
-/** Reads names and status again from Meta. One failure does not stop the rest. */
+/** Null when Meta says this portfolio releases nothing any more. Any other failure goes up. */
+async function readPortfolio(client: MetaAdsClient): Promise<AdAccount[] | null> {
+  try {
+    const found = await listAdAccounts(client)
+    return found.length > 0 ? found : null
+  } catch (error) {
+    if (error instanceof MetaAdsError && error.ended) return null
+    throw error
+  }
+}
+
+/** The contract ended or the client took the access back: its accounts leave the Central. */
+async function releasePortfolio(connectionId: string) {
+  const { error } = await supabaseAdmin()
+    .from('platform_ad_accounts')
+    .update({ platform_connection_id: null })
+    .eq('platform_connection_id', connectionId)
+  if (error) throw error
+}
+
+/**
+ * Reads names and status again from Meta. One failure does not stop the rest,
+ * and only a clear answer from Meta takes accounts out.
+ */
 export async function syncPlatformAds(): Promise<AdsWarning[]> {
   const { connections, clients, accounts } = await reconcileClients(await loadStored())
   const apps = await loadApps([...connections, ...clients].map((item) => item.platform_app_id))
@@ -366,9 +389,15 @@ export async function syncPlatformAds(): Promise<AdsWarning[]> {
 
   await mapPool(connections, PARALLEL, async (connection) => {
     try {
-      const found = await listAdAccounts(clientOf(apps, connection))
-      if (found.length === 0) throw new MetaAdsError('A Meta não liberou nenhuma conta neste portfólio.')
-      await savePortfolioAccounts(connection.id, found)
+      const found = await readPortfolio(clientOf(apps, connection))
+      if (found) return await savePortfolioAccounts(connection.id, found)
+      if (!accounts.some((account) => account.platform_connection_id === connection.id)) return
+      await releasePortfolio(connection.id)
+      warnings.push({
+        name: connection.business_name,
+        message: 'A Meta não libera mais as contas deste portfólio. Elas saíram da Central.',
+        reconnect: false,
+      })
     } catch (error) {
       warnings.push(toWarning(connection.business_name, error))
     }

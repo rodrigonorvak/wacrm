@@ -55,10 +55,22 @@ export class MetaAdsError extends Error {
     readonly expired = false,
     /** Meta's error code, when it sent one. */
     readonly code: number | null = null,
+    /** True when Meta says the access was taken back, not just a failure. */
+    readonly ended = false,
   ) {
     super(message)
   }
 }
+
+/**
+ * 190/458: the app was removed on the other side. 100/33: the object is out of
+ * reach of this login. An expired login or a wrong parameter has other subcodes.
+ */
+const accessEnded = (error?: { code?: number; error_subcode?: number }) =>
+  (error?.code === 190 && error.error_subcode === 458) || (error?.code === 100 && error.error_subcode === 33)
+
+/** 200: the owner of the ad account does not grant it to this login. */
+const noAccess = (error: unknown) => error instanceof MetaAdsError && (error.ended || error.code === 200)
 
 export interface MetaAdsClient {
   base: string
@@ -123,13 +135,14 @@ export async function graphList<T>(
     const body = (await res.json().catch(() => ({}))) as {
       data?: T[]
       paging?: { next?: string; cursors?: { after?: string } }
-      error?: { message?: string; code?: number }
+      error?: { message?: string; code?: number; error_subcode?: number }
     }
     if (!res.ok || body.error) {
       throw new MetaAdsError(
         body.error?.message ?? `Erro da Meta: ${res.status}`,
         body.error?.code === 190,
         body.error?.code ?? null,
+        accessEnded(body.error),
       )
     }
     rows.push(...(body.data ?? []))
@@ -182,12 +195,13 @@ export async function graphGet<T>(client: MetaAdsClient, path: string, params: R
     cache: 'no-store',
     signal: AbortSignal.timeout(15_000),
   })
-  const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_subcode?: number } }
   if (!res.ok || body.error) {
     throw new MetaAdsError(
       body.error?.message ?? `Erro da Meta: ${res.status}`,
       body.error?.code === 190,
       body.error?.code ?? null,
+      accessEnded(body.error),
     )
   }
   return body
@@ -275,15 +289,19 @@ export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]
   if (rows.length === 0) {
     // The business login may refuse the list and still allow each account.
     const grant = await readGrant(client)
+    // An empty list alone does not prove the accounts are gone.
+    if (!grant && !failure && client.appToken) throw new MetaAdsError('A Meta não confirmou as contas deste login agora.')
     if (grant && !grant.scopes.some((scope) => scope === 'ads_read' || scope === 'ads_management')) {
       throw new MetaAdsError(
         `o login não liberou a permissão ads_read. Ele liberou: ${grant.scopes.join(', ') || 'nenhuma'}. A Meta só libera ads_read para perfis com função no app: entre com um perfil que tenha função, ou adicione este em Funções do app, e conecte de novo.`,
       )
     }
+    let refusedAll = false
     if (grant?.accountIds.length) {
       const results = await Promise.allSettled(grant.accountIds.map((id) => readAdAccount(client, id)))
       rows = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
       const refused = results.find((result) => result.status === 'rejected')
+      refusedAll = results.every((result) => result.status === 'rejected' && noAccess(result.reason))
       if (rows.length === 0 && refused) failure = refused.reason
     }
     if (rows.length === 0 && failure) {
@@ -292,6 +310,9 @@ export async function listAdAccounts(client: MetaAdsClient): Promise<AdAccount[]
         grant
           ? `${message} (permissões do login: ${grant.scopes.join(', ')}; contas de anúncios marcadas: ${grant.accountIds.length})`
           : message,
+        false,
+        null,
+        refusedAll,
       )
     }
   }
