@@ -289,6 +289,32 @@ describe('a comment after a manual answer', () => {
     expect(h.db.conversations[0].automation_paused_until).toBeNull()
   })
 
+  const openRun = (patch: Row = {}) => h.db.flow_runs.push({
+    id: 'old', account_id: 'acc', contact_id: 'c1', flow_id: 'f1', conversation_id: 'v1', status: 'active',
+    current_node_key: 'm1', block_state: null, last_advanced_at: '2026-12-25T19:40:00Z', ...patch,
+  })
+
+  it('starts from the top when the last flow was left waiting', async () => {
+    openRun()
+    await comment()
+    expect(h.db.flow_runs[0]).toMatchObject({ status: 'completed', end_reason: 'restarted' })
+    expect(h.db.flow_runs).toHaveLength(2)
+    expect(beforeSend).toHaveBeenCalledOnce()
+  })
+
+  it('comes back later while a message is still going out', async () => {
+    openRun({ block_state: 'sending:0', last_advanced_at: new Date().toISOString() })
+    await expect(comment()).rejects.toThrow('flow_busy')
+    expect(h.db.flow_runs[0].status).toBe('active')
+    expect(beforeSend).not.toHaveBeenCalled()
+  })
+
+  it('does not end a flow of another conversation', async () => {
+    openRun({ conversation_id: 'v2' })
+    await comment()
+    expect(h.db.flow_runs).toMatchObject([{ status: 'active' }])
+  })
+
   it('stays out when the team set the conversation aside', async () => {
     h.db.conversations[0].automation_held = true
     await comment()

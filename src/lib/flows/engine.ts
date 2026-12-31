@@ -1694,7 +1694,16 @@ export async function dispatchCommentToFlows(input: {
   // Set aside by the team on purpose: only they give it back.
   const status = automationStatus(conversation);
   if (status === "held") return;
-  if (await loadActiveRunForContact(db, accountId, contactId)) return;
+  const open = await loadActiveRunForContact(db, accountId, contactId);
+  if (open) {
+    // The person is in a flow of another conversation: it is not touched.
+    if (open.conversation_id && open.conversation_id !== conversationId) return;
+    const working = /^(sending|thinking):/.test(open.block_state ?? "");
+    // Something is going out right now. The queue brings the comment back.
+    if (working && Date.now() - new Date(open.last_advanced_at).getTime() <= SENDING_STALE_MS) {
+      throw new Error("flow_busy");
+    }
+  }
   const nodes = version ? nodeMap(version.nodes) : await loadAllNodes(db, flow.id);
   if (status === "paused") {
     // The short pause after a manual answer does not count: the person asked for
@@ -1707,6 +1716,8 @@ export async function dispatchCommentToFlows(input: {
       .eq("automation_held", false);
     if (resumeError) throw new Error(resumeError.message);
   }
+  // Left waiting for an answer: who comments again starts from the top.
+  if (open) await endRun(db, open.id, "completed", "restarted");
   await input.beforeSend(conversationId);
 
   const toAnswer = { id: comment.id, answered: false };
